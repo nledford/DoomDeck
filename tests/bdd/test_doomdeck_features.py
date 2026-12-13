@@ -127,6 +127,26 @@ def steam_user_has_strife_outside_steam(bdd_context: dict[str, Any]) -> None:
     (_shortcuts_path(bdd_context).parent).mkdir(parents=True, exist_ok=True)
 
 
+@given("a Steam user has Freedoom and expansion game files outside Steam")
+def steam_user_has_freedoom_and_expansions(bdd_context: dict[str, Any]) -> None:
+    root = bdd_context["root"].parent
+    sources = {
+        "freedoom": ["freedoom1.wad", "freedoom2.wad", "freedm.wad"],
+        "hexen-base": ["hexen.wad"],
+        "hexen-expansion": ["hexdd.wad"],
+        "strife-base": ["strife1.wad"],
+        "strife-expansion": ["sve.wad", "voices.wad"],
+    }
+    bdd_context["game_dirs"] = []
+    for name, files in sources.items():
+        source = root / name
+        source.mkdir()
+        for filename in files:
+            (source / filename).write_bytes(filename.encode("ascii"))
+        bdd_context["game_dirs"].append(source)
+    (_shortcuts_path(bdd_context).parent).mkdir(parents=True, exist_ok=True)
+
+
 @given("the user selects desktop defaults")
 def user_selects_desktop_defaults(bdd_context: dict[str, Any]) -> None:
     bdd_context["device"] = "desktop"
@@ -227,6 +247,29 @@ def doomrunner_has_strife_preset(bdd_context: dict[str, Any]) -> None:
     autoexec = (dirs.uzdoom_config / "strife" / "autoexec.cfg").read_text()
     for command in ("invprev", "invuse", "invnext", "showpop 1", "showpop 2", "showpop 3"):
         assert command in autoexec
+
+
+@then("DoomRunner has Freedoom and expansion presets")
+def doomrunner_has_freedoom_and_expansions(bdd_context: dict[str, Any]) -> None:
+    dirs = _dirs(bdd_context)
+    options = _doomrunner_options(bdd_context)
+    presets = {preset["name"]: preset for preset in options["presets"]}
+    expected = {
+        "Freedoom: Phase 1": "FREEDOOM1.WAD",
+        "Freedoom: Phase 2": "FREEDOOM2.WAD",
+        "FreeDM": "FREEDM.WAD",
+        "Hexen: Deathkings of the Dark Citadel": "HEXDD.WAD",
+        "Strife: Veteran Edition": "SVE.WAD",
+    }
+    for name, filename in expected.items():
+        assert proton_linux_path(presets[name]["selected_IWAD"]) == dirs.iwads / filename
+        assert presets[name]["mods"] == []
+    assert (dirs.iwads / "HEXEN.WAD").exists()
+    assert (dirs.iwads / "STRIFE1.WAD").exists()
+    assert (dirs.iwads / "VOICES.WAD").read_bytes() == b"voices.wad"
+    for profile in ("hexen", "strife"):
+        ini = (dirs.uzdoom_config / profile / "uzdoom.ini").read_text()
+        assert "[IWADSearch.Directories]" in ini
 
 
 @then("DoomRunner has no Doom or Doom mod presets")

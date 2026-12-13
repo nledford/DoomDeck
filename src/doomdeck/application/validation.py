@@ -13,6 +13,7 @@ from doomdeck.application.presets import choose_default_preset_iwad
 from doomdeck.application.steam import doomrunner_proton_options_path
 from doomdeck.application.steam_input import managed_steam_input_profile_path
 from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
+from doomdeck.domain.games import GAMES
 from doomdeck.domain.control_mapping import ControlAction
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo, ValidationItem, ValidationLevel
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
@@ -138,6 +139,11 @@ class InstallationValidator:
             add_validation_item(items, "PASS", f"IWADs present: {', '.join(copied_iwads)}")
         else:
             add_validation_item(items, "FAIL", f"No IWADs found in {dirs.iwads}")
+        installed = {name.casefold() for name in copied_iwads}
+        for game in GAMES:
+            missing = [name for name in game.requires if name not in installed]
+            if missing and any(name in installed for name in game.iwads):
+                add_validation_item(items, "WARN", f"{game.name} requires base game files: {', '.join(missing)}")
 
         addon_wads = sorted(p.name for pattern in ["*.WAD", "*.wad"] for p in dirs.pwads.glob(pattern))
         if addon_wads:

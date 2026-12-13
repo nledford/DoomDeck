@@ -92,7 +92,7 @@ From the repo folder:
 uv run doomdeck install
 ```
 
-After it finishes, restart Steam. A single `Doom Runner` non-Steam game should appear. Launch Doom Runner from Steam, then choose a generated preset from Doom Runner's UI. Doom presets require a Doom IWAD; Brutal Doom and Project Brutality also require their mod files. Heretic, Hexen, Strife, Chex Quest, and Chex Quest 3 get separate presets when their game files are present.
+After it finishes, restart Steam. A single `Doom Runner` non-Steam game should appear. Launch Doom Runner from Steam, then choose a generated preset from Doom Runner's UI. Doom presets require a Doom IWAD; Brutal Doom and Project Brutality also require their mod files. Other supported games and expansions get separate presets when their required game files are present.
 
 To check the setup later:
 
@@ -114,7 +114,9 @@ DoomDeck looks for Heretic, Hexen, and Strife in supported Steam installs as wel
 doomdeck install --game-dir /path/to/game-files
 ```
 
-Supported filenames include `HERETIC.WAD`, `HEXEN.WAD`, `STRIFE1.WAD`, `CHEX.WAD`, and `CHEX3.WAD`. For Strife's spoken dialogue, keep `VOICES.WAD` alongside `STRIFE1.WAD` in the source directory. DoomDeck does not download game data. Doom gameplay mods are not automatically attached to non-Doom presets.
+Supported filenames include `HERETIC.WAD`, `HEXEN.WAD`, `STRIFE1.WAD`, `CHEX.WAD`, `CHEX3.WAD`, `FREEDOOM1.WAD`, `FREEDOOM2.WAD`, and `FREEDM.WAD`. [Freedoom](https://freedoom.github.io/download.html) supplies its own free game data; extract it and pass its directory with `--game-dir`. FreeDM is intended for multiplayer.
+
+Hexen: Deathkings requires both `HEXEN.WAD` and `HEXDD.WAD`; Strife: Veteran Edition requires both `STRIFE1.WAD` and `SVE.WAD`. DoomDeck creates expansion presets only when their base games are also present. For Strife's spoken dialogue, provide `VOICES.WAD` alongside the Strife game files. DoomDeck does not download game data. Doom gameplay mods are not automatically attached to non-Doom presets; individual mods may require assets from the original Doom games.
 
 The Deck profile's left-trackpad radial menu exposes game-specific controls using the existing utility keys. In Heretic and Hexen, `Q`/`F`/`G` are inventory previous/use/next, and `U`/`Left Alt`/`L` are fly up/down/land. In Strife, `Q`/`F`/`G` are inventory previous/use/next and `U`/`Left Alt`/`L` show objectives, keys, and stats. Chex uses Doom-style controls.
 
@@ -213,7 +215,7 @@ The `install` command creates the folder layout, installs Windows Doom tools, co
 | Option | What it means | When to use it |
 | --- | --- | --- |
 | `--device {auto,deck,handheld,desktop}` | Chooses the device defaults; `auto` detects known hardware. | Override detection when using a dock, a controller, or unsupported hardware. |
-| `--game-dir PATH` | Imports supported owned game files from a directory; repeat for multiple directories. | Use for non-Steam installations or Chex Quest. |
+| `--game-dir PATH` | Imports supported game files from a directory; repeat for multiple directories. | Use for non-Steam installations, Chex Quest, or Freedoom. |
 | `--skip-downloads` | Does not download Windows tools or managed mod archives. It only reuses files already present. | Use this when offline, or when you already placed files in the managed folder and do not want network access. |
 | `--force-download` | Downloads release assets and managed mod archives again, even if files already exist in `downloads/`. | Use this to refresh corrupted downloads or force an update check to replace cached files. |
 | `--doomrunner-asset-url URL` | Uses a specific Doom Runner Windows ZIP URL instead of auto-selecting the latest GitHub release asset. | Use this if auto-selection picks the wrong file or you want a specific build. |

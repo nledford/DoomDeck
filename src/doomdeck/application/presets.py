@@ -92,9 +92,9 @@ def build_preset_manifest_model(dirs: Dirs, brutal_path: Optional[Path], project
             (path for name in game.iwads if (path := find_managed_iwad(dirs.iwads, name))),
             None,
         )
-        if iwad is None:
+        if iwad is None or any(find_managed_iwad(dirs.iwads, name) is None for name in game.requires):
             continue
-        profile = dirs.uzdoom_config / game.id
+        profile = dirs.uzdoom_config / (game.profile or game.id)
         presets.append(
             Preset(
                 name=game.name,

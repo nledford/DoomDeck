@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 
+import pytest
+
 from doomdeck.application.wads import copy_addon_wads
 from doomdeck.application.wads import find_wads_in_install, import_game_sources, score_iwad_candidate
 from doomdeck.cli import build_arg_parser
@@ -34,6 +36,7 @@ def test_wad_discovery_separates_iwads_from_addon_wads_and_skips_support_archive
     (install_dir / "rerelease" / "base" / "doom2.wad").write_bytes(b"x" * 1_000_001)
     (install_dir / "mods" / "sigil.wad").write_bytes(b"addon")
     (install_dir / "support" / "dosbox.wad").write_bytes(b"support")
+    (install_dir / "mods" / "voices.wad").write_bytes(b"companion")
 
     iwads, pwads = find_wads_in_install(install_dir, logging.getLogger("test"))
 
@@ -132,6 +135,106 @@ def test_strife_missing_selected_companion_does_not_use_other_variant(tmp_path) 
     import_game_sources(SteamInfo(None, None, None, [], None), [source], dirs, False, logging.getLogger("test"))
 
     assert (dirs.iwads / "STRIFE1.WAD").read_bytes() == b"selected"
+    assert not (dirs.iwads / "VOICES.WAD").exists()
+
+
+@pytest.mark.parametrize(
+    ("base", "expansion", "appid"),
+    [("hexen.wad", "hexdd.wad", "2370"), ("strife1.wad", "sve.wad", "317040")],
+)
+def test_expansion_and_base_import_from_separate_sources_and_repeat(tmp_path, base, expansion, appid) -> None:
+    library = tmp_path / "library"
+    steamapps = library / "steamapps"
+    expansion_dir = steamapps / "common" / "Expansion"
+    expansion_dir.mkdir(parents=True)
+    (steamapps / f"appmanifest_{appid}.acf").write_text('"installdir" "Expansion"')
+    (expansion_dir / expansion).write_bytes(b"expansion")
+    base_dir = tmp_path / "base"
+    base_dir.mkdir()
+    (base_dir / base).write_bytes(b"base")
+    dirs = build_dirs(tmp_path / "managed")
+    steam = SteamInfo(None, None, None, [library], None)
+
+    for _ in range(2):
+        import_game_sources(steam, [base_dir], dirs, False, logging.getLogger("test"))
+        assert (dirs.iwads / base.upper()).read_bytes() == b"base"
+        assert (dirs.iwads / expansion.upper()).read_bytes() == b"expansion"
+    assert not list(dirs.pwads.glob("*"))
+    assert not list(dirs.backups.glob("*"))
+
+
+@pytest.mark.parametrize(
+    ("base", "expansion", "base_app", "expansion_app"),
+    [("hexen.wad", "hexdd.wad", "2360", "2370"),
+     ("strife1.wad", "sve.wad", "317040", "317040")],
+)
+def test_expansions_import_from_separate_steam_libraries(tmp_path, base, expansion, base_app, expansion_app) -> None:
+    libraries = [tmp_path / "one", tmp_path / "two"]
+    for library, appid, wad in zip(libraries, (base_app, expansion_app), (base, expansion)):
+        steamapps = library / "steamapps"
+        source = steamapps / "common" / "Game"
+        source.mkdir(parents=True)
+        (steamapps / f"appmanifest_{appid}.acf").write_text('"installdir" "Game"')
+        (source / wad).write_bytes(wad.encode())
+    dirs = build_dirs(tmp_path / "managed")
+
+    import_game_sources(SteamInfo(None, None, None, libraries, None), [], dirs, False, logging.getLogger("test"))
+
+    assert (dirs.iwads / base.upper()).read_bytes() == base.encode()
+    assert (dirs.iwads / expansion.upper()).read_bytes() == expansion.encode()
+
+
+@pytest.mark.parametrize("expansion", ["hexdd.wad", "sve.wad"])
+def test_expansion_without_base_imports_and_preserves_existing_file(tmp_path, expansion) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / expansion).write_bytes(b"expansion")
+    dirs = build_dirs(tmp_path / "managed")
+    steam = SteamInfo(None, None, None, [], None)
+    import_game_sources(steam, [source], dirs, False, logging.getLogger("test"))
+    target = dirs.iwads / expansion.upper()
+    assert target.read_bytes() == b"expansion"
+    target.write_bytes(b"custom")
+    import_game_sources(steam, [source], dirs, False, logging.getLogger("test"))
+    assert target.read_bytes() == b"custom"
+    assert not list(dirs.backups.glob("*"))
+    assert not list(dirs.pwads.glob("*"))
+
+
+@pytest.mark.parametrize("base_has_voices", [True, False])
+def test_strife_voices_prefer_base_then_selected_expansion(tmp_path, base_has_voices) -> None:
+    expansion = tmp_path / "expansion"
+    base = tmp_path / "base"
+    expansion.mkdir()
+    base.mkdir()
+    (expansion / "sve.wad").write_bytes(b"expansion")
+    (expansion / "voices.wad").write_bytes(b"expansion voices")
+    (base / "strife1.wad").write_bytes(b"base")
+    if base_has_voices:
+        (base / "voices.wad").write_bytes(b"base voices")
+    dirs = build_dirs(tmp_path / "managed")
+    steam = SteamInfo(None, None, None, [], None)
+
+    for _ in range(2):
+        import_game_sources(steam, [expansion, base], dirs, False, logging.getLogger("test"))
+        assert (dirs.iwads / "VOICES.WAD").read_bytes() == (
+            b"base voices" if base_has_voices else b"expansion voices"
+        )
+    assert not list(dirs.pwads.glob("*"))
+
+
+def test_strife_conflicting_expansion_does_not_supply_voices(tmp_path) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "sve.wad").write_bytes(b"other expansion")
+    (source / "voices.wad").write_bytes(b"other voices")
+    dirs = build_dirs(tmp_path / "managed")
+    dirs.iwads.mkdir(parents=True)
+    (dirs.iwads / "sve.wad").write_bytes(b"custom expansion")
+
+    import_game_sources(SteamInfo(None, None, None, [], None), [source], dirs, False, logging.getLogger("test"))
+
+    assert (dirs.iwads / "sve.wad").read_bytes() == b"custom expansion"
     assert not (dirs.iwads / "VOICES.WAD").exists()
 
 

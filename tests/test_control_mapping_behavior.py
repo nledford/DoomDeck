@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from doomdeck.application.control_mapping import build_default_control_scheme, build_uzdoom_control_profile
+from doomdeck.application.control_mapping import build_default_control_scheme, build_uzdoom_control_profile, build_uzdoom_control_profiles
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.domain.control_mapping import ControlAction, ControlProfile, PhysicalInput
 from doomdeck.domain.games import GAMES
@@ -106,9 +106,13 @@ def test_chex_profiles_use_classic_doom_controls_and_all_games_have_profiles(tmp
     dirs = build_dirs(tmp_path / "Doom")
     write_uzdoom_configs(dirs, dry_run=False, logger=logging.getLogger("test"))
     classic = (dirs.uzdoom_config / "classic" / "autoexec.cfg").read_text()
+    profiles = build_uzdoom_control_profiles()
+    names = [profile.directory_name for profile in profiles]
+    assert len(names) == len(set(names))
     for game in GAMES:
-        assert (dirs.uzdoom_config / game.id / "uzdoom.ini").is_file()
-        assert (dirs.uzdoom_config / game.id / "autoexec.cfg").is_file()
+        profile = game.profile or game.id
+        assert (dirs.uzdoom_config / profile / "uzdoom.ini").is_file()
+        assert (dirs.uzdoom_config / profile / "autoexec.cfg").is_file()
     for game in ("chex", "chex3"):
         autoexec = (dirs.uzdoom_config / game / "autoexec.cfg").read_text()
         assert autoexec.splitlines()[4:] == classic.splitlines()[4:]

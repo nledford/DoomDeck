@@ -21,7 +21,7 @@ from doomdeck.application.doomrunner import (
     write_doomrunner_live_config,
 )
 from doomdeck.application.presets import build_preset_manifest_model
-from doomdeck.application.proton import proton_windows_path
+from doomdeck.application.proton import build_uzdoom_launch_options, proton_windows_path
 from doomdeck.domain.doomrunner import (
     DoomRunnerEngine,
     DoomRunnerIWAD,
@@ -82,6 +82,86 @@ def test_game_presets_and_doomrunner_launch_data(tmp_path: Path, with_doom: bool
         assert runner["alternative_paths"]["config_dir"] == proton_windows_path(profile)
         assert f'-config "{proton_windows_path(preset.config)}"' in runner["additional_args"]
         assert f'+exec "{proton_windows_path(preset.autoexec)}"' in runner["additional_args"]
+
+
+@pytest.mark.parametrize(
+    ("game_id", "name", "filename"),
+    [
+        ("freedoom1", "Freedoom: Phase 1", "FREEDOOM1.WAD"),
+        ("freedoom2", "Freedoom: Phase 2", "FREEDOOM2.WAD"),
+        ("freedm", "FreeDM", "FREEDM.WAD"),
+    ],
+)
+def test_freedoom_presets_use_classic_profile(tmp_path: Path, game_id: str, name: str, filename: str) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    iwad = dirs.iwads / filename
+    iwad.touch()
+
+    manifest = build_preset_manifest_model(dirs, None, None)
+    preset = next(preset for preset in manifest.presets if preset.name == name)
+    assert preset.iwad == iwad
+    assert preset.files == ()
+    assert preset.config == dirs.uzdoom_config / "classic" / "uzdoom.ini"
+    assert preset.autoexec == dirs.uzdoom_config / "classic" / "autoexec.cfg"
+    assert preset.launcher == dirs.launchers / f"{game_id}.sh"
+    runner = next(p for p in build_doomrunner_options(dirs, manifest)["presets"] if p["name"] == name)
+    assert runner["selected_IWAD"] == proton_windows_path(iwad)
+    assert runner["mods"] == []
+    assert runner["alternative_paths"]["config_dir"] == proton_windows_path(dirs.uzdoom_config / "classic")
+
+
+def test_freedoom_games_have_distinct_presets_when_installed_together(tmp_path: Path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    for filename in ("freedoom1.wad", "freedoom2.wad", "freedm.wad"):
+        (dirs.iwads / filename).touch()
+    manifest = build_preset_manifest_model(dirs, None, None)
+    presets = {preset.name: preset for preset in manifest.presets}
+    names = ("Freedoom: Phase 1", "Freedoom: Phase 2", "FreeDM")
+    assert len({presets[name].iwad for name in names}) == 3
+    assert len({presets[name].launcher for name in names}) == 3
+    assert len({presets[name].config for name in names}) == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "expansion", "base", "profile"),
+    [
+        ("Hexen: Deathkings of the Dark Citadel", "HEXDD.WAD", "HEXEN.WAD", "hexen"),
+        ("Strife: Veteran Edition", "SVE.WAD", "STRIFE1.WAD", "strife"),
+    ],
+)
+@pytest.mark.parametrize(("has_expansion", "has_base"), [(False, False), (False, True), (True, False), (True, True)])
+def test_expansion_preset_requires_both_iwads(
+    tmp_path: Path, name: str, expansion: str, base: str, profile: str, has_expansion: bool, has_base: bool,
+) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    if has_expansion:
+        (dirs.iwads / expansion).touch()
+    if has_base:
+        (dirs.iwads / base).touch()
+
+    manifest = build_preset_manifest_model(dirs, None, None)
+    presets = {preset.name: preset for preset in manifest.presets}
+    assert (name in presets) is (has_expansion and has_base)
+    if not (has_expansion and has_base):
+        return
+
+    preset = presets[name]
+    base_preset = next(p for p in manifest.presets if p.iwad == dirs.iwads / base)
+    assert preset.iwad == dirs.iwads / expansion
+    assert preset.files == ()
+    assert preset.config == base_preset.config == dirs.uzdoom_config / profile / "uzdoom.ini"
+    assert preset.autoexec == base_preset.autoexec
+    runner = next(p for p in build_doomrunner_options(dirs, manifest)["presets"] if p["name"] == name)
+    assert runner["selected_IWAD"] == proton_windows_path(preset.iwad)
+    assert runner["mods"] == []
+    assert "-file" not in runner["additional_args"]
+    assert runner["alternative_paths"]["config_dir"] == proton_windows_path(dirs.uzdoom_config / profile)
+    launch = build_uzdoom_launch_options(preset.as_json_object())
+    assert f'-iwad "{proton_windows_path(preset.iwad)}"' in launch
+    assert "-file" not in launch
 
 
 def test_game_preset_and_iwad_list_use_existing_case_variant(tmp_path: Path) -> None:

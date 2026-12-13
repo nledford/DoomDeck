@@ -27,6 +27,14 @@ Feature: Install a playable DoomRunner Steam shortcut
     And DoomRunner has a Strife preset with dialogue and game controls
     And DoomRunner has no Doom or Doom mod presets
 
+  Scenario: Install Freedoom and owned game expansions from separate directories
+    Given a Steam user has Freedoom and expansion game files outside Steam
+    And DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom
+    When the user runs DoomDeck install
+    Then Steam has exactly one Doom Runner shortcut
+    And DoomRunner has Freedoom and expansion presets
+    And DoomRunner has no Doom or Doom mod presets
+
   Scenario: Re-running install updates the setup without duplicate shortcuts
     Given DoomDeck has already created a Doom Runner shortcut
     And an older DoomDeck preset shortcut also exists
