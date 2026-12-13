@@ -28,10 +28,12 @@ def build_install_plan(
     appid: str,
     steamos_msg: str,
     skip_steam_shortcut: bool,
+    deck: bool = True,
+    device_msg: str | None = None,
 ) -> InstallPlan:
     actions = [
         InstallAction("managed-layout", f"Create/update managed layout under {dirs.root}"),
-        InstallAction("steamos-check", f"SteamOS suitability check: {steamos_msg}"),
+        InstallAction("steamos-check", f"Linux environment check: {steamos_msg}"),
         InstallAction("steam-root-detection", f"Detect Steam root: {steam.steam_root if steam.steam_root else 'not found'}"),
         InstallAction(
             "steam-app-detection",
@@ -41,11 +43,13 @@ def build_install_plan(
         InstallAction("uzdoom-windows", "Install or reuse Windows UZDoom for Proton"),
         InstallAction("steam-wads", "Copy legal IWADs and add-on WADs from the Steam install into the managed Doom tree"),
         InstallAction("uzdoom-launchers", "Create UZDoom classic/modern/modded config templates and Steam launch metadata"),
-        InstallAction("steam-input-profile", "Generate a DoomDeck Steam Input keyboard/mouse profile for the Doom Runner shortcut"),
+        InstallAction("steam-input-profile", "Generate a Steam Deck Steam Input profile" if deck else "Leave Steam Input controller layout unchanged"),
         InstallAction("brutal-doom", "Check/update Brutal Doom from ModDB or install a supplied .pk3/.zip"),
         InstallAction("project-brutality", "Check/update Project Brutality from GitHub and add a Doom Runner preset"),
         InstallAction("doomrunner-config", "Generate Doom Runner options.json copies, setup guide, and stable preset manifest"),
     ]
+    if device_msg:
+        actions.insert(2, InstallAction("device-detection", device_msg))
     if not skip_steam_shortcut:
         actions.append(
             InstallAction(

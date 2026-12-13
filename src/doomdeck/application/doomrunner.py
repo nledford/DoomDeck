@@ -38,6 +38,7 @@ class DoomRunnerLiveConfigSettings:
     dry_run: bool
     skip: bool = False
     extra_options_paths: tuple[Path, ...] = ()
+    deck: bool = True
 
 
 def launcher_slug(name: str) -> str:
@@ -161,11 +162,11 @@ def choose_doomrunner_selected_preset(presets: list[dict[str, Any]]) -> str:
     return str(presets[0]["name"]) if presets else ""
 
 
-def build_doomrunner_options(dirs: Dirs, manifest: ManifestInput) -> dict[str, Any]:
-    return build_doomrunner_options_model(dirs, manifest).as_json_object()
+def build_doomrunner_options(dirs: Dirs, manifest: ManifestInput, deck: bool = True) -> dict[str, Any]:
+    return build_doomrunner_options_model(dirs, manifest, deck).as_json_object()
 
 
-def build_doomrunner_options_model(dirs: Dirs, manifest: ManifestInput) -> DoomRunnerOptions:
+def build_doomrunner_options_model(dirs: Dirs, manifest: ManifestInput, deck: bool = True) -> DoomRunnerOptions:
     iwad_models = build_doomrunner_iwad_models(dirs)
     iwad_entries = [entry.as_json_object() for entry in iwad_models]
     presets = tuple(
@@ -195,8 +196,8 @@ def build_doomrunner_options_model(dirs: Dirs, manifest: ManifestInput) -> DoomR
         presets=presets,
         selected_preset=choose_doomrunner_selected_preset(preset_entries),
         content_groups=cast(Mapping[str, object], content_groups),
-        screen_width=STEAM_DECK_WIDTH,
-        screen_height=STEAM_DECK_HEIGHT,
+        screen_width=STEAM_DECK_WIDTH if deck else 0,
+        screen_height=STEAM_DECK_HEIGHT if deck else 0,
     )
 
 
@@ -214,7 +215,7 @@ def write_doomrunner_live_config(
     if process_detector(["DoomRunner.exe", "DoomRunner "]):
         raise DoomDeckError("Doom Runner appears to be running. Close it before rewriting options.json.")
 
-    options = build_doomrunner_options(dirs, manifest)
+    options = build_doomrunner_options(dirs, manifest, settings.deck)
     content = json.dumps(options, indent=4) + "\n"
     for preset in _manifest_presets(manifest):
         slug = launcher_slug(_preset_name(preset)).lower()

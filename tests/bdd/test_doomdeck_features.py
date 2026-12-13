@@ -80,6 +80,8 @@ def _run_install(context: dict[str, Any]) -> None:
     result = cli.main(
         [
             "install",
+            "--device",
+            context.get("device", "deck"),
             "--root",
             str(context["root"]),
             "--steam-root",
@@ -112,6 +114,11 @@ def _doomrunner_options(context: dict[str, Any]) -> dict[str, Any]:
 @given("a Steam user has DOOM + DOOM II installed")
 def steam_user_has_doom_installed(bdd_context: dict[str, Any]) -> None:
     _prepare_fake_steam_install(bdd_context)
+
+
+@given("the user selects desktop defaults")
+def user_selects_desktop_defaults(bdd_context: dict[str, Any]) -> None:
+    bdd_context["device"] = "desktop"
 
 
 @given("DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom")
@@ -177,6 +184,25 @@ def steam_has_doomdeck_steam_input_profile(bdd_context: dict[str, Any]) -> None:
     text = profile_path.read_text(encoding="utf-8")
     assert "DoomDeck Hybrid KB/M" in text
     assert "gyro active" not in text.lower()
+
+
+@then("Steam has no DoomDeck Steam Input profile for the Doom Runner shortcut")
+def steam_has_no_doomdeck_steam_input_profile(bdd_context: dict[str, Any]) -> None:
+    steam = cli.discover_steam(cli.SteamDiscoverySettings(str(bdd_context["steam_root"]), "123"), LOGGER)
+    profile_path = steam_input_profile_path(steam)
+    assert profile_path is not None and not profile_path.exists()
+    assert not (_dirs(bdd_context).steam_input_config / "doomrunner" / "controller_neptune.vdf").exists()
+
+
+@then("DoomDeck leaves the display resolution and frame rate unforced")
+def desktop_display_defaults(bdd_context: dict[str, Any]) -> None:
+    dirs = _dirs(bdd_context)
+    ini = (dirs.uzdoom_config / "modern" / "uzdoom.ini").read_text()
+    autoexec = (dirs.uzdoom_config / "modern" / "autoexec.cfg").read_text()
+    assert all(setting not in text for text in (ini, autoexec) for setting in ("vid_defwidth", "vid_defheight", "vid_maxfps"))
+    options = _doomrunner_options(bdd_context)["video_options"]
+    assert (options["resolution_x"], options["resolution_y"]) == (0, 0)
+    assert cli.main(["validate", "--root", str(dirs.root), "--steam-root", str(bdd_context["steam_root"]), "--steam-user-id", "123"]) == 0
 
 
 @then("no DoomDeck preset shortcuts remain")

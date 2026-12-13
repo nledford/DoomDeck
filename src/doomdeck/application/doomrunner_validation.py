@@ -20,7 +20,7 @@ class DoomRunnerOptionsInspection:
     steam_deck_resolution_ok: bool
 
 
-def inspect_doomrunner_options(live_options: Mapping[str, Any]) -> DoomRunnerOptionsInspection:
+def inspect_doomrunner_options(live_options: Mapping[str, Any], deck: bool = True) -> DoomRunnerOptionsInspection:
     engine_list = _section_list(live_options, "engines", "engine_list")
     engines = {
         str(engine.get("id")): engine
@@ -44,10 +44,16 @@ def inspect_doomrunner_options(live_options: Mapping[str, Any]) -> DoomRunnerOpt
     video_options = live_options.get("video_options", {})
     if not isinstance(video_options, dict):
         video_options = {}
-    steam_deck_resolution_ok = (
-        video_options.get("resolution_x") == STEAM_DECK_WIDTH
-        and video_options.get("resolution_y") == STEAM_DECK_HEIGHT
-    )
+    if deck:
+        steam_deck_resolution_ok = (
+            video_options.get("resolution_x") == STEAM_DECK_WIDTH
+            and video_options.get("resolution_y") == STEAM_DECK_HEIGHT
+        )
+    else:
+        steam_deck_resolution_ok = all(
+            type(video_options.get(key)) is int and video_options[key] >= 0
+            for key in ("resolution_x", "resolution_y")
+        )
 
     return DoomRunnerOptionsInspection(
         engine_ok=engine_ok,
