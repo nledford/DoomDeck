@@ -41,7 +41,7 @@ def build_install_plan(
         ),
         InstallAction("doomrunner-windows", "Install or reuse Windows Doom Runner for Proton"),
         InstallAction("uzdoom-windows", "Install or reuse Windows UZDoom for Proton"),
-        InstallAction("steam-wads", "Copy legal IWADs and add-on WADs from the Steam install into the managed Doom tree"),
+        InstallAction("steam-wads", "Copy user-owned game IWADs from Steam and supplied game directories into the managed tree"),
         InstallAction("uzdoom-launchers", "Create UZDoom classic/modern/modded config templates and Steam launch metadata"),
         InstallAction("steam-input-profile", "Generate a Steam Deck Steam Input profile" if deck else "Leave Steam Input controller layout unchanged"),
         InstallAction("brutal-doom", "Check/update Brutal Doom from ModDB or install a supplied .pk3/.zip"),

@@ -20,6 +20,7 @@ from doomdeck.application.doomrunner import (
     launcher_slug,
     write_doomrunner_live_config,
 )
+from doomdeck.application.presets import build_preset_manifest_model
 from doomdeck.application.proton import proton_windows_path
 from doomdeck.domain.doomrunner import (
     DoomRunnerEngine,
@@ -32,6 +33,66 @@ from doomdeck.domain.doomrunner import (
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.paths import build_dirs
 from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
+
+
+@pytest.mark.parametrize("with_doom", [False, True])
+def test_game_presets_and_doomrunner_launch_data(tmp_path: Path, with_doom: bool) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    games = [
+        ("heretic", "Heretic", "HERETIC.WAD"),
+        ("hexen", "Hexen", "HEXEN.WAD"),
+        ("strife", "Strife", "STRIFE1.WAD"),
+        ("chex", "Chex Quest", "CHEX.WAD"),
+        ("chex3", "Chex Quest 3", "CHEX3.WAD"),
+    ]
+    for _, _, filename in games:
+        (dirs.iwads / filename).write_text("", encoding="utf-8")
+    if with_doom:
+        (dirs.iwads / "DOOM2.WAD").write_text("", encoding="utf-8")
+    brutal = tmp_path / "brutal.pk3"
+    project = tmp_path / "project.pk3"
+    brutal.write_text("", encoding="utf-8")
+    project.write_text("", encoding="utf-8")
+
+    manifest = build_preset_manifest_model(dirs, brutal, project)
+    presets = {preset.name: preset for preset in manifest.presets}
+    options = build_doomrunner_options(dirs, manifest)
+    runner_presets = {preset["name"]: preset for preset in options["presets"]}
+    runner_iwads = {entry["path"] for entry in options["IWADs"]["IWAD_list"]}
+
+    assert {proton_windows_path(dirs.iwads / filename) for _, _, filename in games} <= runner_iwads
+    assert set(presets) == {name for _, name, _ in games} | (
+        {"Vanilla Doom", "UZDoom", "Brutal Doom", "Project Brutality"} if with_doom else set()
+    )
+    assert len({presets[name].launcher for _, name, _ in games}) == len(games)
+    for game_id, name, filename in games:
+        preset = presets[name]
+        profile = dirs.uzdoom_config / game_id
+        assert preset.engine == "UZDoom"
+        assert preset.iwad == dirs.iwads / filename
+        assert preset.files == ()
+        assert preset.config == profile / "uzdoom.ini"
+        assert preset.autoexec == profile / "autoexec.cfg"
+        assert preset.launcher == dirs.launchers / f"{game_id}.sh"
+        runner = runner_presets[name]
+        assert runner["selected_engine"] == "doomdeck-uzdoom"
+        assert runner["selected_IWAD"] == proton_windows_path(preset.iwad)
+        assert runner["mods"] == []
+        assert runner["alternative_paths"]["config_dir"] == proton_windows_path(profile)
+        assert f'-config "{proton_windows_path(preset.config)}"' in runner["additional_args"]
+        assert f'+exec "{proton_windows_path(preset.autoexec)}"' in runner["additional_args"]
+
+
+def test_game_preset_and_iwad_list_use_existing_case_variant(tmp_path: Path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    iwad = dirs.iwads / "heretic.wad"
+    iwad.write_text("", encoding="utf-8")
+
+    manifest = build_preset_manifest_model(dirs, None, None)
+    assert next(preset for preset in manifest.presets if preset.name == "Heretic").iwad == iwad
+    assert proton_windows_path(iwad) in {entry["path"] for entry in build_doomrunner_iwad_entries(dirs)}
 
 
 def test_doomrunner_options_are_written_to_windows_portable_path_first(tmp_path) -> None:

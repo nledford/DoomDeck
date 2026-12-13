@@ -91,6 +91,7 @@ def _run_install(context: dict[str, Any]) -> None:
             "--skip-downloads",
             "--skip-project-brutality",
             "--allow-steam-running",
+            *(arg for path in context.get("game_dirs", []) for arg in ("--game-dir", str(path))),
         ]
     )
     context["install_result"] = result
@@ -114,6 +115,16 @@ def _doomrunner_options(context: dict[str, Any]) -> dict[str, Any]:
 @given("a Steam user has DOOM + DOOM II installed")
 def steam_user_has_doom_installed(bdd_context: dict[str, Any]) -> None:
     _prepare_fake_steam_install(bdd_context)
+
+
+@given("a Steam user has Strife game files outside Steam")
+def steam_user_has_strife_outside_steam(bdd_context: dict[str, Any]) -> None:
+    source = bdd_context["root"].parent / "owned-strife"
+    source.mkdir()
+    (source / "strife1.wad").write_bytes(b"strife iwad")
+    (source / "voices.wad").write_bytes(b"dialogue")
+    bdd_context["game_dirs"] = [source]
+    (_shortcuts_path(bdd_context).parent).mkdir(parents=True, exist_ok=True)
 
 
 @given("the user selects desktop defaults")
@@ -203,6 +214,25 @@ def desktop_display_defaults(bdd_context: dict[str, Any]) -> None:
     options = _doomrunner_options(bdd_context)["video_options"]
     assert (options["resolution_x"], options["resolution_y"]) == (0, 0)
     assert cli.main(["validate", "--root", str(dirs.root), "--steam-root", str(bdd_context["steam_root"]), "--steam-user-id", "123"]) == 0
+
+
+@then("DoomRunner has a Strife preset with dialogue and game controls")
+def doomrunner_has_strife_preset(bdd_context: dict[str, Any]) -> None:
+    dirs = _dirs(bdd_context)
+    options = _doomrunner_options(bdd_context)
+    preset = next(p for p in options["presets"] if p["name"] == "Strife")
+    assert proton_linux_path(preset["selected_IWAD"]) == dirs.iwads / "STRIFE1.WAD"
+    assert (dirs.iwads / "VOICES.WAD").read_bytes() == b"dialogue"
+    assert preset["mods"] == []
+    autoexec = (dirs.uzdoom_config / "strife" / "autoexec.cfg").read_text()
+    for command in ("invprev", "invuse", "invnext", "showpop 1", "showpop 2", "showpop 3"):
+        assert command in autoexec
+
+
+@then("DoomRunner has no Doom or Doom mod presets")
+def doomrunner_has_no_doom_presets(bdd_context: dict[str, Any]) -> None:
+    names = {preset["name"] for preset in _doomrunner_options(bdd_context)["presets"]}
+    assert names.isdisjoint({"Vanilla Doom", "UZDoom", "Brutal Doom", "Project Brutality"})
 
 
 @then("no DoomDeck preset shortcuts remain")

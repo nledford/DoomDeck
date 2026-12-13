@@ -47,6 +47,21 @@ def test_validation_items_use_explicit_levels_and_format_report() -> None:
     )
 
 
+def test_wad_validation_accepts_non_doom_game_without_doom_warnings(tmp_path: Path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    (dirs.iwads / "Heretic.Wad").write_bytes(b"game")
+    validator = InstallationValidator(
+        steamos_detector=lambda: (True, "Linux"), shell_syntax_checker=lambda _path: True,
+    )
+    items = []
+
+    validator._validate_wads(items, dirs)
+
+    assert any(item.level == "PASS" and "Heretic.Wad" in item.message for item in items)
+    assert not any("No IWADs found" in item.message or "Expected common IWAD" in item.message for item in items)
+
+
 def test_installation_validator_uses_injected_environment_check(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     validator = InstallationValidator(

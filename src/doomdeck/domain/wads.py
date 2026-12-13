@@ -5,6 +5,8 @@ import re
 from pathlib import Path
 from typing import Mapping
 
+from doomdeck.domain.games import GAMES
+
 
 IWAD_CANONICAL_NAMES = {
     "doom.wad": "Doom",
@@ -12,6 +14,7 @@ IWAD_CANONICAL_NAMES = {
     "doom2.wad": "Doom II",
     "tnt.wad": "Final Doom: TNT Evilution",
     "plutonia.wad": "Final Doom: The Plutonia Experiment",
+    **{iwad: game.name for game in GAMES for iwad in game.iwads},
 }
 
 DOOMRUNNER_IWAD_DISPLAY_NAMES = {
@@ -20,6 +23,7 @@ DOOMRUNNER_IWAD_DISPLAY_NAMES = {
     "doom2.wad": "Doom II: Hell on Earth",
     "tnt.wad": "Final Doom: TNT Evilution",
     "plutonia.wad": "Final Doom: The Plutonia Experiment",
+    **{iwad: game.name for game in GAMES for iwad in game.iwads},
 }
 
 DEFAULT_PRESET_IWADS = ["doom2.wad", "doom.wad", "tnt.wad", "plutonia.wad", "doom1.wad"]
@@ -38,6 +42,7 @@ PWAD_CURATED_DISPLAY_NAMES = {
 WAD_COPY_EXCLUDES = {
     # DOSBox and engine support archives are not playable WAD content.
     "dosbox.wad",
+    *(companion for game in GAMES for companion in game.companions),
 }
 
 

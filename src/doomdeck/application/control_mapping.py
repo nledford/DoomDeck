@@ -1,6 +1,8 @@
 """Build DoomDeck's source-port and Steam Input control profiles."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from doomdeck.domain.control_mapping import (
     ControlAction,
     ControlProfile,
@@ -14,6 +16,7 @@ from doomdeck.domain.control_mapping import (
     SourcePortControlProfile,
     SteamInputBinding,
 )
+from doomdeck.domain.games import GAMES
 
 DOOMDECK_STEAM_INPUT_TITLE = "DoomDeck Hybrid KB/M"
 DOOMDECK_STEAM_INPUT_DESCRIPTION = (
@@ -179,6 +182,7 @@ def build_uzdoom_control_profiles() -> tuple[SourcePortControlProfile, ...]:
         build_uzdoom_control_profile(ControlProfile.MODERN),
         build_uzdoom_control_profile(ControlProfile.BRUTAL_DOOM),
         build_uzdoom_control_profile(ControlProfile.PROJECT_BRUTALITY),
+        *(build_uzdoom_control_profile(ControlProfile(game.id)) for game in GAMES),
     )
 
 
@@ -194,12 +198,49 @@ def build_uzdoom_control_profile(profile: ControlProfile) -> SourcePortControlPr
             bind_q=False,
             bind_f=True,
         )
-    return _modern_profile(
-        ControlProfile.PROJECT_BRUTALITY,
-        "Project Brutality behavior; preserves mod KEYCONF defaults for Q/F/G/U/Alt/L utilities.",
+    if profile == ControlProfile.PROJECT_BRUTALITY:
+        return _modern_profile(
+            ControlProfile.PROJECT_BRUTALITY,
+            "Project Brutality behavior; preserves mod KEYCONF defaults for Q/F/G/U/Alt/L utilities.",
+            bind_q=False,
+            bind_f=False,
+        )
+    if profile in (ControlProfile.CHEX, ControlProfile.CHEX3):
+        return replace(
+            _classic_profile(),
+            profile=profile,
+            description=f"Classic Doom-style controls for {profile.value}.",
+        )
+    return _game_profile(profile)
+
+
+def _game_profile(profile: ControlProfile) -> SourcePortControlProfile:
+    base = _modern_profile(
+        profile,
+        f"Inventory and game-specific controls for {profile.value}.",
         bind_q=False,
         bind_f=False,
     )
+    inventory = (
+        SourcePortBinding("q", "invprev"),
+        SourcePortBinding("f", "invuse"),
+        SourcePortBinding("g", "invnext"),
+    )
+    if profile in (ControlProfile.HERETIC, ControlProfile.HEXEN):
+        utilities = (
+            SourcePortBinding("u", "+moveup"),
+            SourcePortBinding("leftalt", "+movedown"),
+            SourcePortBinding("l", "land"),
+        )
+    elif profile == ControlProfile.STRIFE:
+        utilities = (
+            SourcePortBinding("u", '"showpop 1"'),
+            SourcePortBinding("leftalt", '"showpop 2"'),
+            SourcePortBinding("l", '"showpop 3"'),
+        )
+    else:
+        raise ValueError(f"Unsupported control profile: {profile}")
+    return replace(base, bindings=base.bindings + inventory + utilities)
 
 
 def _common_aliases(*, crouch_back: bool) -> tuple[SourcePortAlias, ...]:
