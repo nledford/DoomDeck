@@ -19,6 +19,14 @@ Feature: Install a playable DoomRunner Steam shortcut
     And Steam has no DoomDeck Steam Input profile for the Doom Runner shortcut
     And DoomDeck leaves the display resolution and frame rate unforced
 
+  Scenario: Install owned Strife without Doom
+    Given a Steam user has Strife game files outside Steam
+    And DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom
+    When the user runs DoomDeck install
+    Then Steam has exactly one Doom Runner shortcut
+    And DoomRunner has a Strife preset with dialogue and game controls
+    And DoomRunner has no Doom or Doom mod presets
+
   Scenario: Re-running install updates the setup without duplicate shortcuts
     Given DoomDeck has already created a Doom Runner shortcut
     And an older DoomDeck preset shortcut also exists

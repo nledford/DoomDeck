@@ -6,16 +6,18 @@ from pathlib import Path
 from typing import Any, Optional
 
 from doomdeck.application.content_groups import content_groups_from_manifest
+from doomdeck.application.wads import find_managed_iwad
+from doomdeck.domain.games import GAMES
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
 from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
-from doomdeck.domain.wads import DEFAULT_PRESET_IWADS, iwad_dest_name
+from doomdeck.domain.wads import DEFAULT_PRESET_IWADS
 
 
 def choose_default_preset_iwad(dirs: Dirs) -> Optional[Path]:
     for iwad_name in DEFAULT_PRESET_IWADS:
-        iwad_path = dirs.iwads / iwad_dest_name(iwad_name)
-        if iwad_path.exists():
+        iwad_path = find_managed_iwad(dirs.iwads, iwad_name)
+        if iwad_path:
             return iwad_path
     return None
 
@@ -85,6 +87,26 @@ def build_preset_manifest_model(dirs: Dirs, brutal_path: Optional[Path], project
                     notes="Downloads Project Brutality from GitHub and installs it as mods/project-brutality/project-brutality.pk3.",
                 )
             )
+    for game in GAMES:
+        iwad = next(
+            (path for name in game.iwads if (path := find_managed_iwad(dirs.iwads, name))),
+            None,
+        )
+        if iwad is None:
+            continue
+        profile = dirs.uzdoom_config / game.id
+        presets.append(
+            Preset(
+                name=game.name,
+                category=game.name,
+                engine="UZDoom",
+                iwad=iwad,
+                config=profile / "uzdoom.ini",
+                autoexec=profile / "autoexec.cfg",
+                launcher=dirs.launchers / f"{game.id}.sh",
+                notes=f"Unmodded {game.name} launch.",
+            )
+        )
     manifest = PresetManifest(
         generated_at=_dt.datetime.now().isoformat(timespec="seconds"),
         root=dirs.root,

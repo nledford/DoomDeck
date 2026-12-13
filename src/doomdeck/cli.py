@@ -3,7 +3,7 @@
 DoomDeck CLI
 
 Steam Deck Doom modding setup automation for:
-- Steam DOOM + DOOM II app 2280 IWAD discovery/copy
+- Discovery and copying of user-owned game data from Steam and local directories
 - Windows Doom Runner installation for Proton
 - Windows UZDoom installation for Proton
 - Brutal Doom manual-drop validation
@@ -87,7 +87,7 @@ from doomdeck.application.steam_discovery import (
 from doomdeck.application.steam_input import deploy_steam_input_profile, write_managed_steam_input_profile
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.application.validation import InstallationValidator, format_validation_report, validation_has_failures
-from doomdeck.application.wads import copy_addon_wads, copy_iwads, find_wads_in_install
+from doomdeck.application.wads import import_game_sources
 from doomdeck.domain.device import DeviceProfile
 from doomdeck.domain.models import DoomDeckError, Dirs, GitHubAsset, SteamInfo, ValidationItem, ValidationLevel
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, ModSource
@@ -661,18 +661,10 @@ def install(args: argparse.Namespace) -> int:
     if device.deck:
         write_managed_steam_input_profile(dirs, args.dry_run, logger)
 
-    if steam.app_install_dir:
-        iwads, addon_wads = find_wads_in_install(steam.app_install_dir, logger)
-        if iwads:
-            copy_iwads(iwads, dirs, args.dry_run, logger)
-        else:
-            logger.warning("No expected IWADs found under %s", steam.app_install_dir)
-        if addon_wads:
-            copy_addon_wads(addon_wads, dirs, args.dry_run, logger)
-        else:
-            logger.warning("No add-on WADs found under %s", steam.app_install_dir)
-    else:
-        logger.warning("Steam app %s not found. Install DOOM + DOOM II in Steam, then rerun install.", APPID_DOOM_PLUS_DOOM_II)
+    import_game_sources(
+        steam, [expand_path(path) for path in getattr(args, "game_dir", [])],
+        dirs, args.dry_run, logger,
+    )
 
     brutal_path = resolve_brutal_doom(args, dirs, args.dry_run, logger)
     if brutal_path:
@@ -1015,6 +1007,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
     install_parser = subparsers.add_parser("install", help="Install/update the managed Doom setup")
     add_common_args(install_parser)
+    install_parser.add_argument("--game-dir", action="append", default=[], metavar="PATH", help="Additional directory containing user-owned game data (repeatable)")
     install_parser.add_argument("--device", choices=["auto", "deck", "handheld", "desktop"], default="auto", help="Device profile; auto detects known handhelds and uses neutral defaults otherwise")
     install_parser.add_argument("--skip-downloads", action="store_true", help="Do not download Windows tools or managed mod archives; reuse files already in place")
     install_parser.add_argument("--force-download", action="store_true", help="Redownload release assets and managed mod archives even if present in downloads/")

@@ -1,7 +1,15 @@
 from __future__ import annotations
 
+import logging
+
+import pytest
+
 from doomdeck.application.control_mapping import build_default_control_scheme, build_uzdoom_control_profile
+from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.domain.control_mapping import ControlAction, ControlProfile, PhysicalInput
+from doomdeck.domain.games import GAMES
+from doomdeck.domain.paths import build_dirs
+from doomdeck.infrastructure.steam_input_vdf import render_steam_input_layout
 
 
 def test_default_control_scheme_uses_keyboard_mouse_layout_without_gyro() -> None:
@@ -58,6 +66,52 @@ def test_profile_variants_preserve_mod_specific_keys() -> None:
     assert ("0", "slot 0") in modern_bindings
     assert "q" not in brutal_keys
     assert not {"q", "f", "g", "u", "leftalt", "l"} & project_brutality_keys
+
+
+@pytest.mark.parametrize(
+    ("game", "commands"),
+    [
+        ("heretic", ("+moveup", "+movedown", "land")),
+        ("hexen", ("+moveup", "+movedown", "land")),
+        ("strife", ('"showpop 1"', '"showpop 2"', '"showpop 3"')),
+    ],
+)
+def test_game_radial_keys_emit_inventory_and_utility_commands(tmp_path, game, commands) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    write_uzdoom_configs(dirs, dry_run=False, logger=logging.getLogger("test"))
+
+    radial = {
+        binding.output.value: binding.output.steam_input_binding()
+        for binding in build_default_control_scheme().bindings_for(PhysicalInput.LEFT_TRACKPAD)
+        if binding.layer == "radial"
+    }
+    layout = render_steam_input_layout(build_default_control_scheme())
+    autoexec = (dirs.uzdoom_config / game / "autoexec.cfg").read_text()
+    for steam_key, port_key, command in zip(
+        ("Q", "F", "G", "U", "LEFT_ALT", "L"),
+        ("q", "f", "g", "u", "leftalt", "l"),
+        ("invprev", "invuse", "invnext", *commands),
+    ):
+        assert radial[steam_key].startswith(f"key_press {steam_key},")
+        assert radial[steam_key] in layout
+        assert f"bind {port_key} {command}\n" in autoexec
+    assert "sv_allowjump true\n" in autoexec
+    assert "bind space +jump\n" in autoexec
+    assert "bind F9 quickload\n" in autoexec
+    assert "bind e +deck_use_select\n" in autoexec
+    assert (dirs.uzdoom_config / game / "uzdoom.ini").is_file()
+
+
+def test_chex_profiles_use_classic_doom_controls_and_all_games_have_profiles(tmp_path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    write_uzdoom_configs(dirs, dry_run=False, logger=logging.getLogger("test"))
+    classic = (dirs.uzdoom_config / "classic" / "autoexec.cfg").read_text()
+    for game in GAMES:
+        assert (dirs.uzdoom_config / game.id / "uzdoom.ini").is_file()
+        assert (dirs.uzdoom_config / game.id / "autoexec.cfg").is_file()
+    for game in ("chex", "chex3"):
+        autoexec = (dirs.uzdoom_config / game / "autoexec.cfg").read_text()
+        assert autoexec.splitlines()[4:] == classic.splitlines()[4:]
 
 
 def test_scheme_documents_three_alternatives_and_evidence() -> None:

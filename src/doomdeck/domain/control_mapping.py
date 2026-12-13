@@ -13,6 +13,11 @@ class ControlProfile(str, enum.Enum):
     MODERN = "modern"
     BRUTAL_DOOM = "brutal"
     PROJECT_BRUTALITY = "project-brutality"
+    HERETIC = "heretic"
+    HEXEN = "hexen"
+    STRIFE = "strife"
+    CHEX = "chex"
+    CHEX3 = "chex3"
 
 
 class PhysicalInput(str, enum.Enum):

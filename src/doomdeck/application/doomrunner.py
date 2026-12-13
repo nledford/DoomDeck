@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, cast
 
 from doomdeck.application.proton import proton_windows_path
+from doomdeck.application.wads import find_managed_iwad
 from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
 from doomdeck.domain.doomrunner import (
     DoomRunnerEngine,
@@ -21,7 +22,7 @@ from doomdeck.domain.doomrunner import (
 )
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.presets import Preset, PresetManifest
-from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES, iwad_dest_name
+from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES
 from doomdeck.infrastructure.files import atomic_write_text, backup_path
 from doomdeck.infrastructure.processes import is_process_running
 
@@ -67,16 +68,16 @@ def build_doomrunner_iwad_entries(dirs: Dirs) -> list[dict[str, str]]:
 def build_doomrunner_iwad_models(dirs: Dirs) -> list[DoomRunnerIWAD]:
     entries: list[DoomRunnerIWAD] = []
     for iwad_name, display_name in DOOMRUNNER_IWAD_DISPLAY_NAMES.items():
-        iwad_path = dirs.iwads / iwad_dest_name(iwad_name)
-        if iwad_path.exists():
+        iwad_path = find_managed_iwad(dirs.iwads, iwad_name)
+        if iwad_path:
             entries.append(DoomRunnerIWAD(name=display_name, path=proton_windows_path(iwad_path)))
     return entries
 
 
 def choose_doomrunner_default_iwad(iwad_entries: list[dict[str, str]], dirs: Dirs) -> str:
-    preferred = dirs.iwads / "DOOM2.WAD"
+    preferred = find_managed_iwad(dirs.iwads, "doom2.wad")
     for entry in iwad_entries:
-        if entry["path"] == proton_windows_path(preferred):
+        if preferred and entry["path"] == proton_windows_path(preferred):
             return entry["path"]
     return iwad_entries[0]["path"] if iwad_entries else ""
 

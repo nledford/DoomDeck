@@ -9,6 +9,7 @@ from typing import Any, Callable, Iterable, Optional, cast
 from doomdeck.application.doomrunner import doomrunner_options_paths
 from doomdeck.application.doomrunner_validation import inspect_doomrunner_options
 from doomdeck.application.control_mapping import build_default_control_scheme
+from doomdeck.application.presets import choose_default_preset_iwad
 from doomdeck.application.steam import doomrunner_proton_options_path
 from doomdeck.application.steam_input import managed_steam_input_profile_path
 from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
@@ -130,16 +131,13 @@ class InstallationValidator:
     def _validate_wads(self, items: list[ValidationItem], dirs: Dirs) -> None:
         copied_iwads = sorted(
             p.name
-            for pattern in ["*.WAD", "*.wad"]
-            for p in dirs.iwads.glob(pattern)
-            if p.name.lower() in IWAD_CANONICAL_NAMES
+            for p in dirs.iwads.glob("*")
+            if p.is_file() and p.name.lower() in IWAD_CANONICAL_NAMES
         )
         if copied_iwads:
             add_validation_item(items, "PASS", f"IWADs present: {', '.join(copied_iwads)}")
         else:
             add_validation_item(items, "FAIL", f"No IWADs found in {dirs.iwads}")
-        for required in ["DOOM.WAD", "DOOM2.WAD"]:
-            add_validation_item(items, "PASS" if (dirs.iwads / required).exists() else "WARN", f"Expected common IWAD: {dirs.iwads / required}")
 
         addon_wads = sorted(p.name for pattern in ["*.WAD", "*.wad"] for p in dirs.pwads.glob(pattern))
         if addon_wads:
@@ -222,13 +220,15 @@ class InstallationValidator:
 
     def _validate_preset_references(self, items: list[ValidationItem], manifest: PresetManifest, dirs: Dirs) -> None:
         manifest_path = dirs.doomrunner_config / "preset-manifest.json"
-        self._validate_optional_mod_preset(items, manifest, manifest_path, "Brutal Doom", dirs.brutal / BRUTAL_DOOM_ALIAS)
+        doom_available = choose_default_preset_iwad(dirs) is not None
+        self._validate_optional_mod_preset(items, manifest, manifest_path, "Brutal Doom", dirs.brutal / BRUTAL_DOOM_ALIAS, doom_available)
         self._validate_optional_mod_preset(
             items,
             manifest,
             manifest_path,
             "Project Brutality",
             dirs.project_brutality / PROJECT_BRUTALITY_ALIAS,
+            doom_available,
         )
         for preset in manifest.presets:
             for key, path in [
@@ -249,9 +249,15 @@ class InstallationValidator:
         manifest_path: Path,
         preset_name: str,
         mod_alias: Path,
+        doom_available: bool,
     ) -> None:
         has_preset = any(preset.name == preset_name for preset in manifest.presets)
-        if mod_alias.exists():
+        if not doom_available:
+            add_validation_item(
+                items, "FAIL" if has_preset else "WARN",
+                f"Optional {preset_name} preset {'cannot be used' if has_preset else 'omitted'} because no Doom IWAD is available",
+            )
+        elif mod_alias.exists():
             add_validation_item(items, "PASS" if has_preset else "FAIL", f"Preset manifest includes {preset_name} preset: {manifest_path}")
         elif has_preset:
             add_validation_item(items, "FAIL", f"Preset manifest includes {preset_name} preset but mod alias is missing: {mod_alias}")
@@ -411,7 +417,7 @@ class InstallationValidator:
         if steam.app_install_dir:
             add_validation_item(items, "PASS", f"Steam app {self.steam_appid} install detected: {steam.app_install_dir}")
         else:
-            add_validation_item(items, "WARN", f"Steam app {self.steam_appid} install not detected")
+            add_validation_item(items, "PASS", f"Optional Steam DOOM + DOOM II app {self.steam_appid} not detected")
 
         if steam.shortcuts_vdf and steam.shortcuts_vdf.exists():
             try:

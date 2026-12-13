@@ -10,7 +10,7 @@ In plain terms, it:
 
 - Creates a managed Doom folder, by default at `$HOME/Games/Doom` (`/home/deck/Games/Doom` on Steam Deck).
 - Downloads and installs the Windows builds of Doom Runner and UZDoom.
-- Finds your Steam-installed `DOOM + DOOM II` files and copies the usable Doom game data files into the managed folder.
+- Finds supported Steam-installed Doom, Heretic, Hexen, and Strife game data, or imports owned game files from supplied directories.
 - Looks for add-on WAD files from the Steam install and copies those too.
 - Downloads or installs Brutal Doom.
 - Downloads or installs Project Brutality.
@@ -24,7 +24,7 @@ The tool is designed to be rerun. If you already ran it once, running it again u
 
 ## What It Does Not Do
 
-This repo does not include Doom game files. You need to own and install `DOOM + DOOM II` through Steam first. DoomDeck copies your existing Steam game data into the managed folder so Doom Runner and UZDoom can use it.
+This repo does not include game files. Supply an owned, supported IWAD from Steam or another source. DoomDeck copies those files into the managed folder so Doom Runner and UZDoom can use them.
 
 DoomDeck does not require root access. It works in your user folders.
 
@@ -33,7 +33,7 @@ DoomDeck does not require root access. It works in your user folders.
 - Steam Deck or Linux.
 - Python 3.10 or newer.
 - `uv` if you are running from a source checkout or installing with uv.
-- Steam `DOOM + DOOM II` installed.
+- At least one supported game IWAD that you are entitled to use.
 - Internet access if you want DoomDeck to download Doom Runner, UZDoom, Brutal Doom, or Project Brutality.
 - Access to `moddb.com` and its `dl.dbolical.com` download mirrors for ModDB downloads.
 
@@ -92,7 +92,7 @@ From the repo folder:
 uv run doomdeck install
 ```
 
-After it finishes, restart Steam. A single `Doom Runner` non-Steam game should appear. Launch Doom Runner from Steam, then choose a generated preset from Doom Runner's UI. `Vanilla Doom` and `UZDoom` appear when DoomDeck finds a usable IWAD; `Brutal Doom` and `Project Brutality` appear when their managed mod files are installed.
+After it finishes, restart Steam. A single `Doom Runner` non-Steam game should appear. Launch Doom Runner from Steam, then choose a generated preset from Doom Runner's UI. Doom presets require a Doom IWAD; Brutal Doom and Project Brutality also require their mod files. Heretic, Hexen, Strife, Chex Quest, and Chex Quest 3 get separate presets when their game files are present.
 
 To check the setup later:
 
@@ -105,6 +105,18 @@ To see what an install would do without changing files:
 ```bash
 uv run doomdeck install --dry-run
 ```
+
+## Other Doom-Engine Games
+
+DoomDeck looks for Heretic, Hexen, and Strife in supported Steam installs as well as Doom. To import game files from another source, pass an owned game data directory; repeat the option for multiple directories:
+
+```bash
+doomdeck install --game-dir /path/to/game-files
+```
+
+Supported filenames include `HERETIC.WAD`, `HEXEN.WAD`, `STRIFE1.WAD`, `CHEX.WAD`, and `CHEX3.WAD`. For Strife's spoken dialogue, keep `VOICES.WAD` alongside `STRIFE1.WAD` in the source directory. DoomDeck does not download game data. Doom gameplay mods are not automatically attached to non-Doom presets.
+
+The Deck profile's left-trackpad radial menu exposes game-specific controls using the existing utility keys. In Heretic and Hexen, `Q`/`F`/`G` are inventory previous/use/next, and `U`/`Left Alt`/`L` are fly up/down/land. In Strife, `Q`/`F`/`G` are inventory previous/use/next and `U`/`Left Alt`/`L` show objectives, keys, and stats. Chex uses Doom-style controls.
 
 ## Device Defaults
 
@@ -201,6 +213,7 @@ The `install` command creates the folder layout, installs Windows Doom tools, co
 | Option | What it means | When to use it |
 | --- | --- | --- |
 | `--device {auto,deck,handheld,desktop}` | Chooses the device defaults; `auto` detects known hardware. | Override detection when using a dock, a controller, or unsupported hardware. |
+| `--game-dir PATH` | Imports supported owned game files from a directory; repeat for multiple directories. | Use for non-Steam installations or Chex Quest. |
 | `--skip-downloads` | Does not download Windows tools or managed mod archives. It only reuses files already present. | Use this when offline, or when you already placed files in the managed folder and do not want network access. |
 | `--force-download` | Downloads release assets and managed mod archives again, even if files already exist in `downloads/`. | Use this to refresh corrupted downloads or force an update check to replace cached files. |
 | `--doomrunner-asset-url URL` | Uses a specific Doom Runner Windows ZIP URL instead of auto-selecting the latest GitHub release asset. | Use this if auto-selection picks the wrong file or you want a specific build. |
@@ -389,7 +402,7 @@ doomdeck restore /path/to/backup.tar.gz --dry-run
 DoomDeck tries to find Steam automatically in common Steam Deck and Linux locations. It looks for:
 
 - Steam library folders.
-- The Steam `DOOM + DOOM II` app install.
+- Supported Steam game installations, including `DOOM + DOOM II`, Heretic, Hexen, and Strife.
 - Your Steam userdata folder.
 - `shortcuts.vdf`, where non-Steam game shortcuts are stored.
 - `localconfig.vdf`, where Steam stores per-shortcut compatibility tool mappings.
