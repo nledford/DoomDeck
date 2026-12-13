@@ -61,6 +61,19 @@ def test_installation_validator_uses_injected_environment_check(tmp_path: Path) 
     assert messages[f"Required path exists: {dirs.root}"] == "FAIL"
 
 
+@pytest.mark.parametrize(
+    ("message", "level"),
+    [("Linux detected, not SteamOS", "PASS"), ("Unsupported operating system", "WARN")],
+)
+def test_validation_environment_accepts_linux_without_steamos(tmp_path: Path, message: str, level: str) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    validator = InstallationValidator(
+        steamos_detector=lambda: (False, message), shell_syntax_checker=lambda _path: True,
+    )
+    report = validator.validate(dirs, SteamInfo(None, None, None, [], None))
+    assert next(item.level for item in report if item.message == message) == level
+
+
 def test_installation_validator_checks_shell_syntax_through_dependency(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     script_path = dirs.launchers / "example.sh"
@@ -181,6 +194,49 @@ def test_uzdoom_configs_bind_quicksave_keys_without_direct_stick_click_quickload
         assert "bind pad_lthumb quicksave" not in autoexec
         assert "bind pad_rthumb quickload" not in autoexec
         assert "bind e +deck_use_select" in autoexec
+
+
+@pytest.mark.parametrize("deck", [True, False])
+def test_uzdoom_device_display_settings_are_generated_for_all_profiles(tmp_path: Path, deck: bool) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    write_uzdoom_configs(dirs, dry_run=False, logger=logging.getLogger("test"), deck=deck)
+
+    for profile in ["classic", "modern", "brutal", "project-brutality"]:
+        ini = (dirs.uzdoom_config / profile / "uzdoom.ini").read_text(encoding="utf-8")
+        autoexec = (dirs.uzdoom_config / profile / "autoexec.cfg").read_text(encoding="utf-8")
+        for key, value in [("vid_defwidth", "1280"), ("vid_defheight", "800"), ("vid_maxfps", "60")]:
+            assert (f"{key}={value}" in ini) is deck
+            assert (f"{key} {value}" in autoexec) is deck
+
+
+def test_non_deck_validation_accepts_user_display_settings_and_skips_steam_input(tmp_path: Path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    logger = logging.getLogger("test")
+    write_uzdoom_configs(dirs, dry_run=False, logger=logger, deck=False)
+    write_doomrunner_live_config(
+        dirs, {"presets": []}, DoomRunnerLiveConfigSettings(dry_run=False, deck=False),
+        logger, process_detector=lambda _patterns: False,
+    )
+    validator = InstallationValidator(
+        steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=False,
+    )
+    steam = SteamInfo(None, None, None, [], None)
+    report = validator.validate(dirs, steam)
+    assert not any("Steam Input" in item.message for item in report)
+    assert any(item.level == "PASS" and "valid resolution settings" in item.message for item in report)
+
+    ini = dirs.uzdoom_config / "classic" / "uzdoom.ini"
+    autoexec = dirs.uzdoom_config / "classic" / "autoexec.cfg"
+    ini.write_text(ini.read_text(encoding="utf-8") + "vid_defwidth=1920\n", encoding="utf-8")
+    autoexec.write_text(autoexec.read_text(encoding="utf-8") + "vid_maxfps 144\n", encoding="utf-8")
+    options_path = doomrunner_options_paths(dirs)[0]
+    options = json.loads(options_path.read_text(encoding="utf-8"))
+    options["video_options"]["resolution_x"] = 1920
+    options_path.write_text(json.dumps(options), encoding="utf-8")
+
+    report = validator.validate(dirs, steam)
+    assert not any(item.level == "FAIL" and ("display settings" in item.message or "resolution settings" in item.message) for item in report)
+    assert any(item.level == "PASS" and "valid resolution settings" in item.message for item in report)
 
 
 def test_validation_accepts_a_generated_managed_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

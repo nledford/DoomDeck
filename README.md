@@ -16,8 +16,8 @@ In plain terms, it:
 - Downloads or installs Project Brutality.
 - Creates ready-to-use Doom Runner presets.
 - Creates exactly one Steam shortcut for Doom Runner, with all generated presets available inside Doom Runner.
-- Writes Steam Deck-friendly UZDoom keyboard/mouse control, display, graphics, quick save, and safe quick load settings.
-- Forces the generated Doom Runner shortcut to use Steam Proton by default and installs a DoomDeck Steam Input profile that maps Steam Deck controls to keyboard and mouse input.
+- Writes UZDoom keyboard/mouse controls, graphics, quick save, and safe quick load settings. Steam Decks also get Deck display defaults.
+- Forces the generated Doom Runner shortcut to use Steam Proton by default. On Steam Deck, installs a DoomDeck Steam Input profile that maps Deck controls to keyboard and mouse input.
 - Backs up files before replacing important generated files or modifying Steam shortcut/config files.
 
 The tool is designed to be rerun. If you already ran it once, running it again updates the setup and reuses files that are already current.
@@ -106,6 +106,15 @@ To see what an install would do without changing files:
 uv run doomdeck install --dry-run
 ```
 
+## Device Defaults
+
+By default, `install` identifies known Steam Deck and handheld models from Linux DMI manufacturer and product information. Unknown or unavailable hardware information uses neutral defaults; DoomDeck does not assume that an unknown device is a Deck. The install plan and `validate` report show the selected profile and its evidence.
+
+- **Steam Deck:** fullscreen 1280×800, VSync, a 60 FPS cap, and the Deck Steam Input layout.
+- **Other handhelds, desktops, and unknown devices:** fullscreen and VSync, without a DoomDeck-enforced resolution or FPS cap. DoomDeck does not deploy its Deck-specific Steam Input layout; configure other controllers in Steam.
+
+Override detection with `doomdeck install --device deck`, `--device handheld`, or `--device desktop`; use `--device auto` to detect again. The selected profile is stored under the managed folder and used by `validate`. Re-running install regenerates the managed display settings. Switching away from Deck defaults does not remove previously deployed Steam Input profiles; remove or change them in Steam if no longer wanted.
+
 ## Managed Folder Layout
 
 By default, DoomDeck manages this folder:
@@ -191,6 +200,7 @@ The `install` command creates the folder layout, installs Windows Doom tools, co
 
 | Option | What it means | When to use it |
 | --- | --- | --- |
+| `--device {auto,deck,handheld,desktop}` | Chooses the device defaults; `auto` detects known hardware. | Override detection when using a dock, a controller, or unsupported hardware. |
 | `--skip-downloads` | Does not download Windows tools or managed mod archives. It only reuses files already present. | Use this when offline, or when you already placed files in the managed folder and do not want network access. |
 | `--force-download` | Downloads release assets and managed mod archives again, even if files already exist in `downloads/`. | Use this to refresh corrupted downloads or force an update check to replace cached files. |
 | `--doomrunner-asset-url URL` | Uses a specific Doom Runner Windows ZIP URL instead of auto-selecting the latest GitHub release asset. | Use this if auto-selection picks the wrong file or you want a specific build. |

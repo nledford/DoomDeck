@@ -90,6 +90,7 @@ class InstallationValidator:
     steamos_detector: SteamOSDetector
     shell_syntax_checker: ShellSyntaxChecker
     steam_appid: str = APPID_DOOM_PLUS_DOOM_II
+    deck: bool = True
 
     def validate(self, dirs: Dirs, steam: SteamInfo) -> list[ValidationItem]:
         items: list[ValidationItem] = []
@@ -101,7 +102,8 @@ class InstallationValidator:
         if manifest is not None:
             self._validate_preset_references(items, manifest, dirs)
         self._validate_uzdoom_configs(items, dirs)
-        self._validate_steam_input_profile(items, dirs)
+        if self.deck:
+            self._validate_steam_input_profile(items, dirs)
         self._validate_doomrunner_live_options(items, dirs)
         self._validate_shell_scripts(items, dirs)
         self._validate_steam(items, dirs, steam)
@@ -110,7 +112,7 @@ class InstallationValidator:
 
     def _validate_environment(self, items: list[ValidationItem], dirs: Dirs) -> None:
         steamos_ok, steamos_msg = self.steamos_detector()
-        add_validation_item(items, "PASS" if steamos_ok else "WARN", steamos_msg)
+        add_validation_item(items, "PASS" if steamos_ok or steamos_msg.startswith("Linux detected,") else "WARN", steamos_msg)
 
         for path in [dirs.root, dirs.iwads, dirs.launchers, dirs.configs, dirs.docs]:
             add_validation_item(items, "PASS" if path.exists() else "FAIL", f"Required path exists: {path}")
@@ -267,41 +269,43 @@ class InstallationValidator:
             autoexec_path = dirs.uzdoom_config / profile / "autoexec.cfg"
             if autoexec_path.exists():
                 text = autoexec_path.read_text(encoding="utf-8").lower()
-                controller_ok = all(
-                    needle in text
-                    for needle in [
-                        "use_joystick true",
-                        "bind e +deck_use_select",
-                        'bind capslock "toggle cl_run"',
-                        jump_or_use_binding,
-                        back_binding,
-                        "bind f6 quicksave",
-                        "bind f9 quickload",
-                        "bind mouse1 +attack",
-                        "bind mouse2 +altattack",
-                        "bind mwheelup weapnext",
-                        "bind mwheeldown weapprev",
-                    ]
-                )
-                no_direct_gamepad_quickload = "pad_rthumb quickload" not in text and "pad_lthumb quicksave" not in text
-                add_validation_item(items, "PASS" if controller_ok else "FAIL", f"{profile} UZDoom Steam Deck keyboard/mouse bindings: {autoexec_path}")
-                add_validation_item(items, "PASS" if no_direct_gamepad_quickload else "FAIL", f"{profile} UZDoom avoids unsafe direct stick-click quick load: {autoexec_path}")
+                if self.deck:
+                    controller_ok = all(
+                        needle in text
+                        for needle in [
+                            "use_joystick true",
+                            "bind e +deck_use_select",
+                            'bind capslock "toggle cl_run"',
+                            jump_or_use_binding,
+                            back_binding,
+                            "bind f6 quicksave",
+                            "bind f9 quickload",
+                            "bind mouse1 +attack",
+                            "bind mouse2 +altattack",
+                            "bind mwheelup weapnext",
+                            "bind mwheeldown weapprev",
+                        ]
+                    )
+                    no_direct_gamepad_quickload = "pad_rthumb quickload" not in text and "pad_lthumb quicksave" not in text
+                    add_validation_item(items, "PASS" if controller_ok else "FAIL", f"{profile} UZDoom Steam Deck keyboard/mouse bindings: {autoexec_path}")
+                    add_validation_item(items, "PASS" if no_direct_gamepad_quickload else "FAIL", f"{profile} UZDoom avoids unsafe direct stick-click quick load: {autoexec_path}")
             else:
                 add_validation_item(items, "FAIL", f"{profile} UZDoom autoexec missing: {autoexec_path}")
 
             ini_path = dirs.uzdoom_config / profile / "uzdoom.ini"
             if ini_path.exists():
                 text = ini_path.read_text(encoding="utf-8").lower()
-                display_ok = all(
-                    needle in text
-                    for needle in [
-                        f"vid_defwidth={STEAM_DECK_WIDTH}",
-                        f"vid_defheight={STEAM_DECK_HEIGHT}",
-                        "vid_fullscreen=true",
-                        "use_joystick=true",
-                    ]
-                )
-                add_validation_item(items, "PASS" if display_ok else "FAIL", f"{profile} UZDoom Steam Deck display settings: {ini_path}")
+                if self.deck:
+                    display_ok = all(
+                        needle in text
+                        for needle in [
+                            f"vid_defwidth={STEAM_DECK_WIDTH}",
+                            f"vid_defheight={STEAM_DECK_HEIGHT}",
+                            "vid_fullscreen=true",
+                            "use_joystick=true",
+                        ]
+                    )
+                    add_validation_item(items, "PASS" if display_ok else "FAIL", f"{profile} UZDoom Steam Deck display settings: {ini_path}")
             else:
                 add_validation_item(items, "FAIL", f"{profile} UZDoom ini missing: {ini_path}")
 
@@ -366,7 +370,7 @@ class InstallationValidator:
             live_options = self._read_json_object_for_validation(items, live_options_path, f"{label} options JSON")
             if live_options is None:
                 return
-            inspection = inspect_doomrunner_options(live_options)
+            inspection = inspect_doomrunner_options(live_options, self.deck)
             add_validation_item(items, "PASS" if inspection.engine_ok else "FAIL", f"{label} config has usable UZDoom engine: {live_options_path}")
             add_validation_item(items, "PASS" if inspection.iwad_ok else "FAIL", f"{label} config has IWAD entries: {live_options_path}")
             add_validation_item(items, "PASS" if inspection.launchable_preset_ok else "FAIL", f"{label} config has launchable presets: {live_options_path}")
@@ -376,7 +380,8 @@ class InstallationValidator:
                 "PASS" if resolved_presets else "FAIL",
                 f"{label} config resolves UZDoom launch paths for presets: {', '.join(resolved_presets) if resolved_presets else live_options_path}",
             )
-            add_validation_item(items, "PASS" if inspection.steam_deck_resolution_ok else "FAIL", f"{label} config uses Steam Deck resolution: {live_options_path}")
+            resolution = "Steam Deck resolution" if self.deck else "valid resolution settings"
+            add_validation_item(items, "PASS" if inspection.steam_deck_resolution_ok else "FAIL", f"{label} config uses {resolution}: {live_options_path}")
         else:
             add_validation_item(items, missing_level, f"{label} options missing: {live_options_path}")
 

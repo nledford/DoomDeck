@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Any, cast
@@ -132,6 +133,22 @@ def test_doomrunner_options_select_highest_value_available_preset(tmp_path) -> N
     assert options["content_groups"] == manifest.get("content_groups", {})
     assert options["video_options"]["resolution_x"] == 1280
     assert options["video_options"]["resolution_y"] == 800
+
+
+@pytest.mark.parametrize(("deck", "width", "height"), [(True, 1280, 800), (False, 0, 0)])
+def test_doomrunner_live_config_selects_device_resolution(tmp_path, deck, width, height) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    mirror = tmp_path / "mirror" / "options.json"
+    write_doomrunner_live_config(
+        dirs,
+        {"presets": []},
+        DoomRunnerLiveConfigSettings(dry_run=False, deck=deck, extra_options_paths=(mirror,)),
+        logging.getLogger("test"),
+        process_detector=lambda _patterns: False,
+    )
+    for path in (doomrunner_options_paths(dirs)[0], mirror):
+        video = json.loads(path.read_text(encoding="utf-8"))["video_options"]
+        assert (video["resolution_x"], video["resolution_y"]) == (width, height)
 
 
 def test_doomrunner_options_model_serializes_existing_contract() -> None:

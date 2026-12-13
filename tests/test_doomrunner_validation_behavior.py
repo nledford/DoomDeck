@@ -79,6 +79,15 @@ def test_doomrunner_options_inspection_rejects_missing_checked_mod(tmp_path) -> 
     assert inspection.resolved_preset_names == ()
 
 
+def test_non_deck_inspection_allows_user_resolution() -> None:
+    options = {"video_options": {"resolution_x": 0, "resolution_y": 0}}
+    assert inspect_doomrunner_options(options, deck=False).steam_deck_resolution_ok
+    assert not inspect_doomrunner_options(options).steam_deck_resolution_ok
+    options["video_options"]["resolution_y"] = STEAM_DECK_HEIGHT
+    assert inspect_doomrunner_options(options, deck=False).steam_deck_resolution_ok
+    assert not inspect_doomrunner_options({}, deck=False).steam_deck_resolution_ok
+
+
 def test_doomrunner_options_inspection_handles_malformed_sections() -> None:
     inspection = inspect_doomrunner_options(
         {

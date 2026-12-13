@@ -88,7 +88,8 @@ from doomdeck.application.steam_input import deploy_steam_input_profile, write_m
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.application.validation import InstallationValidator, format_validation_report, validation_has_failures
 from doomdeck.application.wads import copy_addon_wads, copy_iwads, find_wads_in_install
-from doomdeck.domain.models import DoomDeckError, Dirs, GitHubAsset, SteamInfo, ValidationItem
+from doomdeck.domain.device import DeviceProfile
+from doomdeck.domain.models import DoomDeckError, Dirs, GitHubAsset, SteamInfo, ValidationItem, ValidationLevel
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, ModSource
 from doomdeck.domain.paths import all_managed_dirs, build_dirs, expand_path
 from doomdeck.infrastructure.archives import (
@@ -96,6 +97,7 @@ from doomdeck.infrastructure.archives import (
     safe_extract_zip,
     write_tree_tar_gz,
 )
+from doomdeck.infrastructure.device import detect_device
 from doomdeck.infrastructure.downloads import download_url as _download_url
 from doomdeck.infrastructure.files import (
     atomic_write_text,
@@ -612,6 +614,7 @@ def write_experimental_doomrunner_note(dirs: Dirs, args: argparse.Namespace, dry
 def install(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
     logger = configure_logging(dirs, args.verbose, args.dry_run)
+    device = detect_device(getattr(args, "device", "auto"))
     steamos_ok, steamos_msg = detect_steamos()
     steam = discover_steam(SteamDiscoverySettings(args.steam_root, args.steam_user_id), logger)
     plan = build_install_plan(
@@ -620,10 +623,12 @@ def install(args: argparse.Namespace) -> int:
         appid=APPID_DOOM_PLUS_DOOM_II,
         steamos_msg=steamos_msg,
         skip_steam_shortcut=args.skip_steam_shortcut,
+        deck=device.deck,
+        device_msg=f"Device profile: {device.mode} ({device.evidence})",
     )
     print_plan("Planned install actions", plan.render_actions())
 
-    if not steamos_ok:
+    if not steamos_ok and not steamos_msg.startswith("Linux detected,"):
         logger.warning("Environment warning: %s", steamos_msg)
     for directory in all_managed_dirs(dirs):
         ensure_dir(directory, args.dry_run, logger)
@@ -646,8 +651,15 @@ def install(args: argparse.Namespace) -> int:
         logger,
         explicit_url=args.uzdoom_asset_url,
     )
-    write_uzdoom_configs(dirs, args.dry_run, logger)
-    write_managed_steam_input_profile(dirs, args.dry_run, logger)
+    atomic_write_text(
+        dirs.configs / "device.json",
+        json.dumps({"mode": device.mode, "evidence": device.evidence}, indent=2) + "\n",
+        args.dry_run,
+        logger,
+    )
+    write_uzdoom_configs(dirs, args.dry_run, logger, deck=device.deck)
+    if device.deck:
+        write_managed_steam_input_profile(dirs, args.dry_run, logger)
 
     if steam.app_install_dir:
         iwads, addon_wads = find_wads_in_install(steam.app_install_dir, logger)
@@ -685,6 +697,7 @@ def install(args: argparse.Namespace) -> int:
         appid=APPID_DOOM_PLUS_DOOM_II,
         brutal_doom_source_url=BRUTAL_DOOM_MODDB_URL,
         project_brutality_repo=PROJECT_BRUTALITY_REPO,
+        deck=device.deck,
     )
     write_experimental_doomrunner_note(dirs, args, args.dry_run, logger)
 
@@ -707,7 +720,8 @@ def install(args: argparse.Namespace) -> int:
         proton_options = doomrunner_proton_options_path(steam, doomrunner_appid)
         if proton_options:
             extra_doomrunner_options_paths.append(proton_options)
-        deploy_steam_input_profile(dirs, steam, doomrunner_appid, args.dry_run, logger)
+        if device.deck:
+            deploy_steam_input_profile(dirs, steam, doomrunner_appid, args.dry_run, logger)
         logger.info("Restart Steam before expecting the non-Steam shortcut to appear in Gaming Mode")
 
     write_doomrunner_live_config(
@@ -717,11 +731,12 @@ def install(args: argparse.Namespace) -> int:
             dry_run=args.dry_run,
             skip=args.skip_doomrunner_live_config,
             extra_options_paths=tuple(extra_doomrunner_options_paths),
+            deck=device.deck,
         ),
         logger,
     )
 
-    report = validate_internal(args, dirs, steam, logger, print_report=True)
+    report = validate_internal(args, dirs, steam, logger, print_report=True, device=device)
     return 1 if validation_has_failures(report) else 0
 
 
@@ -779,16 +794,34 @@ def validate_internal(
     steam: SteamInfo,
     logger: logging.Logger,
     print_report: bool = False,
+    device: DeviceProfile | None = None,
 ) -> list[ValidationItem]:
     def shell_syntax_checker(script: Path) -> bool:
         return run_command(["bash", "-n", str(script)], logger, dry_run=args.dry_run, timeout=10).returncode == 0
 
+    if device is None:
+        path = dirs.configs / "device.json"
+        if path.exists():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                mode = data["mode"]
+                evidence = data["evidence"]
+                if mode not in {"deck", "handheld", "desktop", "unknown"} or not isinstance(evidence, str):
+                    raise ValueError("invalid device profile")
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise DoomDeckError(f"Invalid device profile: {path}: {exc}") from exc
+            device = DeviceProfile(mode=mode, evidence=evidence)
+        else:
+            device = DeviceProfile(mode="deck", evidence="legacy installation")
+
     validator = InstallationValidator(
+        deck=device.deck,
         steamos_detector=detect_steamos,
         shell_syntax_checker=shell_syntax_checker,
         steam_appid=APPID_DOOM_PLUS_DOOM_II,
     )
     items = validator.validate(dirs, steam)
+    items.insert(0, ValidationItem(ValidationLevel.PASS, f"Device profile: {device.mode} ({device.evidence})"))
 
     if print_report:
         print_validation_report(items)
@@ -982,6 +1015,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
     install_parser = subparsers.add_parser("install", help="Install/update the managed Doom setup")
     add_common_args(install_parser)
+    install_parser.add_argument("--device", choices=["auto", "deck", "handheld", "desktop"], default="auto", help="Device profile; auto detects known handhelds and uses neutral defaults otherwise")
     install_parser.add_argument("--skip-downloads", action="store_true", help="Do not download Windows tools or managed mod archives; reuse files already in place")
     install_parser.add_argument("--force-download", action="store_true", help="Redownload release assets and managed mod archives even if present in downloads/")
     install_parser.add_argument("--doomrunner-asset-url", help="Explicit Doom Runner Windows ZIP URL override")
