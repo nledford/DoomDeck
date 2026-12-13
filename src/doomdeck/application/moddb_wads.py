@@ -11,7 +11,7 @@ from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure.archives import common_zip_toplevel, normalized_zip_member_name
 from doomdeck.infrastructure.downloads import DEFAULT_USER_AGENT, download_url
 from doomdeck.infrastructure.files import backup_path, files_equal
-from doomdeck.infrastructure.moddb import select_moddb_wad_download
+from doomdeck.infrastructure.moddb import MODDB_DOWNLOAD_HOSTS, select_moddb_wad_download
 
 MODDB_WAD_PAYLOAD_SUFFIXES = {".wad", ".pk3"}
 
@@ -147,7 +147,7 @@ def install_moddb_wad_urls(
             logger,
             force=force_download,
             headers={"Referer": selected.page_url},
-            allowed_hosts={"moddb.com"},
+            allowed_hosts=MODDB_DOWNLOAD_HOSTS,
             expected_md5=selected.md5 or None,
             user_agent=user_agent,
         )

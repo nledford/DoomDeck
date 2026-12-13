@@ -35,6 +35,7 @@ DoomDeck does not require root access. It works in your user folders.
 - `uv` if you are running from a source checkout or installing with uv.
 - Steam `DOOM + DOOM II` installed.
 - Internet access if you want DoomDeck to download Doom Runner, UZDoom, Brutal Doom, or Project Brutality.
+- Access to `moddb.com` and its `dl.dbolical.com` download mirrors for ModDB downloads.
 
 ## Running DoomDeck
 

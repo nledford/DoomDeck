@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import http.client
+import zipfile
 import logging
 import urllib.error
 import urllib.request
@@ -12,9 +13,12 @@ from unittest.mock import patch
 
 import pytest
 
+from doomdeck import cli
+from doomdeck.application.moddb_wads import install_moddb_wad_urls
 from doomdeck.cli import download_url
 from doomdeck.domain.downloads import DownloadPolicy
-from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.models import DoomDeckError, ModDBDownload
+from doomdeck.domain.paths import build_dirs
 from doomdeck.infrastructure.downloads import ValidatingRedirectHandler
 from doomdeck.infrastructure.github_api import request_github_json
 from doomdeck.infrastructure.moddb import fetch_text_url
@@ -133,6 +137,49 @@ def test_redirect_handler_rejects_each_untrusted_target() -> None:
             http.client.HTTPMessage(),
             "https://redirected.invalid/file.pk3",
         )
+
+
+@pytest.mark.parametrize("workflow", ["brutal", "wad"])
+@pytest.mark.parametrize(
+    "target,allowed",
+    [
+        ("https://fmt3.dl.dbolical.com/file.zip", True),
+        ("https://fmt5.dl.dbolical.com/file.zip", True),
+        ("https://dl.dbolical.com.evil.test/file.zip", False),
+        ("https://other.dbolical.com/file.zip", False),
+        ("http://fmt3.dl.dbolical.com/file.zip", False),
+    ],
+)
+def test_moddb_workflows_validate_mirror_redirects(tmp_path: Path, workflow: str, target: str, allowed: bool) -> None:
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as payload:
+        payload.writestr("BrutalDoom.pk3" if workflow == "brutal" else "map.wad", b"game data")
+    selected = ModDBDownload("Mod", "https://www.moddb.com/mods/example", "mod.zip",
+                             "https://www.moddb.com/downloads/mirror/123", "", "")
+
+    def open_mirror(request, policy, timeout):
+        ValidatingRedirectHandler(policy).redirect_request(
+            request, io.BytesIO(), 302, "Found", http.client.HTTPMessage(), target
+        )
+        return FakeResponse(archive.getvalue(), target)
+
+    dirs = build_dirs(tmp_path)
+    args = cli.build_arg_parser().parse_args(["install", "--root", str(tmp_path)])
+    selection = "doomdeck.cli.select_brutal_doom_download" if workflow == "brutal" else "doomdeck.application.moddb_wads.select_moddb_wad_download"
+
+    def install():
+        if workflow == "brutal":
+            return cli.resolve_brutal_doom(args, dirs, False, logging.getLogger("test"))
+        return install_moddb_wad_urls([selected.page_url], dirs.downloads, dirs.pwads, dirs.backups, False, logging.getLogger("test"))
+
+    with patch(selection, return_value=selected), patch("doomdeck.infrastructure.downloads._open_url", side_effect=open_mirror):
+        if allowed:
+            result = install()
+            installed = result if workflow == "brutal" else result[0]
+            assert installed.read_bytes() == b"game data"
+        else:
+            with pytest.raises(DoomDeckError):
+                install()
 
 
 def test_download_url_verifies_size_and_sha256(tmp_path: Path) -> None:
