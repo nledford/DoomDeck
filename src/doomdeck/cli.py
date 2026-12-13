@@ -46,6 +46,15 @@ from doomdeck.application.doomrunner import (
 )
 from doomdeck.application.docs import write_docs
 from doomdeck.application.install import build_install_plan
+from doomdeck.application.graphics import (
+    graphics_plan,
+    graphics_state_json,
+    load_graphics_state,
+    parse_fps,
+    parse_monitor_index,
+    parse_resolution,
+    resolve_graphics,
+)
 from doomdeck.application.launchers import (
     read_existing_preset_manifest,
     refresh_existing_doomrunner_content_groups,
@@ -89,6 +98,7 @@ from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.application.validation import InstallationValidator, format_validation_report, validation_has_failures
 from doomdeck.application.wads import import_game_sources
 from doomdeck.domain.device import DeviceProfile
+from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import DoomDeckError, Dirs, GitHubAsset, SteamInfo, ValidationItem, ValidationLevel
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, ModSource
 from doomdeck.domain.paths import all_managed_dirs, build_dirs, expand_path
@@ -611,10 +621,35 @@ def write_experimental_doomrunner_note(dirs: Dirs, args: argparse.Namespace, dry
     atomic_write_text(dirs.doomrunner_config / "options-json-policy.json", json.dumps(note, indent=2) + "\n", dry_run, logger)
 
 
+def _graphics_apply_fields(args: argparse.Namespace, settings: GraphicsSettings) -> tuple[set[str] | None, set[str] | None]:
+    full = bool(getattr(args, "graphics_preset", None) or getattr(args, "reapply_graphics", False))
+    if full and settings.preset != "custom":
+        return None, None
+    engine: set[str] = set()
+    launcher: set[str] = set()
+    if getattr(args, "reapply_graphics", False) and settings.preset == "custom":
+        if settings.width is not None:
+            engine.update(("width", "height"))
+            launcher.update(("width", "height"))
+        if settings.fps is not None:
+            engine.add("fps")
+        if settings.monitor:
+            launcher.add("monitor")
+    if getattr(args, "resolution", None) is not None:
+        engine.update(("width", "height"))
+        launcher.update(("width", "height"))
+    if getattr(args, "fps", None) is not None:
+        engine.add("fps")
+    if getattr(args, "monitor_index", None) is not None:
+        launcher.add("monitor")
+    return engine, launcher
+
+
 def install(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
     logger = configure_logging(dirs, args.verbose, args.dry_run)
     device = detect_device(getattr(args, "device", "auto"))
+    graphics, apply_graphics = resolve_graphics(args, dirs.configs, device)
     steamos_ok, steamos_msg = detect_steamos()
     steam = discover_steam(SteamDiscoverySettings(args.steam_root, args.steam_user_id), logger)
     plan = build_install_plan(
@@ -626,7 +661,7 @@ def install(args: argparse.Namespace) -> int:
         deck=device.deck,
         device_msg=f"Device profile: {device.mode} ({device.evidence})",
     )
-    print_plan("Planned install actions", plan.render_actions())
+    print_plan("Planned install actions", [*plan.render_actions(), *graphics_plan(graphics, apply_graphics)])
 
     if not steamos_ok and not steamos_msg.startswith("Linux detected,"):
         logger.warning("Environment warning: %s", steamos_msg)
@@ -657,7 +692,12 @@ def install(args: argparse.Namespace) -> int:
         args.dry_run,
         logger,
     )
-    write_uzdoom_configs(dirs, args.dry_run, logger, deck=device.deck)
+    atomic_write_text(dirs.configs / "graphics.json", graphics_state_json(graphics), args.dry_run, logger)
+    engine_fields, launcher_fields = _graphics_apply_fields(args, graphics.settings)
+    write_uzdoom_configs(
+        dirs, args.dry_run, logger, deck=device.deck, graphics=graphics.settings,
+        apply_graphics=apply_graphics, graphics_fields=engine_fields,
+    )
     if device.deck:
         write_managed_steam_input_profile(dirs, args.dry_run, logger)
 
@@ -690,6 +730,7 @@ def install(args: argparse.Namespace) -> int:
         brutal_doom_source_url=BRUTAL_DOOM_MODDB_URL,
         project_brutality_repo=PROJECT_BRUTALITY_REPO,
         deck=device.deck,
+        graphics=graphics.settings,
     )
     write_experimental_doomrunner_note(dirs, args, args.dry_run, logger)
 
@@ -724,6 +765,9 @@ def install(args: argparse.Namespace) -> int:
             skip=args.skip_doomrunner_live_config,
             extra_options_paths=tuple(extra_doomrunner_options_paths),
             deck=device.deck,
+            graphics=graphics.settings,
+            apply_graphics=apply_graphics,
+            graphics_fields=launcher_fields,
         ),
         logger,
     )
@@ -814,6 +858,10 @@ def validate_internal(
     )
     items = validator.validate(dirs, steam)
     items.insert(0, ValidationItem(ValidationLevel.PASS, f"Device profile: {device.mode} ({device.evidence})"))
+    graphics = load_graphics_state(dirs.configs / "graphics.json")
+    if graphics:
+        for entry in graphics_plan(graphics, False):
+            items.append(ValidationItem(ValidationLevel.PASS, f"Saved graphics: {entry}"))
 
     if print_report:
         print_validation_report(items)
@@ -1009,6 +1057,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     add_common_args(install_parser)
     install_parser.add_argument("--game-dir", action="append", default=[], metavar="PATH", help="Additional directory containing user-owned game data (repeatable)")
     install_parser.add_argument("--device", choices=["auto", "deck", "handheld", "desktop"], default="auto", help="Device profile; auto detects known handhelds and uses neutral defaults otherwise")
+    install_parser.add_argument("--graphics-preset", choices=["auto", "deck", "balanced", "high", "custom"], help="Choose and apply graphics defaults; auto uses the current hardware recommendation")
+    install_parser.add_argument("--resolution", type=parse_resolution, metavar="WIDTHxHEIGHT|native", help="Set an explicit resolution or let the game choose its native/default resolution")
+    install_parser.add_argument("--fps", type=parse_fps, metavar="FPS|uncapped", help="Set an FPS cap or remove the cap")
+    install_parser.add_argument("--monitor-index", type=parse_monitor_index, metavar="N", help="Select a Doom Runner monitor dropdown index (0 = default); Linux display order may differ")
+    install_parser.add_argument("--redetect-graphics", action="store_true", help="Refresh hardware observations and recommendation without changing selected graphics")
+    install_parser.add_argument("--reapply-graphics", action="store_true", help="Reapply saved graphics defaults and overrides")
     install_parser.add_argument("--skip-downloads", action="store_true", help="Do not download Windows tools or managed mod archives; reuse files already in place")
     install_parser.add_argument("--force-download", action="store_true", help="Redownload release assets and managed mod archives even if present in downloads/")
     install_parser.add_argument("--doomrunner-asset-url", help="Explicit Doom Runner Windows ZIP URL override")

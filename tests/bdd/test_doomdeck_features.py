@@ -17,6 +17,7 @@ from doomdeck.application.moddb_wads import install_moddb_wad_archive
 from doomdeck.application.proton import proton_linux_path
 from doomdeck.application.steam_input import steam_input_profile_path
 from doomdeck.application.uzdoom import write_uzdoom_configs
+from doomdeck.domain.graphics import HardwareInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF
 from doomdeck.infrastructure.steam_shortcuts import (
@@ -37,6 +38,7 @@ scenarios(str(FEATURES_DIR / "install_moddb_wads.feature"))
 
 @pytest.fixture
 def bdd_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    monkeypatch.setattr("doomdeck.application.graphics.detect_hardware", lambda: HardwareInfo())
     return {
         "root": tmp_path / "Doom",
         "steam_root": tmp_path / "Steam",
@@ -91,6 +93,7 @@ def _run_install(context: dict[str, Any]) -> None:
             "--skip-downloads",
             "--skip-project-brutality",
             "--allow-steam-running",
+            *context.get("graphics_args", []),
             *(arg for path in context.get("game_dirs", []) for arg in ("--game-dir", str(path))),
         ]
     )
@@ -147,6 +150,14 @@ def steam_user_has_freedoom_and_expansions(bdd_context: dict[str, Any]) -> None:
     (_shortcuts_path(bdd_context).parent).mkdir(parents=True, exist_ok=True)
 
 
+@given("the user selects an ultrawide monitor configuration")
+def user_selects_ultrawide(bdd_context: dict[str, Any]) -> None:
+    bdd_context["device"] = "desktop"
+    bdd_context["graphics_args"] = [
+        "--graphics-preset", "high", "--resolution", "3440x1440", "--fps", "100", "--monitor-index", "1",
+    ]
+
+
 @given("the user selects desktop defaults")
 def user_selects_desktop_defaults(bdd_context: dict[str, Any]) -> None:
     bdd_context["device"] = "desktop"
@@ -196,6 +207,37 @@ def user_runs_doomdeck_install(bdd_context: dict[str, Any]) -> None:
 @when("the user runs DoomDeck install again")
 def user_runs_doomdeck_install_again(bdd_context: dict[str, Any]) -> None:
     _run_install(bdd_context)
+
+
+@when("the user changes their UZDoom and Doom Runner graphics settings")
+def user_changes_graphics(bdd_context: dict[str, Any]) -> None:
+    dirs = _dirs(bdd_context)
+    ini = dirs.uzdoom_config / "modern" / "uzdoom.ini"
+    ini.write_text(ini.read_text() + "vid_defwidth=3440\nvid_defheight=1440\nvid_maxfps=100\n")
+    options_path = doomrunner_options_paths(dirs)[0]
+    options = json.loads(options_path.read_text())
+    options["video_options"].update({"resolution_x": 3440, "resolution_y": 1440, "monitor_idx": 2})
+    options_path.write_text(json.dumps(options))
+
+
+@then("DoomDeck applies the selected ultrawide graphics settings")
+def ultrawide_graphics_applied(bdd_context: dict[str, Any]) -> None:
+    dirs = _dirs(bdd_context)
+    ini = (dirs.uzdoom_config / "modern" / "uzdoom.ini").read_text()
+    autoexec = (dirs.uzdoom_config / "modern" / "autoexec.cfg").read_text()
+    assert all(value in ini for value in ("vid_defwidth=3440", "vid_defheight=1440", "vid_maxfps=100"))
+    assert all(value not in autoexec for value in ("vid_defwidth", "vid_defheight", "vid_maxfps"))
+    video = _doomrunner_options(bdd_context)["video_options"]
+    assert (video["resolution_x"], video["resolution_y"], video["monitor_idx"]) == (3440, 1440, 1)
+
+
+@then("the user's graphics settings remain unchanged")
+def graphics_remain_unchanged(bdd_context: dict[str, Any]) -> None:
+    dirs = _dirs(bdd_context)
+    ini = (dirs.uzdoom_config / "modern" / "uzdoom.ini").read_text()
+    assert all(value in ini for value in ("vid_defwidth=3440", "vid_defheight=1440", "vid_maxfps=100"))
+    video = _doomrunner_options(bdd_context)["video_options"]
+    assert (video["resolution_x"], video["resolution_y"], video["monitor_idx"]) == (3440, 1440, 2)
 
 
 @then("Steam has exactly one Doom Runner shortcut")

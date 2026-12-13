@@ -20,6 +20,7 @@ from doomdeck.domain.doomrunner import (
     DoomRunnerPreset,
     DoomRunnerPresetPaths,
 )
+from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.presets import Preset, PresetManifest
 from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES
@@ -40,6 +41,9 @@ class DoomRunnerLiveConfigSettings:
     skip: bool = False
     extra_options_paths: tuple[Path, ...] = ()
     deck: bool = True
+    graphics: GraphicsSettings | None = None
+    apply_graphics: bool = False
+    graphics_fields: set[str] | None = None
 
 
 def launcher_slug(name: str) -> str:
@@ -202,6 +206,24 @@ def build_doomrunner_options_model(dirs: Dirs, manifest: ManifestInput, deck: bo
     )
 
 
+def _selected_video_options(
+    generated: dict[str, Any],
+    previous: tuple[str, dict[str, Any]] | None,
+    settings: DoomRunnerLiveConfigSettings,
+) -> dict[str, Any]:
+    video = dict(previous[1].get("video_options", generated)) if previous else dict(generated)
+    if settings.graphics is None or (previous is not None and not settings.apply_graphics):
+        return video
+    fields = None if previous is None else settings.graphics_fields
+    if fields is None or "monitor" in fields:
+        video["monitor_idx"] = settings.graphics.monitor
+    if fields is None or "width" in fields:
+        video["resolution_x"] = settings.graphics.width if settings.graphics.width is not None else 0
+    if fields is None or "height" in fields:
+        video["resolution_y"] = settings.graphics.height if settings.graphics.height is not None else 0
+    return video
+
+
 def write_doomrunner_live_config(
     dirs: Dirs,
     manifest: ManifestInput,
@@ -217,20 +239,35 @@ def write_doomrunner_live_config(
         raise DoomDeckError("Doom Runner appears to be running. Close it before rewriting options.json.")
 
     options = build_doomrunner_options(dirs, manifest, settings.deck)
-    content = json.dumps(options, indent=4) + "\n"
+    paths = list(dict.fromkeys([*doomrunner_options_paths(dirs), *settings.extra_options_paths]))
+    existing: dict[Path, tuple[str, dict[str, Any]]] = {}
+    for options_path in paths:
+        if not options_path.exists():
+            continue
+        try:
+            current = options_path.read_text(encoding="utf-8")
+            parsed = json.loads(current)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise DoomDeckError(f"Cannot safely update invalid Doom Runner options: {options_path}") from exc
+        if not isinstance(parsed, dict) or (
+            "video_options" in parsed and not isinstance(parsed["video_options"], dict)
+        ):
+            raise DoomDeckError(f"Cannot safely update invalid Doom Runner options: {options_path}")
+        existing[options_path] = (current, parsed)
+
     for preset in _manifest_presets(manifest):
         slug = launcher_slug(_preset_name(preset)).lower()
         if slug:
             _ensure_dir(dirs.saves / slug, settings.dry_run, logger)
             _ensure_dir(dirs.screenshots / slug, settings.dry_run, logger)
 
-    for options_path in [*doomrunner_options_paths(dirs), *settings.extra_options_paths]:
-        if options_path.exists():
-            try:
-                current = options_path.read_text(encoding="utf-8")
-            except UnicodeDecodeError:
-                current = ""
-            if current == content:
+    for options_path in paths:
+        previous = existing.get(options_path)
+        video = _selected_video_options(options["video_options"], previous, settings)
+        path_options = {**options, "video_options": video}
+        content = json.dumps(path_options, indent=4) + "\n"
+        if previous:
+            if previous[0] == content:
                 logger.info("Doom Runner generated options already current: %s", options_path)
                 continue
             label = f"doomrunner-options-{options_path.parent.parent.name}.json"

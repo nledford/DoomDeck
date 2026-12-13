@@ -30,6 +30,7 @@ from doomdeck.domain.doomrunner import (
     DoomRunnerPreset,
     DoomRunnerPresetPaths,
 )
+from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.paths import build_dirs
 from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
@@ -290,6 +291,97 @@ def test_doomrunner_live_config_selects_device_resolution(tmp_path, deck, width,
     for path in (doomrunner_options_paths(dirs)[0], mirror):
         video = json.loads(path.read_text(encoding="utf-8"))["video_options"]
         assert (video["resolution_x"], video["resolution_y"]) == (width, height)
+
+
+def test_graphics_preserves_each_mirror_until_explicit_apply(tmp_path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    paths = doomrunner_options_paths(dirs)[:2]
+    originals = [
+        {"monitor_idx": 1, "resolution_x": 1920, "resolution_y": 1080, "show_fps": True},
+        {"monitor_idx": 3, "resolution_x": 2560, "resolution_y": 1440, "custom": "keep"},
+    ]
+    for path, video in zip(paths, originals):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"video_options": video}), encoding="utf-8")
+    graphics = GraphicsSettings("custom", 1600, 900, monitor=2)
+    logger = logging.getLogger("test")
+    write_doomrunner_live_config(
+        dirs, {"presets": []}, DoomRunnerLiveConfigSettings(False, graphics=graphics),
+        logger, process_detector=lambda _: False,
+    )
+    for path, original in zip(paths, originals):
+        assert json.loads(path.read_text())["video_options"] == original
+    write_doomrunner_live_config(
+        dirs, {"presets": []}, DoomRunnerLiveConfigSettings(False, graphics=graphics, apply_graphics=True),
+        logger, process_detector=lambda _: False,
+    )
+    for path, original in zip(paths, originals):
+        assert json.loads(path.read_text())["video_options"] == {
+            **original, "monitor_idx": 2, "resolution_x": 1600, "resolution_y": 900,
+        }
+    assert list(dirs.backups.iterdir())
+
+
+def test_graphics_apply_only_requested_fields(tmp_path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    path = doomrunner_options_paths(dirs)[0]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    video = {"monitor_idx": 3, "resolution_x": 1920, "resolution_y": 1080, "show_fps": True}
+    path.write_text(json.dumps({"video_options": video}), encoding="utf-8")
+    graphics = GraphicsSettings("custom", 1600, 900, monitor=2)
+    logger = logging.getLogger("test")
+    write_doomrunner_live_config(
+        dirs, {"presets": []},
+        DoomRunnerLiveConfigSettings(False, graphics=graphics, apply_graphics=True, graphics_fields=set()),
+        logger, process_detector=lambda _: False,
+    )
+    assert json.loads(path.read_text())["video_options"] == video
+    write_doomrunner_live_config(
+        dirs, {"presets": []},
+        DoomRunnerLiveConfigSettings(False, graphics=graphics, apply_graphics=True, graphics_fields={"width", "height"}),
+        logger, process_detector=lambda _: False,
+    )
+    assert json.loads(path.read_text())["video_options"] == {
+        **video, "resolution_x": 1600, "resolution_y": 900,
+    }
+
+
+def test_graphics_native_and_dry_run(tmp_path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    path = doomrunner_options_paths(dirs)[0]
+    graphics = GraphicsSettings("custom", monitor=4)
+    logger = logging.getLogger("test")
+    settings = DoomRunnerLiveConfigSettings(True, graphics=graphics)
+    write_doomrunner_live_config(dirs, {"presets": []}, settings, logger, process_detector=lambda _: False)
+    assert not path.exists()
+    write_doomrunner_live_config(
+        dirs, {"presets": []}, DoomRunnerLiveConfigSettings(False, graphics=graphics),
+        logger, process_detector=lambda _: False,
+    )
+    assert json.loads(path.read_text())["video_options"] == {
+        "monitor_idx": 4, "resolution_x": 0, "resolution_y": 0, "show_fps": False,
+    }
+    before = path.read_text()
+    write_doomrunner_live_config(
+        dirs, {"presets": []},
+        DoomRunnerLiveConfigSettings(True, graphics=GraphicsSettings("deck", 1280, 800), apply_graphics=True),
+        logger, process_detector=lambda _: False,
+    )
+    assert path.read_text() == before
+
+
+def test_invalid_options_prevent_all_writes(tmp_path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    first, invalid = doomrunner_options_paths(dirs)[:2]
+    invalid.parent.mkdir(parents=True, exist_ok=True)
+    invalid.write_text("{invalid", encoding="utf-8")
+    with pytest.raises(DoomDeckError, match="invalid Doom Runner options"):
+        write_doomrunner_live_config(
+            dirs, {"presets": []}, DoomRunnerLiveConfigSettings(False),
+            logging.getLogger("test"), process_detector=lambda _: False,
+        )
+    assert not first.exists()
+    assert invalid.read_text() == "{invalid"
 
 
 def test_doomrunner_options_model_serializes_existing_contract() -> None:

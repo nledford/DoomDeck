@@ -10,6 +10,21 @@ Feature: Install a playable DoomRunner Steam shortcut
     And DoomRunner has a Brutal Doom preset with an existing IWAD and mod file
     And the preset launch paths resolve to existing files
 
+  Scenario: Install with explicit ultrawide graphics options
+    Given a Steam user has DOOM + DOOM II installed
+    And DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom
+    And the user selects an ultrawide monitor configuration
+    When the user runs DoomDeck install
+    Then DoomDeck applies the selected ultrawide graphics settings
+
+  Scenario: Reinstall preserves a user's display settings
+    Given a Steam user has DOOM + DOOM II installed
+    And DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom
+    When the user runs DoomDeck install
+    And the user changes their UZDoom and Doom Runner graphics settings
+    And the user runs DoomDeck install again
+    Then the user's graphics settings remain unchanged
+
   Scenario: Desktop installation leaves display and controller defaults to the user
     Given a Steam user has DOOM + DOOM II installed
     And DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom

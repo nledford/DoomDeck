@@ -12,7 +12,6 @@ from doomdeck.application.control_mapping import build_default_control_scheme
 from doomdeck.application.presets import choose_default_preset_iwad
 from doomdeck.application.steam import doomrunner_proton_options_path
 from doomdeck.application.steam_input import managed_steam_input_profile_path
-from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.control_mapping import ControlAction
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo, ValidationItem, ValidationLevel
@@ -305,20 +304,7 @@ class InstallationValidator:
                 add_validation_item(items, "FAIL", f"{profile} UZDoom autoexec missing: {autoexec_path}")
 
             ini_path = dirs.uzdoom_config / profile / "uzdoom.ini"
-            if ini_path.exists():
-                text = ini_path.read_text(encoding="utf-8").lower()
-                if self.deck:
-                    display_ok = all(
-                        needle in text
-                        for needle in [
-                            f"vid_defwidth={STEAM_DECK_WIDTH}",
-                            f"vid_defheight={STEAM_DECK_HEIGHT}",
-                            "vid_fullscreen=true",
-                            "use_joystick=true",
-                        ]
-                    )
-                    add_validation_item(items, "PASS" if display_ok else "FAIL", f"{profile} UZDoom Steam Deck display settings: {ini_path}")
-            else:
+            if not ini_path.exists():
                 add_validation_item(items, "FAIL", f"{profile} UZDoom ini missing: {ini_path}")
 
     def _validate_steam_input_profile(self, items: list[ValidationItem], dirs: Dirs) -> None:
