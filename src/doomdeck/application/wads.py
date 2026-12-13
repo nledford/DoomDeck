@@ -40,6 +40,7 @@ def find_wads_in_install(
 ) -> tuple[dict[str, Path], dict[str, Path]]:
     found_iwads: dict[str, list[Path]] = {name: [] for name in IWAD_CANONICAL_NAMES}
     found_pwads: dict[str, list[Path]] = {}
+    companions = {name for game in GAMES for name in game.companions}
     if not install_dir or not install_dir.exists():
         return {}, {}
     for file_path in install_dir.rglob("*"):
@@ -50,7 +51,7 @@ def find_wads_in_install(
             continue
         if name in found_iwads:
             found_iwads[name].append(file_path)
-        elif include_addons:
+        elif include_addons and name not in companions:
             found_pwads.setdefault(name, []).append(file_path)
 
     def candidate_key(path: Path) -> tuple[int, float, str]:
@@ -140,7 +141,7 @@ def import_game_sources(
 
     seen: set[Path] = set()
     found_any = False
-    selected_strife: Path | None = None
+    selected_strife: dict[str, Path] = {}
     for source, include_addons in sources:
         source = source.expanduser().resolve()
         if source in seen:
@@ -153,30 +154,37 @@ def import_game_sources(
         if not iwads:
             logger.warning("No supported IWADs found under %s", source)
         found_any |= bool(iwads)
-        # A companion must belong to the selected IWAD, not another edition.
-        strife = iwads.get("strife1.wad")
-        existing_strife = next(
-            (path for path in sorted(dirs.iwads.glob("*")) if path.name.casefold() == "strife1.wad"),
-            None,
-        )
+        # Only associate companions with an IWAD actually selected for the managed directory.
+        for name in ("strife1.wad", "sve.wad"):
+            candidate = iwads.get(name)
+            existing = find_managed_iwad(dirs.iwads, name)
+            if candidate and name not in selected_strife and (existing is None or files_equal(candidate, existing)):
+                selected_strife[name] = candidate
         doom_iwads = {name: path for name, path in iwads.items() if include_addons and name in DEFAULT_PRESET_IWADS}
         other_iwads = {name: path for name, path in iwads.items() if name not in doom_iwads}
         copy_iwads(doom_iwads, dirs, dry_run, logger)
         copy_wads(other_iwads, dirs.iwads, dirs.backups, dry_run, logger, "IWAD", overwrite_existing=False)
-        if strife and selected_strife is None and (existing_strife is None or files_equal(strife, existing_strife)):
-            selected_strife = strife
-            companions = {
-                path.name.lower(): path
-                for path in sorted(strife.parent.iterdir())
-                if path.is_file() and path.name.lower() in {
-                    companion for game in GAMES if "strife1.wad" in game.iwads
-                    for companion in game.companions
-                }
-            }
-            if not companions:
-                logger.warning("No Strife voices.wad found alongside %s", strife)
-            copy_wads(companions, dirs.iwads, dirs.backups, dry_run, logger, "game companion", overwrite_existing=False)
         if include_addons:
             copy_addon_wads(addons, dirs, dry_run, logger)
+    _copy_strife_voices(selected_strife, dirs, dry_run, logger)
     if not found_any:
         logger.warning("No supported game IWADs found in Steam or supplied game directories.")
+
+
+def _copy_strife_voices(selected_strife: dict[str, Path], dirs: Dirs, dry_run: bool, logger: logging.Logger) -> None:
+    # Prefer the base game's voices even when the expansion was discovered first.
+    for name in ("strife1.wad", "sve.wad"):
+        selected = selected_strife.get(name)
+        if not selected:
+            continue
+        voices = next(
+            (path for path in sorted(selected.parent.iterdir())
+             if path.is_file() and path.name.casefold() == "voices.wad"),
+            None,
+        )
+        if voices:
+            copy_wads({"voices.wad": voices}, dirs.iwads, dirs.backups, dry_run, logger,
+                      "game companion", overwrite_existing=False)
+            return
+    if selected_strife:
+        logger.warning("No Strife voices.wad found alongside the selected IWADs")

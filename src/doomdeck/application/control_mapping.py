@@ -182,7 +182,12 @@ def build_uzdoom_control_profiles() -> tuple[SourcePortControlProfile, ...]:
         build_uzdoom_control_profile(ControlProfile.MODERN),
         build_uzdoom_control_profile(ControlProfile.BRUTAL_DOOM),
         build_uzdoom_control_profile(ControlProfile.PROJECT_BRUTALITY),
-        *(build_uzdoom_control_profile(ControlProfile(game.id)) for game in GAMES),
+        *(
+            build_uzdoom_control_profile(ControlProfile(profile))
+            for profile in dict.fromkeys(game.profile or game.id for game in GAMES)
+            if profile not in {ControlProfile.CLASSIC.value, ControlProfile.MODERN.value,
+                               ControlProfile.BRUTAL_DOOM.value, ControlProfile.PROJECT_BRUTALITY.value}
+        ),
     )
 
 

@@ -138,7 +138,7 @@ The generated UZDoom configs default to {display_description}.
 - `configs/uzdoom/project-brutality/autoexec.cfg`: modern controls while preserving Project Brutality KEYCONF defaults for `Q`, `F`, `G`, `U`, `Left Alt`, and `L`.
 - Heretic and Hexen profiles: `Q`/`F`/`G` select and use inventory; `U`/`Left Alt`/`L` fly up/down/land.
 - Strife profile: `Q`/`F`/`G` select and use inventory; `U`/`Left Alt`/`L` show objectives, keys, and stats.
-- Chex Quest profiles: Doom-style controls.
+- Chex Quest and Freedoom profiles: Doom-style controls. Deathkings and Strife: Veteran Edition use their base games' controls.
 
 These keys are on the left-trackpad radial menu in the Deck layout. Each game's profile interprets them independently; Doom mod bindings are unchanged.
 

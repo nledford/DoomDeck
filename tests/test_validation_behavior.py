@@ -62,6 +62,25 @@ def test_wad_validation_accepts_non_doom_game_without_doom_warnings(tmp_path: Pa
     assert not any("No IWADs found" in item.message or "Expected common IWAD" in item.message for item in items)
 
 
+@pytest.mark.parametrize(
+    ("expansion", "name", "base"),
+    [
+        ("HEXDD.WAD", "Hexen: Deathkings of the Dark Citadel", "hexen.wad"),
+        ("SVE.WAD", "Strife: Veteran Edition", "strife1.wad"),
+    ],
+)
+def test_validation_explains_missing_expansion_base(tmp_path: Path, expansion: str, name: str, base: str) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    (dirs.iwads / expansion).touch()
+    validator = InstallationValidator(
+        steamos_detector=lambda: (True, "Linux"), shell_syntax_checker=lambda _path: True,
+    )
+    items = []
+    validator._validate_wads(items, dirs)
+    assert any(item.level == "WARN" and name in item.message and base in item.message for item in items)
+
+
 def test_installation_validator_uses_injected_environment_check(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     validator = InstallationValidator(
@@ -213,12 +232,16 @@ def test_uzdoom_configs_bind_quicksave_keys_without_direct_stick_click_quickload
 
 @pytest.mark.parametrize("deck", [True, False])
 def test_uzdoom_device_display_settings_are_generated_for_all_profiles(tmp_path: Path, deck: bool) -> None:
-    dirs = build_dirs(tmp_path / "Doom")
+    dirs = build_dirs(tmp_path / "Doom with spaces")
     write_uzdoom_configs(dirs, dry_run=False, logger=logging.getLogger("test"), deck=deck)
 
-    for profile in ["classic", "modern", "brutal", "project-brutality"]:
+    for profile in ["classic", "modern", "brutal", "project-brutality", "heretic", "hexen", "strife", "chex", "chex3"]:
         ini = (dirs.uzdoom_config / profile / "uzdoom.ini").read_text(encoding="utf-8")
         autoexec = (dirs.uzdoom_config / profile / "autoexec.cfg").read_text(encoding="utf-8")
+        # INI syntax stores the Proton path literally, with single backslashes
+        # and unquoted spaces (unlike Python/JSON string escaping).
+        expected_path = "Z:" + str(dirs.iwads).replace("/", "\\")
+        assert f"[IWADSearch.Directories]\nPath={expected_path}\n\n" in ini
         for key, value in [("vid_defwidth", "1280"), ("vid_defheight", "800"), ("vid_maxfps", "60")]:
             assert (f"{key}={value}" in ini) is deck
             assert (f"{key} {value}" in autoexec) is deck
