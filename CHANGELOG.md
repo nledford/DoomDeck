@@ -6,6 +6,14 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.3.0 (2026-12-13)
+
+### Features
+
+- Support Freedoom and game expansions ([#13](https://github.com/nledford/DoomDeck/pull/13),
+  [`6e5721d`](https://github.com/nledford/DoomDeck/commit/6e5721d29c303a9e608be3e0cf4635ab5a4d66a6))
+
+
 ## v1.2.0 (2026-12-13)
 
 ### Features
