@@ -23,6 +23,21 @@ just package-check
 
 The Justfile runs `uv` from your `PATH` by default. If `uv` is not on your `PATH`, set `UV=/path/to/uv` when running `just`.
 
+## Branches, Worktrees, and Pull Requests
+
+Use a separate worktree and branch for each independent change, based on the current `origin/master`:
+
+```bash
+git fetch origin
+git worktree add -b <branch> ../DoomDeck-<change> origin/master
+cd ../DoomDeck-<change>
+uv sync --dev
+```
+
+Keep each worktree's virtual environment and temporary files separate. For parallel work, give each worker its own worktree and branch; integrate and verify the combined result before submitting. Do not stash, overwrite, or delete someone else's changes. Remove a worktree only after its work is safely integrated and its owner no longer needs it.
+
+Make focused, atomic Conventional Commits and open a pull request against `master` for each coherent change. Describe the behavior, checks run, and known limitations in the PR. Do not push directly to `master`. Keep unfinished work in a draft PR, and merge only after required checks pass and the change is reviewed.
+
 ## Project Layout
 
 - `src/doomdeck/domain/` contains domain models, Doom/Steam Deck defaults, path layout, WAD naming policy, download policy, and managed mod identity.
@@ -58,7 +73,7 @@ just analysis
 For GitHub Actions workflow changes, run:
 
 ```bash
-actionlint .github/workflows/release.yml
+actionlint .github/workflows/*.yml
 ```
 
 ## Commit Messages
