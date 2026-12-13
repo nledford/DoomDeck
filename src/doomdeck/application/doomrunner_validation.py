@@ -8,7 +8,6 @@ from typing import Any
 
 from doomdeck.application.doomrunner import DOOMRUNNER_ENGINE_ID
 from doomdeck.application.proton import proton_linux_path
-from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
 
 
 @dataclasses.dataclass(frozen=True)
@@ -44,16 +43,13 @@ def inspect_doomrunner_options(live_options: Mapping[str, Any], deck: bool = Tru
     video_options = live_options.get("video_options", {})
     if not isinstance(video_options, dict):
         video_options = {}
-    if deck:
-        steam_deck_resolution_ok = (
-            video_options.get("resolution_x") == STEAM_DECK_WIDTH
-            and video_options.get("resolution_y") == STEAM_DECK_HEIGHT
-        )
-    else:
-        steam_deck_resolution_ok = all(
-            type(video_options.get(key)) is int and video_options[key] >= 0
-            for key in ("resolution_x", "resolution_y")
-        )
+    steam_deck_resolution_ok = all(
+        type(video_options.get(key)) is int and video_options[key] >= 0
+        for key in ("resolution_x", "resolution_y")
+    ) and (
+        "monitor_idx" not in video_options
+        or (type(video_options["monitor_idx"]) is int and video_options["monitor_idx"] >= 0)
+    )
 
     return DoomRunnerOptionsInspection(
         engine_ok=engine_ok,

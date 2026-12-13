@@ -16,7 +16,7 @@ In plain terms, it:
 - Downloads or installs Project Brutality.
 - Creates ready-to-use Doom Runner presets.
 - Creates exactly one Steam shortcut for Doom Runner, with all generated presets available inside Doom Runner.
-- Writes UZDoom keyboard/mouse controls, graphics, quick save, and safe quick load settings. Steam Decks also get Deck display defaults.
+- Writes UZDoom keyboard/mouse controls, graphics, quick save, and safe quick load settings, with hardware-aware graphics recommendations.
 - Forces the generated Doom Runner shortcut to use Steam Proton by default. On Steam Deck, installs a DoomDeck Steam Input profile that maps Deck controls to keyboard and mouse input.
 - Backs up files before replacing important generated files or modifying Steam shortcut/config files.
 
@@ -124,10 +124,29 @@ The Deck profile's left-trackpad radial menu exposes game-specific controls usin
 
 By default, `install` identifies known Steam Deck and handheld models from Linux DMI manufacturer and product information. Unknown or unavailable hardware information uses neutral defaults; DoomDeck does not assume that an unknown device is a Deck. The install plan and `validate` report show the selected profile and its evidence.
 
-- **Steam Deck:** fullscreen 1280×800, VSync, a 60 FPS cap, and the Deck Steam Input layout.
-- **Other handhelds, desktops, and unknown devices:** fullscreen and VSync, without a DoomDeck-enforced resolution or FPS cap. DoomDeck does not deploy its Deck-specific Steam Input layout; configure other controllers in Steam.
+- **Steam Deck:** Deck Steam Input layout and a recommended Deck graphics preset.
+- **Other handhelds, desktops, and unknown devices:** no Deck-specific Steam Input layout; configure other controllers in Steam.
 
-Override detection with `doomdeck install --device deck`, `--device handheld`, or `--device desktop`; use `--device auto` to detect again. The selected profile is stored under the managed folder and used by `validate`. Re-running install regenerates the managed display settings. Switching away from Deck defaults does not remove previously deployed Steam Input profiles; remove or change them in Steam if no longer wanted.
+Override detection with `doomdeck install --device deck`, `--device handheld`, or `--device desktop`; use `--device auto` to detect again. The selected device profile is stored under the managed folder and used by `validate`. Switching away from Deck defaults does not remove previously deployed Steam Input profiles; remove or change them in Steam if no longer wanted.
+
+## Graphics and Display
+
+On a first install, DoomDeck observes active displays and Vulkan-visible GPUs when optional system tools are available. It recommends **Deck**, **Balanced**, or **High**, and records the evidence in the install plan. GPU enumeration does not establish which GPU Steam/Proton will use. Unknown or multiple physical GPUs use a conservative recommendation. Display detection is best-effort: X11 uses `xrandr`; Wayland uses `wlr-randr` or KDE's `kscreen-doctor`, when available.
+
+Graphics recommendations are independent of `--device`. New installs use the recommendation, with resolution left to the game unless explicitly selected. Deck defaults cap FPS at 60; Balanced and High do not impose a cap. Existing installations keep their graphics settings when upgraded; ordinary reinstalls preserve the UZDoom INI and Doom Runner video options. Saved selections appear in `validate`, but user edits may make the effective settings different.
+
+```bash
+doomdeck install --graphics-preset high
+doomdeck install --resolution 3440x1440 --fps 100
+doomdeck install --resolution native --fps uncapped
+doomdeck install --monitor-index 1
+doomdeck install --redetect-graphics
+doomdeck install --reapply-graphics
+```
+
+`--redetect-graphics` refreshes the observation and recommendation without applying them. `--graphics-preset auto` detects again and applies the recommendation. `--reapply-graphics` deliberately reapplies the saved preset and overrides; altered files are backed up. Use `custom` to retain unspecified settings. Resolution or FPS flags change only those settings. `--monitor-index` is the Doom Runner monitor dropdown index: 0 means default, and 1 is its first monitor. Linux connector names or their listed order do **not** establish the monitor order seen by Proton; check Doom Runner before selecting an index.
+
+DoomDeck migrates its unchanged legacy video commands out of generated autoexec files so they do not override UZDoom settings on every launch. User-modified commands remain, and can still override INI settings; inspect the autoexec if an explicit setting does not take effect.
 
 ## Managed Folder Layout
 
@@ -215,6 +234,12 @@ The `install` command creates the folder layout, installs Windows Doom tools, co
 | Option | What it means | When to use it |
 | --- | --- | --- |
 | `--device {auto,deck,handheld,desktop}` | Chooses the device defaults; `auto` detects known hardware. | Override detection when using a dock, a controller, or unsupported hardware. |
+| `--graphics-preset {auto,deck,balanced,high,custom}` | Chooses and applies graphics defaults. | Select `auto` to apply a fresh recommendation, or `custom` to keep unspecified settings. |
+| `--resolution VALUE` | Sets `WIDTHxHEIGHT` or `native` to leave resolution to the game. | Use `native` when moving between monitors. |
+| `--fps VALUE` | Sets an FPS cap or `uncapped` to disable it. | Override a preset's cap. |
+| `--monitor-index N` | Selects a Doom Runner monitor dropdown index; 0 uses its default. | Set this after checking the monitor order in Doom Runner. |
+| `--redetect-graphics` | Refreshes detected hardware and the recommendation without applying it. | Use after changing displays or GPUs. |
+| `--reapply-graphics` | Reapplies the saved graphics preset and overrides. | Reset selected graphics settings deliberately. |
 | `--game-dir PATH` | Imports supported game files from a directory; repeat for multiple directories. | Use for non-Steam installations, Chex Quest, or Freedoom. |
 | `--skip-downloads` | Does not download Windows tools or managed mod archives. It only reuses files already present. | Use this when offline, or when you already placed files in the managed folder and do not want network access. |
 | `--force-download` | Downloads release assets and managed mod archives again, even if files already exist in `downloads/`. | Use this to refresh corrupted downloads or force an update check to replace cached files. |
