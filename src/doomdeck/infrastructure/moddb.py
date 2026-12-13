@@ -16,6 +16,7 @@ from doomdeck.domain.models import DoomDeckError, ModDBDownload
 from doomdeck.infrastructure.downloads import DEFAULT_USER_AGENT
 
 MODDB_BASE_URL = "https://www.moddb.com"
+MODDB_DOWNLOAD_HOSTS = {"moddb.com", "dl.dbolical.com"}
 BRUTAL_DOOM_MODDB_URL = "https://www.moddb.com/mods/brutal-doom"
 BRUTAL_DOOM_DOWNLOADS_URL = "https://www.moddb.com/mods/brutal-doom/downloads"
 

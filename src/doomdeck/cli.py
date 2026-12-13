@@ -109,6 +109,7 @@ from doomdeck.infrastructure.github_api import (
 )
 from doomdeck.infrastructure.moddb import (
     BRUTAL_DOOM_MODDB_URL,
+    MODDB_DOWNLOAD_HOSTS,
     safe_download_name,
     select_brutal_doom_download,
 )
@@ -548,7 +549,7 @@ def resolve_brutal_doom(args: argparse.Namespace, dirs: Dirs, dry_run: bool, log
         logger,
         force=args.force_download or not already_current,
         headers={"Referer": selected.page_url},
-        allowed_hosts={"moddb.com"},
+        allowed_hosts=MODDB_DOWNLOAD_HOSTS,
         expected_md5=selected.md5 or None,
     )
     return install_brutal_doom_archive(
