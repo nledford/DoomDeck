@@ -6,6 +6,14 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.1.0 (2026-12-13)
+
+### Features
+
+- Choose device-aware defaults ([#6](https://github.com/nledford/DoomDeck/pull/6),
+  [`5649088`](https://github.com/nledford/DoomDeck/commit/56490882040d2404687aad582a705bc89b9ea85b))
+
+
 ## v1.0.2 (2026-12-13)
 
 ### Bug Fixes
