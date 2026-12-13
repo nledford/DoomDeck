@@ -6,6 +6,27 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.0.2 (2026-12-13)
+
+### Bug Fixes
+
+- Allow ModDB download mirrors ([#3](https://github.com/nledford/DoomDeck/pull/3),
+  [`3e08f67`](https://github.com/nledford/DoomDeck/commit/3e08f67da6b99fd8d9d6385056fba24f8fe566ad))
+
+### Continuous Integration
+
+- Check pull requests ([#5](https://github.com/nledford/DoomDeck/pull/5),
+  [`1a044ad`](https://github.com/nledford/DoomDeck/commit/1a044ad1b3d328cad4faab8bcc593e195930c081))
+
+### Documentation
+
+- Add coding agent guidance ([#4](https://github.com/nledford/DoomDeck/pull/4),
+  [`3f6b0ac`](https://github.com/nledford/DoomDeck/commit/3f6b0ac018ad5655c9209a499cf3e57311091f86))
+
+- Standardize worktrees and pull requests ([#4](https://github.com/nledford/DoomDeck/pull/4),
+  [`3f6b0ac`](https://github.com/nledford/DoomDeck/commit/3f6b0ac018ad5655c9209a499cf3e57311091f86))
+
+
 ## v1.0.1 (2026-07-13)
 
 ### Bug Fixes
