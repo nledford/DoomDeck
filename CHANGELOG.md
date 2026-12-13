@@ -6,6 +6,14 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.0 (2026-12-13)
+
+### Features
+
+- Recommend hardware-aware graphics ([#14](https://github.com/nledford/DoomDeck/pull/14),
+  [`ccac839`](https://github.com/nledford/DoomDeck/commit/ccac839bc6e927f682962eabc1449cda22894b96))
+
+
 ## v1.3.0 (2026-12-13)
 
 ### Features
