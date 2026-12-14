@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from doomdeck.application.proton import (
+from doomdeck.domain.paths import build_dirs
+from doomdeck.domain.proton import (
     build_uzdoom_launch_options,
     proton_linux_path,
     proton_quote_arg,
     proton_windows_path,
 )
-from doomdeck.domain.paths import build_dirs
 
 
 def test_absolute_linux_paths_are_converted_to_proton_z_drive_paths() -> None:

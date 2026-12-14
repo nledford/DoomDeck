@@ -112,7 +112,6 @@ from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import (
     Dirs,
     DoomDeckError,
-    GitHubAsset,
     SteamInfo,
     ValidationItem,
     ValidationLevel,
@@ -131,6 +130,7 @@ from doomdeck.infrastructure.files import (
     backup_path,
 )
 from doomdeck.infrastructure.github_api import (
+    GitHubAsset,
     request_github_json,
     validate_github_commit_payload,
     validate_github_release_payload,

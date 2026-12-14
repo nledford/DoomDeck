@@ -6,7 +6,7 @@ from pathlib import Path
 from hypothesis import given
 from hypothesis import strategies as st
 
-from doomdeck.application.proton import proton_linux_path, proton_windows_path
+from doomdeck.domain.proton import proton_linux_path, proton_windows_path
 
 # Wine's Z: drive cannot represent a backslash inside a Linux file name, so names exclude it.
 PATH_SEGMENTS = st.text(

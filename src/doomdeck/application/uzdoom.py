@@ -5,10 +5,10 @@ import logging
 from pathlib import Path
 
 from doomdeck.application.control_mapping import build_uzdoom_control_profiles
-from doomdeck.application.proton import proton_windows_path
 from doomdeck.domain.control_mapping import SourcePortControlProfile
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import Dirs
+from doomdeck.domain.proton import proton_windows_path
 from doomdeck.infrastructure.files import atomic_write_text, backup_path
 
 # These are the exact video commands emitted in the original generated autoexec.

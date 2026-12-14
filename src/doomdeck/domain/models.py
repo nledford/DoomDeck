@@ -10,7 +10,7 @@ class DoomDeckError(RuntimeError):
     """A predictable setup/validation error with a human-actionable message."""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Dirs:
     root: Path
     tools: Path
@@ -37,33 +37,14 @@ class Dirs:
     docs: Path
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class SteamInfo:
     steam_root: Path | None
     user_id: str | None
     shortcuts_vdf: Path | None
-    library_folders: list[Path]
+    library_folders: tuple[Path, ...]
     app_install_dir: Path | None
     localconfig_vdf: Path | None = None
-
-
-@dataclasses.dataclass
-class GitHubAsset:
-    name: str
-    url: str
-    size: int | None
-    tag_name: str
-    sha256: str | None = None
-
-
-@dataclasses.dataclass
-class ModDBDownload:
-    title: str
-    page_url: str
-    filename: str
-    download_url: str
-    updated: str
-    md5: str
 
 
 class ValidationLevel(str, enum.Enum):

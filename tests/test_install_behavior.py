@@ -11,7 +11,7 @@ def test_install_actions_include_optional_steam_shortcut_step(tmp_path) -> None:
         steam_root=tmp_path / "Steam",
         user_id="123",
         shortcuts_vdf=tmp_path / "Steam" / "userdata" / "123" / "config" / "shortcuts.vdf",
-        library_folders=[tmp_path / "Steam"],
+        library_folders=(tmp_path / "Steam",),
         app_install_dir=tmp_path / "Steam" / "steamapps" / "common" / "DOOM",
     )
 
@@ -29,7 +29,7 @@ def test_install_actions_include_optional_steam_shortcut_step(tmp_path) -> None:
 
 def test_install_plan_preserves_rendered_action_contract(tmp_path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    steam = SteamInfo(None, None, None, [], None)
+    steam = SteamInfo(None, None, None, (), None)
 
     plan = build_install_plan(
         dirs=dirs,
@@ -65,7 +65,7 @@ def test_install_plan_preserves_rendered_action_contract(tmp_path) -> None:
 def test_install_actions_omit_steam_shortcut_when_skipped(tmp_path) -> None:
     actions = build_install_actions(
         dirs=build_dirs(tmp_path / "Doom"),
-        steam=SteamInfo(None, None, None, [], None),
+        steam=SteamInfo(None, None, None, (), None),
         appid="2280",
         steamos_msg="Not SteamOS",
         skip_steam_shortcut=True,

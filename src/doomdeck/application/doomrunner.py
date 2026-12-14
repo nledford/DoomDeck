@@ -9,10 +9,10 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from doomdeck.application.proton import proton_windows_path
 from doomdeck.application.wads import find_managed_iwad
 from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
 from doomdeck.domain.doomrunner import (
+    DOOMRUNNER_ENGINE_ID,
     DoomRunnerEngine,
     DoomRunnerIWAD,
     DoomRunnerMod,
@@ -23,12 +23,12 @@ from doomdeck.domain.doomrunner import (
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.presets import Preset, PresetManifest
+from doomdeck.domain.proton import proton_windows_path
 from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES
 from doomdeck.infrastructure.files import atomic_write_text, backup_path
 from doomdeck.infrastructure.processes import is_process_running
 
 DOOMRUNNER_OPTIONS_VERSION = "1.9.2"
-DOOMRUNNER_ENGINE_ID = "doomdeck-uzdoom"
 DOOMRUNNER_ENGINE_NAME = "UZDoom"
 PresetInput = Preset | Mapping[str, object]
 ManifestInput = PresetManifest | Mapping[str, object]

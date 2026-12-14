@@ -6,8 +6,8 @@ import shlex
 from collections.abc import Mapping
 from typing import Any
 
-from doomdeck.application.doomrunner import DOOMRUNNER_ENGINE_ID
-from doomdeck.application.proton import proton_linux_path
+from doomdeck.domain.doomrunner import DOOMRUNNER_ENGINE_ID
+from doomdeck.domain.proton import proton_linux_path
 
 
 @dataclasses.dataclass(frozen=True)

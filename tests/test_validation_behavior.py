@@ -97,7 +97,7 @@ def test_installation_validator_uses_injected_environment_check(tmp_path: Path) 
         shell_syntax_checker=lambda _path: True,
     )
 
-    report = validator.validate(dirs, SteamInfo(None, None, None, [], None))
+    report = validator.validate(dirs, SteamInfo(None, None, None, (), None))
 
     messages = {item.message: item.level for item in report}
     assert messages["SteamOS test fixture"] == "PASS"
@@ -113,7 +113,7 @@ def test_validation_environment_accepts_linux_without_steamos(tmp_path: Path, me
     validator = InstallationValidator(
         steamos_detector=lambda: (False, message), shell_syntax_checker=lambda _path: True,
     )
-    report = validator.validate(dirs, SteamInfo(None, None, None, [], None))
+    report = validator.validate(dirs, SteamInfo(None, None, None, (), None))
     assert next(item.level for item in report if item.message == message) == level
 
 
@@ -133,7 +133,7 @@ def test_installation_validator_checks_shell_syntax_through_dependency(tmp_path:
         shell_syntax_checker=reject_shell_syntax,
     )
 
-    report = validator.validate(dirs, SteamInfo(None, None, None, [], None))
+    report = validator.validate(dirs, SteamInfo(None, None, None, (), None))
 
     assert script_path in checked_paths
     messages = {item.message: item.level for item in report}
@@ -151,7 +151,7 @@ def test_validation_reports_non_object_json_configs_without_crashing(tmp_path: P
     manifest_path.write_text("[]", encoding="utf-8")
     live_options_path.write_text("[]", encoding="utf-8")
 
-    report = validate_internal(args, dirs, SteamInfo(None, None, None, [], None), logger)
+    report = validate_internal(args, dirs, SteamInfo(None, None, None, (), None), logger)
 
     messages = {item.message for item in report}
     assert f"Preset manifest JSON must be an object: {manifest_path}" in messages
@@ -180,7 +180,7 @@ def test_validation_reports_malformed_preset_manifest_without_crashing(tmp_path:
         encoding="utf-8",
     )
 
-    report = validate_internal(args, dirs, SteamInfo(None, None, None, [], None), logger)
+    report = validate_internal(args, dirs, SteamInfo(None, None, None, (), None), logger)
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert any("Preset manifest structure is invalid" in failure for failure in failures)
@@ -195,7 +195,7 @@ def test_validation_reports_directory_valued_json_path_without_crashing(tmp_path
     report = validate_internal(
         argparse.Namespace(dry_run=False),
         dirs,
-        SteamInfo(None, None, None, [], None),
+        SteamInfo(None, None, None, (), None),
         logging.getLogger("test"),
     )
 
@@ -214,7 +214,7 @@ def test_validation_reports_invalid_utf8_json_without_crashing(tmp_path: Path) -
     report = validate_internal(
         argparse.Namespace(dry_run=False),
         dirs,
-        SteamInfo(None, None, None, [], None),
+        SteamInfo(None, None, None, (), None),
         logging.getLogger("test"),
     )
 
@@ -375,7 +375,7 @@ def test_non_deck_validation_accepts_user_display_settings_and_skips_steam_input
     validator = InstallationValidator(
         steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=False,
     )
-    steam = SteamInfo(None, None, None, [], None)
+    steam = SteamInfo(None, None, None, (), None)
     report = validator.validate(dirs, steam)
     assert not any("Steam Input" in item.message for item in report)
     assert any(item.level == "PASS" and "valid resolution settings" in item.message for item in report)
@@ -431,7 +431,7 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path, monkeypatc
         process_detector=lambda _patterns: False,
     )
 
-    report = validate_internal(args, dirs, SteamInfo(None, None, None, [], None), logger)
+    report = validate_internal(args, dirs, SteamInfo(None, None, None, (), None), logger)
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert failures == []
@@ -489,7 +489,7 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
         process_detector=lambda _patterns: False,
     )
 
-    report = validate_internal(args, dirs, SteamInfo(None, None, None, [], None), logger)
+    report = validate_internal(args, dirs, SteamInfo(None, None, None, (), None), logger)
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert any(f"Preset Brutal Doom mod file reference: {dirs.brutal / 'brutal-doom.pk3'}" == failure for failure in failures)
@@ -516,7 +516,7 @@ def test_validation_reports_extra_doomdeck_steam_shortcuts(tmp_path: Path) -> No
         shell_syntax_checker=lambda _path: True,
     )
 
-    report = validator.validate(dirs, SteamInfo(tmp_path / "Steam", "123", shortcuts_path, [], None))
+    report = validator.validate(dirs, SteamInfo(tmp_path / "Steam", "123", shortcuts_path, (), None))
 
     messages = {item.message: item.level for item in report}
     assert messages["Exactly one Steam shortcut exists for Windows Doom Runner with expected executable path"] == "PASS"
@@ -536,7 +536,7 @@ def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path
     report = validate_internal(
         argparse.Namespace(dry_run=False, skip_doomrunner_live_config=False),
         dirs,
-        SteamInfo(None, None, None, [], None),
+        SteamInfo(None, None, None, (), None),
         logger,
     )
 
@@ -565,7 +565,7 @@ def test_validation_rejects_duplicate_quickload_block_outside_switches_group(tmp
     report = validate_internal(
         argparse.Namespace(dry_run=False, skip_doomrunner_live_config=False),
         dirs,
-        SteamInfo(None, None, None, [], None),
+        SteamInfo(None, None, None, (), None),
         logger,
     )
 

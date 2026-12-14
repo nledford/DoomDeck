@@ -13,7 +13,7 @@ from doomdeck.application.managed_mods import (
 )
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, ModSource
-from doomdeck.infrastructure.downloads import sha256_file
+from doomdeck.infrastructure.files import sha256_file
 
 
 def write_brutal_archive(path, payload: bytes) -> None:

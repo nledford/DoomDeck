@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from doomdeck.application.doomrunner import doomrunner_options_paths
-from doomdeck.application.proton import proton_windows_path
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.mods import PROJECT_BRUTALITY_MOD
+from doomdeck.domain.proton import proton_windows_path
 from doomdeck.infrastructure.files import atomic_write_text
 
 

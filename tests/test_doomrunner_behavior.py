@@ -22,7 +22,6 @@ from doomdeck.application.doomrunner import (
     write_doomrunner_live_config,
 )
 from doomdeck.application.presets import build_preset_manifest_model
-from doomdeck.application.proton import build_uzdoom_launch_options, proton_windows_path
 from doomdeck.domain.doomrunner import (
     DoomRunnerEngine,
     DoomRunnerIWAD,
@@ -35,6 +34,7 @@ from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.paths import build_dirs
 from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
+from doomdeck.domain.proton import build_uzdoom_launch_options, proton_windows_path
 
 
 @pytest.mark.parametrize("with_doom", [False, True])

@@ -6,6 +6,8 @@ from collections.abc import Mapping
 
 from doomdeck.domain.models import DoomDeckError
 
+DOOMRUNNER_ENGINE_ID = "doomdeck-uzdoom"
+
 
 def _required_text(value: object, label: str) -> str:
     text = str(value).strip()

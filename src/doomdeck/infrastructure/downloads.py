@@ -13,6 +13,7 @@ from typing_extensions import Self
 
 from doomdeck.domain.downloads import DownloadPolicy, DownloadVerification
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.infrastructure.files import sha256_file
 
 DEFAULT_USER_AGENT = "doomdeck"
 DOWNLOAD_CHUNK_SIZE = 1024 * 1024
@@ -53,14 +54,6 @@ class ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):
 def _open_url(request: urllib.request.Request, policy: DownloadPolicy, timeout: int) -> DownloadResponse:
     opener = urllib.request.build_opener(ValidatingRedirectHandler(policy))
     return cast(DownloadResponse, opener.open(request, timeout=timeout))
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def md5_file(path: Path) -> str:

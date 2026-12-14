@@ -11,13 +11,25 @@ import urllib.request
 from collections import OrderedDict
 
 from doomdeck.domain.downloads import DownloadPolicy
-from doomdeck.domain.models import DoomDeckError, ModDBDownload
+from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure.downloads import DEFAULT_USER_AGENT
 
 MODDB_BASE_URL = "https://www.moddb.com"
 MODDB_DOWNLOAD_HOSTS = {"moddb.com", "dl.dbolical.com"}
 BRUTAL_DOOM_MODDB_URL = "https://www.moddb.com/mods/brutal-doom"
 BRUTAL_DOOM_DOWNLOADS_URL = "https://www.moddb.com/mods/brutal-doom/downloads"
+
+
+@dataclasses.dataclass
+class ModDBDownload:
+    """A ModDB file selected from a mod or addon download page."""
+
+    title: str
+    page_url: str
+    filename: str
+    download_url: str
+    updated: str
+    md5: str
 
 
 def fetch_text_url(
