@@ -23,7 +23,6 @@ Tested for syntax on Python 3.11. Should work on Python 3.10+.
 from __future__ import annotations
 
 import argparse
-import datetime as _dt
 import json
 import logging
 import os
@@ -70,7 +69,6 @@ from doomdeck.application.managed_mods import (
     metadata_matches,
 )
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
-from doomdeck.application.release_assets import fetch_windows_release_asset
 from doomdeck.application.restore import restore_backup_archive
 from doomdeck.application.self_update import (
     DEFAULT_SELF_UPDATE_REF,
@@ -108,6 +106,7 @@ from doomdeck.application.validation import (
     validation_has_failures,
 )
 from doomdeck.application.wads import import_game_sources
+from doomdeck.application.windows_apps import install_windows_app_from_github
 from doomdeck.domain.device import DeviceProfile
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import (
@@ -121,16 +120,16 @@ from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, ModSour
 from doomdeck.domain.paths import all_managed_dirs, build_dirs, expand_path
 from doomdeck.infrastructure.archives import (
     safe_extract_tar,
-    safe_extract_zip,
     write_tree_tar_gz,
 )
 from doomdeck.infrastructure.device import detect_device
 from doomdeck.infrastructure.downloads import download_url as _download_url
 from doomdeck.infrastructure.files import (
     atomic_write_text,
-    backup_path,
+    unique_stamp,
 )
 from doomdeck.infrastructure.github_api import (
+    GITHUB_RELEASE_OR_ZIPBALL_HOSTS,
     GitHubAsset,
     request_github_json,
     validate_github_commit_payload,
@@ -152,10 +151,6 @@ PROJECT_BRUTALITY_REPO = "pa1nki113r/Project_Brutality"
 GITHUB_USER_AGENT = f"doomdeck/{SCRIPT_VERSION}"
 
 
-def now_stamp() -> str:
-    return _dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-
-
 def configure_logging(dirs: Dirs, verbose: bool, dry_run: bool) -> logging.Logger:
     logger = logging.getLogger("doom_deck_setup")
     logger.setLevel(logging.DEBUG)
@@ -168,7 +163,7 @@ def configure_logging(dirs: Dirs, verbose: bool, dry_run: bool) -> logging.Logge
 
     if not dry_run:
         dirs.logs.mkdir(parents=True, exist_ok=True)
-        logfile = dirs.logs / f"doom-deck-setup-{now_stamp()}.log"
+        logfile = dirs.logs / f"doom-deck-setup-{unique_stamp()}.log"
         file_handler = logging.FileHandler(logfile, encoding="utf-8")
         file_handler.setLevel(logging.DEBUG)
         file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
@@ -232,7 +227,7 @@ def download_url(
     logger: logging.Logger,
     force: bool = False,
     headers: dict[str, str] | None = None,
-    allowed_hosts: set[str] | None = None,
+    allowed_hosts: Iterable[str] | None = None,
     expected_size: int | None = None,
     expected_sha256: str | None = None,
     expected_md5: str | None = None,
@@ -250,83 +245,6 @@ def download_url(
         expected_md5=expected_md5,
         user_agent=GITHUB_USER_AGENT,
     )
-
-
-def install_windows_app_from_github(
-    repo: str,
-    target_dir: Path,
-    expected_exe: str,
-    dirs: Dirs,
-    args: argparse.Namespace,
-    logger: logging.Logger,
-    explicit_url: str | None = None,
-) -> Path | None:
-    exe_path = target_dir / expected_exe
-    if args.skip_downloads and not explicit_url:
-        if exe_path.exists():
-            logger.info("Skipping download; using existing Windows app %s", exe_path)
-            return exe_path
-        logger.warning("Skipping download and target does not exist: %s", exe_path)
-        return None
-    if explicit_url:
-        asset_name = safe_download_name(explicit_url, f"{repo.split('/')[-1]}.zip")
-        url = explicit_url
-        expected_size = None
-        expected_sha256 = None
-        allowed_hosts = None
-    else:
-        asset = fetch_windows_release_asset(repo, logger, GITHUB_USER_AGENT)
-        if not asset.sha256:
-            raise DoomDeckError(f"GitHub release asset for {repo} did not include a SHA-256 digest: {asset.name}")
-        asset_name = safe_download_name(asset.name, f"{repo.split('/')[-1]}.zip")
-        url = asset.url
-        expected_size = asset.size
-        expected_sha256 = asset.sha256
-        allowed_hosts = {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
-    downloaded = download_url(
-        url,
-        dirs.downloads / asset_name,
-        args.dry_run,
-        logger,
-        force=args.force_download,
-        allowed_hosts=allowed_hosts,
-        expected_size=expected_size,
-        expected_sha256=expected_sha256,
-    )
-    if args.dry_run:
-        return exe_path
-    install_windows_app_archive(downloaded, target_dir, expected_exe, dirs.backups, logger)
-    return exe_path
-
-
-def install_windows_app_archive(
-    archive_path: Path,
-    target_dir: Path,
-    expected_exe: str,
-    backups_dir: Path,
-    logger: logging.Logger,
-) -> None:
-    temp_dir = target_dir.parent / f".{target_dir.name}.extract-{now_stamp()}"
-    if temp_dir.exists():
-        shutil.rmtree(temp_dir)
-    logger.info("Extract Windows app archive: %s -> %s", archive_path, temp_dir)
-    try:
-        safe_extract_zip(archive_path, temp_dir)
-        exe_path = temp_dir / expected_exe
-        if not exe_path.exists():
-            raise DoomDeckError(f"Windows archive did not contain expected executable {expected_exe}: {archive_path}")
-        if target_dir.exists() or target_dir.is_symlink():
-            backup_path(target_dir, backups_dir, dry_run=False, logger=logger, label=target_dir.name)
-            if target_dir.is_dir() and not target_dir.is_symlink():
-                shutil.rmtree(target_dir)
-            else:
-                target_dir.unlink()
-        target_dir.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(temp_dir), str(target_dir))
-    except Exception:
-        if temp_dir.exists():
-            shutil.rmtree(temp_dir)
-        raise
 
 
 def select_project_brutality_download(logger: logging.Logger) -> GitHubAsset:
@@ -446,12 +364,7 @@ def resolve_project_brutality(args: argparse.Namespace, dirs: Dirs, dry_run: boo
         tag_name = asset.tag_name
         expected_size = asset.size
         expected_sha256 = asset.sha256
-        allowed_hosts = {
-            "api.github.com",
-            "github.com",
-            "objects.githubusercontent.com",
-            "release-assets.githubusercontent.com",
-        }
+        allowed_hosts = GITHUB_RELEASE_OR_ZIPBALL_HOSTS
     downloaded = download_url(
         url,
         dirs.downloads / asset_name,
@@ -686,24 +599,23 @@ def install(args: argparse.Namespace) -> int:
     for directory in all_managed_dirs(dirs):
         ensure_dir(directory, args.dry_run, logger)
 
-    install_windows_app_from_github(
-        "Youda008/DoomRunner",
-        dirs.doomrunner,
-        "DoomRunner.exe",
-        dirs,
-        args,
-        logger,
-        explicit_url=args.doomrunner_asset_url,
-    )
-    install_windows_app_from_github(
-        "UZDoom/UZDoom",
-        dirs.uzdoom,
-        "uzdoom.exe",
-        dirs,
-        args,
-        logger,
-        explicit_url=args.uzdoom_asset_url,
-    )
+    for repo, target_dir, expected_exe, explicit_url in (
+        ("Youda008/DoomRunner", dirs.doomrunner, "DoomRunner.exe", args.doomrunner_asset_url),
+        ("UZDoom/UZDoom", dirs.uzdoom, "uzdoom.exe", args.uzdoom_asset_url),
+    ):
+        install_windows_app_from_github(
+            repo,
+            target_dir,
+            expected_exe,
+            explicit_url=explicit_url,
+            downloads_dir=dirs.downloads,
+            backups_dir=dirs.backups,
+            skip_downloads=args.skip_downloads,
+            force_download=args.force_download,
+            dry_run=args.dry_run,
+            user_agent=GITHUB_USER_AGENT,
+            logger=logger,
+        )
     atomic_write_text(
         dirs.configs / "device.json",
         json.dumps({"mode": device.mode, "evidence": device.evidence}, indent=2) + "\n",
@@ -890,7 +802,7 @@ def create_backup_archive(args: argparse.Namespace) -> int:
     logger = configure_logging(dirs, args.verbose, args.dry_run)
     if not dirs.root.exists():
         raise DoomDeckError(f"Nothing to back up; root does not exist: {dirs.root}")
-    archive = dirs.backups / f"doom-deck-backup-{now_stamp()}.tar.gz"
+    archive = dirs.backups / f"doom-deck-backup-{unique_stamp()}.tar.gz"
     print_plan("Planned backup actions", [f"Create archive {archive}", "Exclude nested backup archives to avoid recursion"])
     if args.dry_run:
         return 0
@@ -906,11 +818,11 @@ def clean(args: argparse.Namespace) -> int:
         logger.info("Nothing to clean; root does not exist: %s", dirs.root)
         return 0
     external_backups = dirs.root.parent / f"{dirs.root.name}.backups"
-    archive = external_backups / f"doom-deck-clean-backup-{now_stamp()}.tar.gz"
+    archive = external_backups / f"doom-deck-clean-backup-{unique_stamp()}.tar.gz"
     if args.yes_delete:
         actions = [f"Create external backup archive {archive}", f"Permanently delete {dirs.root}"]
     else:
-        moved = dirs.root.parent / f"{dirs.root.name}.removed-{now_stamp()}"
+        moved = dirs.root.parent / f"{dirs.root.name}.removed-{unique_stamp()}"
         actions = [f"Move {dirs.root} to {moved} instead of deleting it"]
     print_plan("Planned clean actions", actions)
     if args.dry_run:
@@ -921,7 +833,7 @@ def clean(args: argparse.Namespace) -> int:
         shutil.rmtree(dirs.root)
         logger.info("Deleted %s after writing backup archive %s", dirs.root, archive)
     else:
-        moved = dirs.root.parent / f"{dirs.root.name}.removed-{now_stamp()}"
+        moved = dirs.root.parent / f"{dirs.root.name}.removed-{unique_stamp()}"
         shutil.move(str(dirs.root), str(moved))
         logger.info("Moved %s -> %s", dirs.root, moved)
     return 0
@@ -933,8 +845,8 @@ def restore(args: argparse.Namespace) -> int:
     archive = expand_path(args.backup_archive)
     if not archive.exists():
         raise DoomDeckError(f"Backup archive does not exist: {archive}")
-    replaced = dirs.root.parent / f"{dirs.root.name}.pre-restore-{now_stamp()}"
-    staging = dirs.root.parent / f".{dirs.root.name}.restore-{now_stamp()}"
+    replaced = dirs.root.parent / f"{dirs.root.name}.pre-restore-{unique_stamp()}"
+    staging = dirs.root.parent / f".{dirs.root.name}.restore-{unique_stamp()}"
     actions = [f"Extract and validate {archive} under staging path {staging}", f"Activate restored root at {dirs.root}"]
     if dirs.root.exists():
         actions.insert(0, f"Move existing {dirs.root} to {replaced}")

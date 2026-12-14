@@ -6,6 +6,7 @@ import http.client
 import logging
 import urllib.error
 import urllib.request
+from collections.abc import Iterable
 from pathlib import Path
 from typing import IO, BinaryIO, Protocol, cast
 
@@ -108,7 +109,7 @@ def download_url(
     logger: logging.Logger,
     force: bool = False,
     headers: dict[str, str] | None = None,
-    allowed_hosts: set[str] | None = None,
+    allowed_hosts: Iterable[str] | None = None,
     expected_size: int | None = None,
     expected_sha256: str | None = None,
     expected_md5: str | None = None,
