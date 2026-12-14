@@ -29,7 +29,7 @@ Use a separate worktree and branch for each independent change, based on the cur
 
 ```bash
 git fetch origin
-git worktree add -b <branch> .worktrees/<change> origin/master
+git worktree add --no-track -b <branch> .worktrees/<change> origin/master
 cd .worktrees/<change>
 uv sync --dev
 ```
