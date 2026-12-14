@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from freezegun import freeze_time
 
 import doomdeck.cli as cli
 from doomdeck.domain.graphics import HardwareInfo
@@ -349,14 +350,23 @@ def _backup_entries(root: Path) -> set[str]:
 
 BACKUP_STAMP = re.compile(r"\.\d{8}-\d{6}(?:\.\d{3})?$")
 
+# Generated files embed the generation time (preset manifest, content groups, Doom Runner
+# options, managed mod metadata), so a rerun at a later second legitimately rewrites them.
+# Idempotence means: the same inputs at the same clock reading produce the same files.
+# Both runs therefore share one frozen instant; without it the tests pass only when both
+# runs land in the same second.
+RERUN_INSTANT = "2026-01-02 03:04:05"
+
 
 def _install_twice(sandbox: Sandbox) -> tuple[Snapshot, Snapshot, set[str]]:
     sandbox.place_windows_apps()
-    assert cli.main(sandbox.install_argv()) == 0
+    with freeze_time(RERUN_INSTANT):
+        assert cli.main(sandbox.install_argv()) == 0
     first = snapshot_tree(sandbox.tmp)
     backups_after_first = _backup_entries(sandbox.root)
 
-    assert cli.main(sandbox.install_argv()) == 0
+    with freeze_time(RERUN_INSTANT):
+        assert cli.main(sandbox.install_argv()) == 0
 
     return first, snapshot_tree(sandbox.tmp), _backup_entries(sandbox.root) - backups_after_first
 
@@ -401,13 +411,15 @@ def test_reinstall_creates_no_backups_for_unchanged_files(sandbox: Sandbox) -> N
 
 
 def test_reinstalling_wads_changes_nothing_outside_logs_and_backups(sandbox: Sandbox) -> None:
-    assert cli.main(sandbox.install_wads_argv()) == 0
+    with freeze_time(RERUN_INSTANT):
+        assert cli.main(sandbox.install_wads_argv()) == 0
     pwad = build_dirs(sandbox.root).pwads / "MAPS.WAD"
     assert pwad.read_bytes() == b"PWAD synthetic map"
     first = snapshot_tree(sandbox.tmp)
     backups_after_first = _backup_entries(sandbox.root)
 
-    assert cli.main(sandbox.install_wads_argv()) == 0
+    with freeze_time(RERUN_INSTANT):
+        assert cli.main(sandbox.install_wads_argv()) == 0
 
     second = snapshot_tree(sandbox.tmp)
     assert _changed_outside_logs_and_backups(first, second, sandbox.root, sandbox.tmp) == []
