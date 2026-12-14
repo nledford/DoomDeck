@@ -15,7 +15,7 @@ Use `uv sync --dev` to prepare the development environment. `just --list` lists 
 | Coverage of lines changed on a branch | `just diff-coverage` (pass another base ref if needed) |
 | Stricter quality gates | `just quality` |
 | Preview an install without downloads or Steam shortcut changes | `just install-plan` |
-| GitHub Actions workflow changes | `actionlint .github/workflows/*.yml` |
+| GitHub Actions workflow changes | `just actionlint` |
 
 Choose focused tests while iterating; run the checks required by CONTRIBUTING.md before submitting. Report the commands and results, including any skipped or unavailable checks. Do not weaken checks or tests to make a change pass (see "Checks and evidence").
 

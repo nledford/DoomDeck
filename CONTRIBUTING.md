@@ -75,7 +75,7 @@ just analysis
 For GitHub Actions workflow changes, run:
 
 ```bash
-actionlint .github/workflows/*.yml
+just actionlint
 ```
 
 ## Commit Messages

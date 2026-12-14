@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        update-types: [minor, patch]
+
+  # Development dependencies only: Dependabot does not regenerate requirements-runtime.lock,
+  # so a runtime bump would fail `just runtime-lock-check`. Update runtime dependencies with
+  # `just update` and re-export the runtime lock.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-type: development
+    commit-message:
+      prefix: build
+    groups:
+      uv:
+        update-types: [minor, patch]

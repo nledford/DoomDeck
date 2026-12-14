@@ -1,0 +1,114 @@
+name: Checks
+
+on:
+  workflow_call:
+    inputs:
+      fetch-depth:
+        description: Number of commits to fetch; 0 fetches full history.
+        type: number
+        default: 1
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: Static checks
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.14"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: ${{ inputs.fetch-depth }}
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Sync dependencies
+        run: uv sync --locked --dev
+
+      - name: Check Justfile format
+        run: just just-check
+
+      - name: Check runtime dependency lock
+        run: just runtime-lock-check
+
+      - name: Compile Python files
+        run: just pycompile
+
+      - name: Lint Python files
+        run: just ruff-check
+
+      - name: Type check Python files
+        run: just ty-check
+
+      - name: Check installer syntax
+        run: just installer-check
+
+      - name: Lint installer
+        run: just installer-lint
+
+      - name: Lint workflows
+        run: just actionlint
+
+  test:
+    name: Test and package (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: ${{ inputs.fetch-depth }}
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Sync dependencies
+        run: uv sync --locked --dev
+
+      - name: Run tests
+        run: just test
+
+      - name: Check CLI entry points
+        run: just cli-help module-help legacy-help
+
+      - name: Build package
+        run: just build
+
+  ci-passed:
+    name: CI passed
+    runs-on: ubuntu-latest
+    needs: [static, test]
+    if: always()
+
+    steps:
+      - name: Require every check to succeed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: |
+          echo "One or more required jobs did not succeed." >&2
+          exit 1
+
+      - name: Report success
+        run: echo "All required jobs succeeded."
