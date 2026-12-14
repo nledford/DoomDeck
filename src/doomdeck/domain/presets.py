@@ -271,10 +271,6 @@ class PresetManifest(BaseModel):
             raise DoomDeckError("Preset manifest presets must be a list")
         return tuple(value)
 
-    @property
-    def schema(self) -> str:
-        return self.manifest_schema
-
     def with_content_groups(self, content_groups: Mapping[str, object]) -> "PresetManifest":
         return type(self)(
             generated_at=self.generated_at,

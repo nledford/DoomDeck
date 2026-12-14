@@ -4,7 +4,7 @@ import io
 import tarfile
 import tempfile
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -29,7 +29,7 @@ SEPARATORS = st.sampled_from(["/", "\\"])
 
 
 @contextmanager
-def _sandbox() -> Iterator[tuple[Path, Path, Path]]:
+def _sandbox() -> Generator[tuple[Path, Path, Path], None, None]:
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory).resolve()
         archive_dir = root / "archive"

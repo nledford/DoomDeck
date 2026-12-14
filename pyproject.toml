@@ -88,6 +88,10 @@ source = ["doomdeck"]
 show_missing = true
 
 [tool.ruff.lint]
+# Ruff 0.17 widened its default rule set (import sorting, pyupgrade, refurb, and more).
+# Keep the rules this project has enforced so far; adopting new rule families is a
+# separate change with its own autofix commit.
+select = ["E4", "E7", "E9", "F"]
 extend-select = ["C901"]
 
 [tool.ruff.lint.mccabe]
