@@ -111,6 +111,7 @@ also_copy = [
     "doom_deck_setup.py",
     "install.sh",
     "requirements-runtime.lock",
+    "scripts/",
 ]
 
 [tool.ruff.lint]

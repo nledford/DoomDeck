@@ -120,6 +120,16 @@ mutation:
 mutation-results:
     {{ uv }} run mutmut results
 
+# Fail on surviving mutants missing from mutation-equivalents.txt, and on stale entries there.
+[group("analysis")]
+mutation-check:
+    @set -o pipefail; {{ uv }} run mutmut results | {{ uv }} run python scripts/check_mutation_survivors.py check
+
+# Mutation-test only the in-scope modules changed since `base` (committed or not), e.g. `just mutation-diff origin/master`.
+[group("analysis")]
+mutation-diff base="origin/master":
+    @set -euo pipefail; modules="$({{ uv }} run python scripts/check_mutation_survivors.py changed-modules "{{ base }}")"; if [ -z "$modules" ]; then echo "No changed modules in the mutation scope since {{ base }}; nothing to mutate."; exit 0; fi; echo "Mutating changed modules:"; printf '  %s\n' $modules; globs=(); filters=(); for m in $modules; do globs+=("$m.x_*" "$m.xǁ*"); filters+=(--module "$m"); done; {{ uv }} run mutmut run "${globs[@]}"; {{ uv }} run mutmut results | {{ uv }} run python scripts/check_mutation_survivors.py check "${filters[@]}"
+
 # Run non-gating local analysis reports.
 [group("analysis")]
 analysis: coverage diff-coverage complexity maintainability audit deps
