@@ -50,13 +50,13 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertEqual(doomdeck.__version__, project_metadata()["version"])
 
     def test_release_notes_describe_the_conventional_commit_bump_policy(self) -> None:
-        readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+        contributing = (PROJECT_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
 
-        self.assertIn("Conventional Commits", readme)
-        self.assertIn("fix:", readme)
-        self.assertIn("feat:", readme)
-        self.assertIn("BREAKING CHANGE", readme)
-        self.assertIn("just release-check", readme)
+        self.assertIn("Conventional Commits", contributing)
+        self.assertIn("fix:", contributing)
+        self.assertIn("feat:", contributing)
+        self.assertIn("BREAKING CHANGE", contributing)
+        self.assertIn("just release-check", contributing)
 
     def test_semantic_release_is_configured_for_local_version_checks(self) -> None:
         pyproject = pyproject_data()
@@ -132,12 +132,10 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertIn("## v0.2.0", changelog)
         self.assertIn("## v0.1.0", changelog)
 
-    def test_readme_describes_the_current_release_check_result(self) -> None:
-        readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    def test_release_docs_describe_detached_tag_recovery(self) -> None:
+        contributing = (PROJECT_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
 
-        self.assertIn("current release is `1.0.0`", readme)
-        self.assertIn("`v1.0.0`", readme)
-        self.assertIn("detached release tags", readme)
+        self.assertIn("detached release tags", contributing)
 
     def test_justfile_uses_uv_from_path_by_default(self) -> None:
         justfile = (PROJECT_ROOT / "Justfile").read_text(encoding="utf-8")

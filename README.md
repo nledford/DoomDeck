@@ -1,8 +1,8 @@
 # DoomDeck
 
-Steam Deck Doom modding setup automation for Doom Runner, UZDoom, Brutal Doom, and Project Brutality.
+Doom modding setup automation for Doom Runner, UZDoom, Brutal Doom, and Project Brutality on Steam Deck and other Linux PCs.
 
-## What This Tool Does
+## What this tool does
 
 `doomdeck` is a helper command for setting up Doom modding on a Steam Deck without manually wiring together engines, game files, launchers, and Steam shortcuts.
 
@@ -22,7 +22,7 @@ In plain terms, it:
 
 The tool is designed to be rerun. If you already ran it once, running it again updates the setup and reuses files that are already current.
 
-## What It Does Not Do
+## What it does not do
 
 This repo does not include game files. Supply an owned, supported IWAD from Steam or another source. DoomDeck copies those files into the managed folder so Doom Runner and UZDoom can use them.
 
@@ -37,45 +37,55 @@ DoomDeck does not require root access. It works in your user folders.
 - Internet access if you want DoomDeck to download Doom Runner, UZDoom, Brutal Doom, or Project Brutality.
 - Access to `moddb.com` and its `dl.dbolical.com` download mirrors for ModDB downloads.
 
-## Running DoomDeck
+## Quick start
 
-Install the latest source version directly from GitHub:
+Install the `doomdeck` command from GitHub:
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/nledford/DoomDeck/master/install.sh | sh
 ```
 
-The installer downloads the GitHub source archive, creates an isolated Python environment under `~/.local/share/doomdeck/source/.venv`, installs DoomDeck's runtime Python dependencies there, and creates a `doomdeck` command in `~/.local/bin`. This only installs DoomDeck itself; run `doomdeck install` separately when you are ready to create or update the managed Doom setup.
+The installer downloads the GitHub source archive, creates an isolated Python environment under `~/.local/share/doomdeck/source/.venv`, installs DoomDeck's runtime Python dependencies there, and creates a `doomdeck` command in `~/.local/bin`. This only installs DoomDeck itself.
 
-The command installed by this method includes the `self-update` subcommand. To update that installed DoomDeck command later:
+To see what an install would do without changing files:
+
+```bash
+doomdeck install --dry-run
+```
+
+Create or update the managed Doom setup:
+
+```bash
+doomdeck install
+```
+
+After it finishes, restart Steam. A single `Doom Runner` non-Steam game should appear. Launch Doom Runner from Steam, then choose a generated preset from Doom Runner's UI. Doom presets require a Doom IWAD; Brutal Doom and Project Brutality also require their mod files. Other supported games and expansions get separate presets when their required game files are present.
+
+To check the setup later:
+
+```bash
+doomdeck validate
+```
+
+To update the `doomdeck` command itself later:
 
 ```bash
 doomdeck self-update
 ```
 
-From this repo checkout, run commands through uv:
+## Other ways to run DoomDeck
 
-```bash
-uv run doomdeck --help
-```
-
-After the package is published to PyPI, you will be able to run it without cloning the repo:
-
-```bash
-uvx doomdeck install
-```
-
-For a permanent command on your PATH:
-
-```bash
-uv tool install doomdeck
-doomdeck install
-```
-
-Until the package is published, uv can also run it directly from GitHub:
+Run it directly from GitHub with uv, without installing it:
 
 ```bash
 uvx --from git+https://github.com/nledford/DoomDeck.git doomdeck install
+```
+
+From a checkout of this repository, run commands through uv:
+
+```bash
+uv run doomdeck --help
+uv run doomdeck install
 ```
 
 The old script path still works from a checkout for compatibility:
@@ -84,29 +94,9 @@ The old script path still works from a checkout for compatibility:
 python3 doom_deck_setup.py install
 ```
 
-## Quick Start
+DoomDeck is not published to PyPI yet. Once it is, `uvx doomdeck install` and `uv tool install doomdeck` will also work.
 
-From the repo folder:
-
-```bash
-uv run doomdeck install
-```
-
-After it finishes, restart Steam. A single `Doom Runner` non-Steam game should appear. Launch Doom Runner from Steam, then choose a generated preset from Doom Runner's UI. Doom presets require a Doom IWAD; Brutal Doom and Project Brutality also require their mod files. Other supported games and expansions get separate presets when their required game files are present.
-
-To check the setup later:
-
-```bash
-uv run doomdeck validate
-```
-
-To see what an install would do without changing files:
-
-```bash
-uv run doomdeck install --dry-run
-```
-
-## Other Doom-Engine Games
+## Other Doom-engine games
 
 DoomDeck looks for Heretic, Hexen, and Strife in supported Steam installs as well as Doom. To import game files from another source, pass an owned game data directory; repeat the option for multiple directories:
 
@@ -120,7 +110,7 @@ Hexen: Deathkings requires both `HEXEN.WAD` and `HEXDD.WAD`; Strife: Veteran Edi
 
 The Deck profile's left-trackpad radial menu exposes game-specific controls using the existing utility keys. In Heretic and Hexen, `Q`/`F`/`G` are inventory previous/use/next, and `U`/`Left Alt`/`L` are fly up/down/land. In Strife, `Q`/`F`/`G` are inventory previous/use/next and `U`/`Left Alt`/`L` show objectives, keys, and stats. Chex uses Doom-style controls.
 
-## Device Defaults
+## Device defaults
 
 By default, `install` identifies known Steam Deck and handheld models from Linux DMI manufacturer and product information. Unknown or unavailable hardware information uses neutral defaults; DoomDeck does not assume that an unknown device is a Deck. The install plan and `validate` report show the selected profile and its evidence.
 
@@ -129,7 +119,7 @@ By default, `install` identifies known Steam Deck and handheld models from Linux
 
 Override detection with `doomdeck install --device deck`, `--device handheld`, or `--device desktop`; use `--device auto` to detect again. The selected device profile is stored under the managed folder and used by `validate`. Switching away from Deck defaults does not remove previously deployed Steam Input profiles; remove or change them in Steam if no longer wanted.
 
-## Graphics and Display
+## Graphics and display
 
 On a first install, DoomDeck observes active displays and Vulkan-visible GPUs when optional system tools are available. It recommends **Deck**, **Balanced**, or **High**, and records the evidence in the install plan. GPU enumeration does not establish which GPU Steam/Proton will use. Unknown or multiple physical GPUs use a conservative recommendation. Display detection is best-effort: X11 uses `xrandr`; Wayland uses `wlr-randr` or KDE's `kscreen-doctor`, when available.
 
@@ -148,7 +138,7 @@ doomdeck install --reapply-graphics
 
 DoomDeck migrates its unchanged legacy video commands out of generated autoexec files so they do not override UZDoom settings on every launch. User-modified commands remain, and can still override INI settings; inspect the autoexec if an explicit setting does not take effect.
 
-## Managed Folder Layout
+## Managed folder layout
 
 By default, DoomDeck manages this folder:
 
@@ -202,7 +192,7 @@ Available commands:
 | `restore` | Restores a backup archive. | Use this to roll back to a previous backed-up managed folder. |
 | `self-update` | Updates the DoomDeck command installed by `install.sh`. | Use this when you want the latest DoomDeck application code without rerunning the shell installer. |
 
-## Common Options
+## Common options
 
 These options work with the managed Doom setup commands: `install`, `install-wads`, `validate`, `backup`, `clean`, and `restore`.
 
@@ -221,7 +211,7 @@ Example with a custom root:
 doomdeck install --root /run/media/mmcblk0p1/Games/Doom
 ```
 
-## `install` Options
+## `install` options
 
 Basic install:
 
@@ -283,7 +273,7 @@ doomdeck install --skip-steam-shortcut
 doomdeck install --shutdown-steam
 ```
 
-## `install-wads` Options
+## `install-wads` options
 
 Install or update ModDB WAD archives without running the full install workflow:
 
@@ -296,7 +286,7 @@ doomdeck install-wads https://www.moddb.com/games/doom/addons/doom-the-way-id-di
 | `moddb_url` | ModDB add-on or file page URL to download and extract `.wad` or `.pk3` map payloads into `pwads/`. Pass multiple URLs to install multiple archives. | Use this when you want to add WADs after the base DoomDeck install. |
 | `--force-download` | Downloads WAD archives again, even if files already exist in `downloads/`. | Use this to refresh a cached archive or force an update from ModDB. |
 
-## `self-update` Options
+## `self-update` options
 
 Basic self-update:
 
@@ -320,7 +310,7 @@ If you are running from a Git checkout, use `git pull` instead. `self-update` in
 | `--archive-url URL` | Downloads a specific DoomDeck source `.tar.gz` archive. | Use this for a known archive URL or non-branch archive. |
 | `--install-dir PATH` | Overrides the DoomDeck source install directory. | Use this only for a custom `install.sh` install location or testing. |
 
-## `validate` Options
+## `validate` options
 
 Basic validation:
 
@@ -346,7 +336,7 @@ doomdeck validate --verbose
 doomdeck validate --root /path/to/Doom
 ```
 
-## `backup` Options
+## `backup` options
 
 Basic backup:
 
@@ -368,7 +358,7 @@ Preview without writing:
 doomdeck backup --dry-run
 ```
 
-## `clean` Options
+## `clean` options
 
 Basic clean:
 
@@ -400,7 +390,7 @@ Delete after making an external backup archive:
 doomdeck clean --yes-delete
 ```
 
-## `restore` Options
+## `restore` options
 
 Basic restore:
 
@@ -424,7 +414,7 @@ Preview a restore:
 doomdeck restore /path/to/backup.tar.gz --dry-run
 ```
 
-## Steam Notes
+## Steam notes
 
 DoomDeck tries to find Steam automatically in common Steam Deck and Linux locations. It looks for:
 
@@ -448,7 +438,7 @@ $HOME/Games/Doom/tools/doomrunner/options.json
 
 DoomDeck also writes compatibility mirror copies under the managed config folders and the generated Steam shortcut's Proton prefix.
 
-## Mod Notes
+## Mod notes
 
 ### Brutal Doom
 
@@ -470,7 +460,7 @@ mods/project-brutality/project-brutality.pk3
 
 Use `--project-brutality-file` if you already downloaded a file yourself.
 
-### ModDB WAD Archives
+### ModDB WAD archives
 
 Use `doomdeck install-wads` with one or more ModDB add-on or file page URLs to download map archives and extract playable `.wad` or `.pk3` files into:
 
@@ -482,7 +472,7 @@ pwads/
 
 Rerunning the full installer preserves existing custom PWADs. If a Steam add-on WAD has the same destination name as a file already in `pwads/`, DoomDeck leaves the existing file in place.
 
-### Automatic Content Groups
+### Automatic content groups
 
 DoomDeck builds Doom Runner-style group metadata for presets, map packs, and mods. The generated group data is written to:
 
@@ -513,7 +503,7 @@ Keys may be a filename, a path relative to the managed root, a path relative to 
 
 Group headers are metadata only. They are not written as selectable WADs, mods, map packs, or launchable presets, so existing launch paths and preset references remain valid.
 
-## Safety Boundaries
+## Safety boundaries
 
 DoomDeck downloads executable tools and mod archives only over HTTPS. For automatically discovered GitHub and ModDB downloads, DoomDeck also restricts the initial download host to the expected upstream service and verifies available size or checksum metadata before installing the payload.
 
@@ -557,49 +547,8 @@ doomdeck install --skip-doomrunner-live-config
 
 ## Development
 
-DoomDeck uses a `src/` package layout for PyPI-ready packaging:
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, project layout, checks, commit conventions, and the release process.
 
-```text
-src/doomdeck/
-```
-
-The CLI orchestration lives in `doomdeck.cli`. Core domain data, Steam Deck defaults, WAD naming policy, download policy, managed mod identity, and managed path layout helpers live in `doomdeck.domain`. Application services such as WAD discovery, preset manifest generation, and Doom Runner options generation live in `doomdeck.application`, while Steam, download, and archive file format helpers live in `doomdeck.infrastructure`.
-
-Run the test suite with:
-
-```bash
-uv run pytest
-```
-
-Common local quality checks are available through `just`:
-
-```bash
-just check
-just coverage
-just analysis
-just quality
-```
-
-### Versioning and Releases
-
-DoomDeck uses Semantic Versioning for package versions. The current release is `1.0.0`, tagged as `v1.0.0`.
-
-DoomDeck's GitHub release workflow uses Conventional Commits to infer the next version from commit history:
-
-- `fix:` commits should become patch releases, such as `0.1.1`.
-- `feat:` commits should become minor releases, such as `0.2.0`.
-- `BREAKING CHANGE` footers or `!` markers should become major releases, such as `1.0.0`.
-
-To preview the next calculated version locally without writing files, creating tags, pushing, or publishing anything, run:
-
-```bash
-just release-check
-```
-
-Python Semantic Release calculates from Git release tags, not only from the version written in `pyproject.toml`. The workflow detects detached release tags and recovers by forcing the next patch release on `master`; it refuses to reuse an existing recovery tag.
-
-When a release is needed, GitHub Actions runs the test suite, updates `pyproject.toml`, `src/doomdeck/__init__.py`, and `uv.lock`, creates a release commit and tag, builds the source distribution and wheel, and uploads those files to the GitHub Release. It does not publish to PyPI.
-
-## Legal Note
+## Legal note
 
 You need to provide your own legally owned Doom game files. DoomDeck only copies files from your Steam installation and installs community tools or mods from their upstream locations.
