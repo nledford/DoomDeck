@@ -466,7 +466,7 @@ def user_runs_install_wads_for_archive(bdd_context: dict[str, Any]) -> None:
         assert user_agent
         return install_moddb_wad_archive(archive_path, pwads_dir, backups_dir, dry_run, logger)
 
-    bdd_context["monkeypatch"].setattr(cli, "install_moddb_wad_urls", fake_install_moddb_wad_urls)
+    bdd_context["monkeypatch"].setattr("doomdeck.application.install.install_moddb_wad_urls", fake_install_moddb_wad_urls)
     result = cli.main(["install-wads", "--root", str(bdd_context["root"]), "https://www.moddb.com/games/doom/addons/dtwid"])
     bdd_context["install_wads_result"] = result
     assert result == 0
@@ -485,8 +485,8 @@ def user_runs_install_wads(bdd_context: dict[str, Any]) -> None:
         return []
 
     bdd_context["monkeypatch"].setattr(cli, "discover_steam", fake_discover_steam)
-    bdd_context["monkeypatch"].setattr(cli, "add_or_update_doomrunner_shortcut", fake_shortcut_update)
-    bdd_context["monkeypatch"].setattr(cli, "install_moddb_wad_urls", fake_install_moddb_wad_urls)
+    bdd_context["monkeypatch"].setattr("doomdeck.application.install.add_or_update_doomrunner_shortcut", fake_shortcut_update)
+    bdd_context["monkeypatch"].setattr("doomdeck.application.install.install_moddb_wad_urls", fake_install_moddb_wad_urls)
     result = cli.main(["install-wads", "--root", str(bdd_context["root"]), "https://www.moddb.com/games/doom/addons/dtwid"])
     bdd_context["install_wads_result"] = result
     assert result == 0

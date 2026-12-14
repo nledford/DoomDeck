@@ -25,7 +25,7 @@ from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.presets import Preset, PresetManifest
 from doomdeck.domain.proton import proton_windows_path
 from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES
-from doomdeck.infrastructure.files import atomic_write_text, backup_path
+from doomdeck.infrastructure.files import atomic_write_text, backup_path, ensure_dir
 from doomdeck.infrastructure.processes import is_process_running
 
 DOOMRUNNER_OPTIONS_VERSION = "1.9.2"
@@ -217,8 +217,8 @@ def write_doomrunner_live_config(
     for preset in manifest.presets:
         slug = launcher_slug(preset.name).lower()
         if slug:
-            _ensure_dir(dirs.saves / slug, settings.dry_run, logger)
-            _ensure_dir(dirs.screenshots / slug, settings.dry_run, logger)
+            ensure_dir(dirs.saves / slug, settings.dry_run, logger)
+            ensure_dir(dirs.screenshots / slug, settings.dry_run, logger)
 
     for options_path in paths:
         previous = existing.get(options_path)
@@ -232,11 +232,3 @@ def write_doomrunner_live_config(
             label = f"doomrunner-options-{options_path.parent.parent.name}.json"
             backup_path(options_path, dirs.backups, settings.dry_run, logger, label=label)
         atomic_write_text(options_path, content, settings.dry_run, logger)
-
-
-def _ensure_dir(path: Path, dry_run: bool, logger: logging.Logger) -> None:
-    if path.exists():
-        return
-    logger.info("Create directory: %s", path)
-    if not dry_run:
-        path.mkdir(parents=True, exist_ok=True)

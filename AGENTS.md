@@ -36,9 +36,9 @@ Keyed by what you see.
 | Location | Responsibility |
 | --- | --- |
 | `src/doomdeck/domain/` | Domain models and rules, including paths, WAD names, and download policy. Keep it independent of CLI, filesystem, and network details where practical. |
-| `src/doomdeck/application/` | Use cases and orchestration, including presets, WAD discovery, and Doom Runner configuration. |
+| `src/doomdeck/application/` | Use cases and orchestration, including install, managed mod resolution, maintenance commands, presets, WAD discovery, and Doom Runner configuration. |
 | `src/doomdeck/infrastructure/` | Filesystem, archive, download, GitHub, Steam, and format integrations. |
-| `src/doomdeck/cli.py` | CLI arguments and user-facing command orchestration. |
+| `src/doomdeck/cli.py` | Composition root: parse CLI arguments into typed requests, call application use cases, and print results. Application code never receives `argparse.Namespace`. |
 | `features/`, `tests/bdd/` | Given/When/Then user workflows and their step definitions. |
 | `tests/` | Behavior-focused pytest tests and focused boundary tests. |
 | `install.sh` | Standalone source installer; preserve its shell portability and isolated runtime setup. |

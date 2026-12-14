@@ -27,6 +27,14 @@ def unique_stamp() -> str:
     return _dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
 
 
+def ensure_dir(path: Path, dry_run: bool, logger: logging.Logger) -> None:
+    if path.exists():
+        return
+    logger.info("Create directory: %s", path)
+    if not dry_run:
+        path.mkdir(parents=True, exist_ok=True)
+
+
 def atomic_write_text(path: Path, content: str, dry_run: bool, logger: logging.Logger, mode: int = 0o644) -> None:
     logger.info("Write file: %s", path)
     if dry_run:

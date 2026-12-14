@@ -1,7 +1,6 @@
 """Graphics recommendations and persistent user selections."""
 from __future__ import annotations
 
-import argparse
 import dataclasses
 import json
 import re
@@ -14,29 +13,16 @@ from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure.hardware import detect_hardware
 
 
-def parse_resolution(value: str) -> str:
-    normalized = value.lower()
-    if normalized == "native":
-        return normalized
-    match = re.fullmatch(r"([1-9][0-9]*)x([1-9][0-9]*)", normalized)
-    if not match:
-        raise argparse.ArgumentTypeError("resolution must be WIDTHxHEIGHT or native")
-    return normalized
+@dataclasses.dataclass(frozen=True)
+class GraphicsRequest:
+    """Graphics choices the user made for one install run."""
 
-
-def parse_fps(value: str) -> str:
-    normalized = value.lower()
-    if normalized == "uncapped":
-        return normalized
-    if not re.fullmatch(r"[1-9][0-9]*", normalized):
-        raise argparse.ArgumentTypeError("FPS must be a positive integer or uncapped")
-    return normalized
-
-
-def parse_monitor_index(value: str) -> int:
-    if not re.fullmatch(r"[0-9]+", value):
-        raise argparse.ArgumentTypeError("monitor index must be a nonnegative integer")
-    return int(value)
+    preset: str | None = None
+    resolution: str | None = None
+    fps: str | None = None
+    monitor_index: int | None = None
+    redetect: bool = False
+    reapply: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -112,10 +98,10 @@ def load_graphics_state(path: Path) -> GraphicsState | None:
         raise DoomDeckError(f"Invalid graphics settings: {path}: {exc}") from exc
 
 
-def resolve_graphics(args: argparse.Namespace, config_dir: Path, device: DeviceProfile) -> tuple[GraphicsState, bool]:
+def resolve_graphics(request: GraphicsRequest, config_dir: Path, device: DeviceProfile) -> tuple[GraphicsState, bool]:
     state = load_graphics_state(config_dir / "graphics.json")
-    requested = getattr(args, "graphics_preset", None)
-    redetect = bool(getattr(args, "redetect_graphics", False))
+    requested = request.preset
+    redetect = request.redetect
     has_existing_ini = any((config_dir / "uzdoom" / name / "uzdoom.ini").exists() for name in ("classic", "modern"))
     if state is None or redetect or requested == "auto":
         hardware = detect_hardware()
@@ -126,18 +112,42 @@ def resolve_graphics(args: argparse.Namespace, config_dir: Path, device: DeviceP
     selected = state.settings if state else GraphicsSettings("custom" if has_existing_ini else recommended)
     if requested:
         selected = dataclasses.replace(selected, preset=recommended if requested == "auto" else requested)
-    resolution = getattr(args, "resolution", None)
+    resolution = request.resolution
     if resolution is not None:
         width, height = (None, None) if resolution == "native" else tuple(map(int, resolution.lower().split("x")))
         selected = dataclasses.replace(selected, width=width, height=height)
-    fps = getattr(args, "fps", None)
+    fps = request.fps
     if fps is not None:
         selected = dataclasses.replace(selected, fps=0 if fps == "uncapped" else int(fps))
-    monitor = getattr(args, "monitor_index", None)
+    monitor = request.monitor_index
     if monitor is not None:
         selected = dataclasses.replace(selected, monitor=monitor)
-    apply = not has_existing_ini or bool(requested or resolution is not None or fps is not None or monitor is not None or getattr(args, "reapply_graphics", False))
+    apply = not has_existing_ini or bool(requested or resolution is not None or fps is not None or monitor is not None or request.reapply)
     return GraphicsState(selected, recommended, reason, observations), apply
+
+
+def graphics_apply_fields(request: GraphicsRequest, settings: GraphicsSettings) -> tuple[set[str] | None, set[str] | None]:
+    full = bool(request.preset or request.reapply)
+    if full and settings.preset != "custom":
+        return None, None
+    engine: set[str] = set()
+    launcher: set[str] = set()
+    if request.reapply and settings.preset == "custom":
+        if settings.width is not None:
+            engine.update(("width", "height"))
+            launcher.update(("width", "height"))
+        if settings.fps is not None:
+            engine.add("fps")
+        if settings.monitor:
+            launcher.add("monitor")
+    if request.resolution is not None:
+        engine.update(("width", "height"))
+        launcher.update(("width", "height"))
+    if request.fps is not None:
+        engine.add("fps")
+    if request.monitor_index is not None:
+        launcher.add("monitor")
+    return engine, launcher
 
 
 def graphics_state_json(state: GraphicsState) -> str:

@@ -1,19 +1,18 @@
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 import pytest
 
 from doomdeck.application import graphics
-from doomdeck.cli import build_arg_parser
+from doomdeck.cli import build_arg_parser, graphics_request_from_args
 from doomdeck.domain.device import DeviceProfile
 from doomdeck.domain.graphics import DisplayInfo, GPUInfo, HardwareInfo
 from doomdeck.domain.models import DoomDeckError
 
 
 def args(**values):
-    return argparse.Namespace(**values)
+    return graphics.GraphicsRequest(**values)
 
 
 def test_recommends_high_for_single_known_gpu_not_software_renderer() -> None:
@@ -61,9 +60,9 @@ def test_reinstall_preserves_selection_and_redetect_does_not_reapply(tmp_path: P
     monkeypatch.setattr(graphics, "detect_hardware", lambda: HardwareInfo())
     same, apply = graphics.resolve_graphics(args(), tmp_path, device)
     assert same == first and not apply
-    refreshed, apply = graphics.resolve_graphics(args(redetect_graphics=True), tmp_path, device)
+    refreshed, apply = graphics.resolve_graphics(args(redetect=True), tmp_path, device)
     assert refreshed.settings == first.settings and refreshed.recommended == "balanced" and not apply
-    changed, apply = graphics.resolve_graphics(args(graphics_preset="auto", resolution="3440x1440", fps="100", monitor_index=2), tmp_path, device)
+    changed, apply = graphics.resolve_graphics(args(preset="auto", resolution="3440x1440", fps="100", monitor_index=2), tmp_path, device)
     assert apply and changed.settings.preset == "balanced"
     assert (changed.settings.width, changed.settings.height, changed.settings.fps, changed.settings.monitor) == (3440, 1440, 100, 2)
 
@@ -82,7 +81,7 @@ def test_cli_native_and_uncapped_choices_are_persisted(tmp_path: Path, monkeypat
     parsed = build_arg_parser().parse_args([
         "install", "--graphics-preset", "custom", "--resolution", "native", "--fps", "uncapped", "--monitor-index", "0",
     ])
-    state, apply = graphics.resolve_graphics(parsed, tmp_path, DeviceProfile("unknown", ""))
+    state, apply = graphics.resolve_graphics(graphics_request_from_args(parsed), tmp_path, DeviceProfile("unknown", ""))
     assert apply
     assert (state.settings.preset, state.settings.width, state.settings.height, state.settings.fps, state.settings.monitor) == (
         "custom", None, None, 0, 0,
