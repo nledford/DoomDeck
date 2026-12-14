@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import unittest
 from pathlib import Path
 
@@ -12,14 +13,34 @@ class ProjectLayoutBehaviorTests(unittest.TestCase):
 
         dirs = build_dirs(root)
 
-        self.assertEqual(dirs.root, root)
-        self.assertEqual(dirs.doomrunner, root / "tools" / "doomrunner")
-        self.assertEqual(dirs.uzdoom, root / "source-ports" / "uzdoom")
-        self.assertEqual(dirs.brutal, root / "mods" / "brutal-doom")
-        self.assertEqual(dirs.project_brutality, root / "mods" / "project-brutality")
-        self.assertEqual(dirs.xdg_config, root / "configs" / "xdg-config")
-        self.assertEqual(dirs.steam_input_config, root / "configs" / "steam-input")
-        self.assertEqual(dirs.docs, root / "docs")
+        self.assertEqual(
+            dataclasses.asdict(dirs),
+            {
+                "root": root,
+                "tools": root / "tools",
+                "doomrunner": root / "tools" / "doomrunner",
+                "ports": root / "source-ports",
+                "uzdoom": root / "source-ports" / "uzdoom",
+                "iwads": root / "iwads",
+                "pwads": root / "pwads",
+                "mods": root / "mods",
+                "brutal": root / "mods" / "brutal-doom",
+                "project_brutality": root / "mods" / "project-brutality",
+                "configs": root / "configs",
+                "xdg_config": root / "configs" / "xdg-config",
+                "xdg_data": root / "configs" / "xdg-data",
+                "doomrunner_config": root / "configs" / "doomrunner",
+                "uzdoom_config": root / "configs" / "uzdoom",
+                "steam_input_config": root / "configs" / "steam-input",
+                "launchers": root / "launchers",
+                "saves": root / "saves",
+                "screenshots": root / "screenshots",
+                "logs": root / "logs",
+                "backups": root / "backups",
+                "downloads": root / "downloads",
+                "docs": root / "docs",
+            },
+        )
 
     def test_all_managed_dirs_lists_unique_directories_with_root_first(self) -> None:
         dirs = build_dirs(Path("/tmp/DoomDeckTest"))
