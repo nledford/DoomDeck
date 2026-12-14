@@ -162,6 +162,9 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertEqual(workflow_data["jobs"]["test"]["uses"], "./.github/workflows/checks.yml")
         self.assertEqual(workflow_data["jobs"]["test"]["with"]["fetch-depth"], "0")
         self.assertEqual(workflow_data["jobs"]["release"]["needs"], "test")
+        release_checkout = workflow_data["jobs"]["release"]["steps"][0]["with"]
+        self.assertEqual(release_checkout["ssh-key"], "${{ secrets.RELEASE_DEPLOY_KEY }}")
+        self.assertNotIn("persist-credentials", release_checkout)
         self.assertIn("uv run semantic-release version", workflow)
         self.assertIn("git merge-base --is-ancestor", workflow)
         self.assertIn("semantic-release version --patch --print", workflow)
