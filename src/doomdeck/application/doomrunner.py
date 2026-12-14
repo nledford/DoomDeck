@@ -5,14 +5,14 @@ import dataclasses
 import json
 import logging
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
-from doomdeck.application.proton import proton_windows_path
 from doomdeck.application.wads import find_managed_iwad
 from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
 from doomdeck.domain.doomrunner import (
+    DOOMRUNNER_ENGINE_ID,
     DoomRunnerEngine,
     DoomRunnerIWAD,
     DoomRunnerMod,
@@ -23,15 +23,13 @@ from doomdeck.domain.doomrunner import (
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.presets import Preset, PresetManifest
+from doomdeck.domain.proton import proton_windows_path
 from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES
 from doomdeck.infrastructure.files import atomic_write_text, backup_path
 from doomdeck.infrastructure.processes import is_process_running
 
 DOOMRUNNER_OPTIONS_VERSION = "1.9.2"
-DOOMRUNNER_ENGINE_ID = "doomdeck-uzdoom"
 DOOMRUNNER_ENGINE_NAME = "UZDoom"
-PresetInput = Preset | Mapping[str, object]
-ManifestInput = PresetManifest | Mapping[str, object]
 ProcessDetector = Callable[[list[str]], bool]
 
 
@@ -86,63 +84,27 @@ def choose_doomrunner_default_iwad(iwad_entries: list[dict[str, str]], dirs: Dir
     return iwad_entries[0]["path"] if iwad_entries else ""
 
 
-def _preset_name(preset: PresetInput) -> str:
-    if isinstance(preset, Preset):
-        return preset.name
-    return str(preset["name"])
+def _preset_mod_files_exist(preset: Preset) -> bool:
+    return all(path.exists() for path in preset.files)
 
 
-def _preset_path(preset: PresetInput, key: str) -> Path:
-    if isinstance(preset, Preset):
-        return getattr(preset, key)
-    return Path(str(preset[key]))
-
-
-def _preset_files(preset: PresetInput) -> tuple[Path, ...]:
-    if isinstance(preset, Preset):
-        return preset.files
-    files = preset.get("files", [])
-    if not isinstance(files, list):
-        return ()
-    return tuple(Path(str(path)) for path in files)
-
-
-def _manifest_presets(manifest: ManifestInput) -> tuple[PresetInput, ...]:
-    if isinstance(manifest, PresetManifest):
-        return manifest.presets
-    presets = manifest.get("presets", [])
-    if not isinstance(presets, list):
-        return ()
-    return tuple(cast(Mapping[str, object], preset) for preset in presets if isinstance(preset, Mapping))
-
-
-def _preset_mod_files_exist(preset: PresetInput) -> bool:
-    return all(path.exists() for path in _preset_files(preset))
-
-
-def _manifest_content_groups(manifest: ManifestInput) -> object:
-    if isinstance(manifest, PresetManifest):
-        return manifest.content_groups or {}
-    return manifest.get("content_groups", {})
-
-
-def build_doomrunner_preset(dirs: Dirs, preset: PresetInput) -> dict[str, Any]:
+def build_doomrunner_preset(dirs: Dirs, preset: Preset) -> dict[str, Any]:
     return build_doomrunner_preset_model(dirs, preset).as_json_object()
 
 
-def build_doomrunner_preset_model(dirs: Dirs, preset: PresetInput) -> DoomRunnerPreset:
-    name = _preset_name(preset)
+def build_doomrunner_preset_model(dirs: Dirs, preset: Preset) -> DoomRunnerPreset:
+    name = preset.name
     slug = launcher_slug(name).lower()
-    config = _preset_path(preset, "config")
-    autoexec = _preset_path(preset, "autoexec")
+    config = preset.config
+    autoexec = preset.autoexec
     save_dir = dirs.saves / slug
     screenshot_dir = dirs.screenshots / slug
-    mods = tuple(DoomRunnerMod(path=proton_windows_path(path)) for path in _preset_files(preset))
+    mods = tuple(DoomRunnerMod(path=proton_windows_path(path)) for path in preset.files)
     additional_args = f"-noautoload -config {doomrunner_quote_arg(proton_windows_path(config))} +exec {doomrunner_quote_arg(proton_windows_path(autoexec))}"
     return DoomRunnerPreset(
         name=name,
         selected_engine=DOOMRUNNER_ENGINE_ID,
-        selected_iwad=proton_windows_path(_preset_path(preset, "iwad")),
+        selected_iwad=proton_windows_path(preset.iwad),
         mods=mods,
         alternative_paths=DoomRunnerPresetPaths(
             config_dir=proton_windows_path(config.parent),
@@ -167,22 +129,19 @@ def choose_doomrunner_selected_preset(presets: list[dict[str, Any]]) -> str:
     return str(presets[0]["name"]) if presets else ""
 
 
-def build_doomrunner_options(dirs: Dirs, manifest: ManifestInput, deck: bool = True) -> dict[str, Any]:
+def build_doomrunner_options(dirs: Dirs, manifest: PresetManifest, deck: bool = True) -> dict[str, Any]:
     return build_doomrunner_options_model(dirs, manifest, deck).as_json_object()
 
 
-def build_doomrunner_options_model(dirs: Dirs, manifest: ManifestInput, deck: bool = True) -> DoomRunnerOptions:
+def build_doomrunner_options_model(dirs: Dirs, manifest: PresetManifest, deck: bool = True) -> DoomRunnerOptions:
     iwad_models = build_doomrunner_iwad_models(dirs)
     iwad_entries = [entry.as_json_object() for entry in iwad_models]
     presets = tuple(
         build_doomrunner_preset_model(dirs, preset)
-        for preset in _manifest_presets(manifest)
+        for preset in manifest.presets
         if _preset_mod_files_exist(preset)
     )
     preset_entries = [preset.as_json_object() for preset in presets]
-    content_groups = _manifest_content_groups(manifest)
-    if not isinstance(content_groups, Mapping):
-        content_groups = {}
     return DoomRunnerOptions(
         version=DOOMRUNNER_OPTIONS_VERSION,
         engine=DoomRunnerEngine(
@@ -200,7 +159,7 @@ def build_doomrunner_options_model(dirs: Dirs, manifest: ManifestInput, deck: bo
         mods_last_used_dir=proton_windows_path(dirs.mods),
         presets=presets,
         selected_preset=choose_doomrunner_selected_preset(preset_entries),
-        content_groups=cast(Mapping[str, object], content_groups),
+        content_groups=manifest.content_groups or {},
         screen_width=STEAM_DECK_WIDTH if deck else 0,
         screen_height=STEAM_DECK_HEIGHT if deck else 0,
     )
@@ -226,7 +185,7 @@ def _selected_video_options(
 
 def write_doomrunner_live_config(
     dirs: Dirs,
-    manifest: ManifestInput,
+    manifest: PresetManifest,
     settings: DoomRunnerLiveConfigSettings,
     logger: logging.Logger,
     *,
@@ -255,8 +214,8 @@ def write_doomrunner_live_config(
             raise DoomDeckError(f"Cannot safely update invalid Doom Runner options: {options_path}")
         existing[options_path] = (current, parsed)
 
-    for preset in _manifest_presets(manifest):
-        slug = launcher_slug(_preset_name(preset)).lower()
+    for preset in manifest.presets:
+        slug = launcher_slug(preset.name).lower()
         if slug:
             _ensure_dir(dirs.saves / slug, settings.dry_run, logger)
             _ensure_dir(dirs.screenshots / slug, settings.dry_run, logger)

@@ -26,7 +26,7 @@ def test_managed_steam_input_profile_is_written_under_configs(tmp_path) -> None:
 
 def test_steam_input_profile_deploys_to_user_config_and_app_override(tmp_path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    steam = SteamInfo(tmp_path / "Steam", "123", None, [], None)
+    steam = SteamInfo(tmp_path / "Steam", "123", None, (), None)
     appid = 123456789
 
     written = deploy_steam_input_profile(dirs, steam, appid, dry_run=False, logger=logging.getLogger("test"))
@@ -44,7 +44,7 @@ def test_steam_input_profile_deploys_to_user_config_and_app_override(tmp_path) -
 
 def test_existing_non_doomdeck_profile_is_not_silently_clobbered(tmp_path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    steam = SteamInfo(tmp_path / "Steam", "123", None, [], None)
+    steam = SteamInfo(tmp_path / "Steam", "123", None, (), None)
     existing = steam_input_profile_path(steam)
     assert existing is not None
     existing.parent.mkdir(parents=True)

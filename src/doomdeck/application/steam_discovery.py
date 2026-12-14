@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import platform
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,7 +53,7 @@ def find_steam_root(explicit: str | None) -> Path | None:
     return None
 
 
-def parse_library_folders(steam_root: Path, logger: logging.Logger) -> list[Path]:
+def parse_library_folders(steam_root: Path, logger: logging.Logger) -> tuple[Path, ...]:
     candidates = [
         steam_root / "steamapps" / "libraryfolders.vdf",
         steam_root / "config" / "libraryfolders.vdf",
@@ -70,7 +71,7 @@ def parse_library_folders(steam_root: Path, logger: logging.Logger) -> list[Path
     deduped = list(dict.fromkeys(str(folder) for folder in folders))
     result = [Path(folder) for folder in deduped]
     logger.debug("Steam library folders: %s", result)
-    return result
+    return tuple(result)
 
 
 def parse_installdir_from_manifest(manifest: Path) -> str | None:
@@ -80,7 +81,7 @@ def parse_installdir_from_manifest(manifest: Path) -> str | None:
 
 
 def find_steam_app_install_dir(
-    library_folders: list[Path],
+    library_folders: Iterable[Path],
     appid: str,
     logger: logging.Logger,
 ) -> Path | None:
@@ -137,7 +138,7 @@ def discover_steam(
 ) -> SteamInfo:
     steam_root = find_steam_root(settings.steam_root)
     if not steam_root:
-        return SteamInfo(None, None, None, [], None)
+        return SteamInfo(None, None, None, (), None)
     libraries = parse_library_folders(steam_root, logger)
     app_install_dir = find_steam_app_install_dir(libraries, appid, logger)
     user_id, shortcuts = find_steam_user_id(steam_root, settings.steam_user_id, logger)

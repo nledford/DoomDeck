@@ -18,11 +18,11 @@ from doomdeck import cli
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
 from doomdeck.cli import download_url
 from doomdeck.domain.downloads import DownloadPolicy
-from doomdeck.domain.models import DoomDeckError, ModDBDownload
+from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.paths import build_dirs
 from doomdeck.infrastructure.downloads import ValidatingRedirectHandler
 from doomdeck.infrastructure.github_api import request_github_json
-from doomdeck.infrastructure.moddb import fetch_text_url
+from doomdeck.infrastructure.moddb import ModDBDownload, fetch_text_url
 
 
 @dataclass

@@ -17,11 +17,11 @@ from doomdeck.application.doomrunner import (
 )
 from doomdeck.application.launchers import write_launchers_and_manifest
 from doomdeck.application.moddb_wads import install_moddb_wad_archive
-from doomdeck.application.proton import proton_linux_path
 from doomdeck.application.steam_input import steam_input_profile_path
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.domain.graphics import HardwareInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
+from doomdeck.domain.proton import proton_linux_path
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF
 from doomdeck.infrastructure.steam_shortcuts import (
     empty_shortcuts_root,

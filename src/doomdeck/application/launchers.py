@@ -4,21 +4,20 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Any
 
-from doomdeck.application.content_groups import build_content_group_document
+from doomdeck.application.content_groups import (
+    content_group_document,
+    content_groups_from_manifest,
+)
 from doomdeck.application.doomrunner import doomrunner_options_paths
 from doomdeck.application.presets import build_preset_manifest
-from doomdeck.domain.models import Dirs
+from doomdeck.domain.models import Dirs, DoomDeckError
+from doomdeck.domain.presets import PresetManifest
 from doomdeck.infrastructure.files import atomic_write_text, backup_path
 
 
 def shell_quote(value: str) -> str:
     return "'" + value.replace("'", "'\\''") + "'"
-
-
-def generate_preset_manifest(dirs: Dirs, brutal_path: Path | None, project_brutality_path: Path | None) -> dict[str, Any]:
-    return build_preset_manifest(dirs, brutal_path, project_brutality_path)
 
 
 def is_generated_preset_launcher(path: Path) -> bool:
@@ -58,26 +57,25 @@ def write_launchers_and_manifest(
     project_brutality_path: Path | None,
     dry_run: bool,
     logger: logging.Logger,
-) -> dict[str, Any]:
-    manifest = generate_preset_manifest(dirs, brutal_path, project_brutality_path)
+) -> PresetManifest:
+    manifest = build_preset_manifest(dirs, brutal_path, project_brutality_path)
     written_launchers: set[Path] = set()
-    for preset in manifest["presets"]:
-        launcher = Path(preset["launcher"])
+    for preset in manifest.presets:
+        launcher = preset.launcher
         written_launchers.add(launcher)
-        files = [Path(p) for p in preset.get("files", [])]
         missing_guard = ""
-        if files:
-            missing_hint = str(preset.get("missing_hint", "Install the required mod file, then rerun this launcher."))
-            for file_path in files:
+        if preset.files:
+            missing_hint = preset.missing_hint or "Install the required mod file, then rerun this launcher."
+            for file_path in preset.files:
                 missing_guard += f"if [[ ! -f {shell_quote(str(file_path))} ]]; then\n"
                 missing_guard += f"  echo 'Missing required mod file: {file_path}' >&2\n"
                 missing_guard += f"  echo {shell_quote(missing_hint)} >&2\n"
                 missing_guard += "  exit 2\nfi\n"
         content = f"""#!/usr/bin/env bash
 set -euo pipefail
-DOOMDECK_WINDOWS_PROTON_PRESET={shell_quote(str(preset["name"]))}
-if [[ ! -f {shell_quote(str(Path(preset["iwad"])))} ]]; then
-  echo "Missing IWAD: {preset["iwad"]}" >&2
+DOOMDECK_WINDOWS_PROTON_PRESET={shell_quote(preset.name)}
+if [[ ! -f {shell_quote(str(preset.iwad))} ]]; then
+  echo "Missing IWAD: {preset.iwad}" >&2
   exit 1
 fi
 {missing_guard}echo "Open the Steam shortcut 'Doom Runner' and select preset '$DOOMDECK_WINDOWS_PROTON_PRESET'." >&2
@@ -86,34 +84,36 @@ exit 2
         atomic_write_text(launcher, content, dry_run, logger, mode=0o755)
 
     remove_stale_generated_launchers(dirs, written_launchers, dry_run, logger)
-    write_content_group_metadata(dirs, manifest, dry_run, logger)
-    manifest_path = dirs.doomrunner_config / "preset-manifest.json"
-    atomic_write_text(manifest_path, json.dumps(manifest, indent=2) + "\n", dry_run, logger)
+    manifest = manifest.with_content_groups(write_content_group_metadata(dirs, manifest, dry_run, logger))
+    write_preset_manifest(dirs, manifest, dry_run, logger)
     return manifest
 
 
-def read_existing_preset_manifest(dirs: Dirs) -> dict[str, Any]:
+def write_preset_manifest(dirs: Dirs, manifest: PresetManifest, dry_run: bool, logger: logging.Logger) -> None:
+    manifest_path = dirs.doomrunner_config / "preset-manifest.json"
+    atomic_write_text(manifest_path, json.dumps(manifest.as_json_object(), indent=2) + "\n", dry_run, logger)
+
+
+def read_existing_preset_manifest(dirs: Dirs) -> PresetManifest | None:
     manifest_path = dirs.doomrunner_config / "preset-manifest.json"
     if not manifest_path.exists():
-        return {"presets": []}
+        return None
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return {"presets": []}
-    return manifest if isinstance(manifest, dict) else {"presets": []}
+        return PresetManifest.from_json_object(json.loads(manifest_path.read_text(encoding="utf-8")))
+    except (json.JSONDecodeError, OSError, DoomDeckError):
+        return None
 
 
 def write_content_group_metadata(
     dirs: Dirs,
-    manifest: dict[str, Any],
+    manifest: PresetManifest | None,
     dry_run: bool,
     logger: logging.Logger,
-) -> dict[str, object]:
-    document = build_content_group_document(dirs, manifest)
-    groups = document["content_groups"]
-    manifest["content_groups"] = groups
+) -> dict[str, list[dict[str, object]]]:
+    content_groups = content_groups_from_manifest(dirs, manifest)
+    document = content_group_document(dirs, content_groups)
     atomic_write_text(dirs.doomrunner_config / "content-groups.json", json.dumps(document, indent=2) + "\n", dry_run, logger)
-    return document
+    return content_groups
 
 
 def refresh_existing_doomrunner_content_groups(

@@ -4,8 +4,9 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-from doomdeck.domain.models import DoomDeckError, GitHubAsset
+from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure.github_api import (
+    GitHubAsset,
     GitHubReleaseAssetPayload,
     GitHubReleasePayload,
     request_github_json,

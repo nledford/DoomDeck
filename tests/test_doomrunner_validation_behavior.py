@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from doomdeck.application.doomrunner import DOOMRUNNER_ENGINE_ID
 from doomdeck.application.doomrunner_validation import inspect_doomrunner_options
-from doomdeck.application.proton import proton_windows_path
 from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
+from doomdeck.domain.doomrunner import DOOMRUNNER_ENGINE_ID
+from doomdeck.domain.proton import proton_windows_path
 
 
 def test_doomrunner_options_inspection_resolves_launchable_presets(tmp_path) -> None:

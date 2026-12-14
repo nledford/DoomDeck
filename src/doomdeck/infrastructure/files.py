@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import logging
 import os
 import shutil
@@ -9,7 +10,13 @@ import stat
 import tempfile
 from pathlib import Path
 
-from doomdeck.infrastructure.downloads import sha256_file
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def now_stamp() -> str:

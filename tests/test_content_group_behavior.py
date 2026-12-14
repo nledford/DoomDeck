@@ -1,16 +1,23 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
+from typing import cast
 
 from doomdeck.application.content_groups import (
     build_content_groups,
     build_installed_content_groups,
     serialize_content_groups,
 )
+from doomdeck.application.launchers import (
+    read_existing_preset_manifest,
+    write_content_group_metadata,
+)
 from doomdeck.application.presets import build_preset_manifest
 from doomdeck.domain.content import ContentGroup, ContentItem
 from doomdeck.domain.paths import build_dirs
+from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
 
 
 def group_names(groups):
@@ -32,15 +39,31 @@ def test_grouping_known_related_content_by_metadata_and_paths(tmp_path) -> None:
 
     grouped = build_installed_content_groups(
         dirs,
-        {
-            "presets": [
-                {
-                    "name": "Project Brutality",
-                    "category": "Brutal Doom",
-                    "launcher": str(dirs.launchers / "Project_Brutality.sh"),
-                }
-            ]
-        },
+        PresetManifest(
+            generated_at="2026-06-12T12:00:00",
+            root=dirs.root,
+            engine=EngineSpec(
+                name="UZDoom",
+                executable=dirs.uzdoom / "uzdoom.exe",
+                family="UZDoom/ZDoom",
+                config_directory=dirs.uzdoom_config,
+                data_directory=dirs.root,
+            ),
+            iwad_directory=dirs.iwads,
+            pwad_directory=dirs.pwads,
+            mod_directories={},
+            presets=(
+                Preset(
+                    name="Project Brutality",
+                    category="Brutal Doom",
+                    engine="UZDoom",
+                    iwad=dirs.iwads / "DOOM2.WAD",
+                    config=dirs.uzdoom_config / "project-brutality" / "uzdoom.ini",
+                    autoexec=dirs.uzdoom_config / "project-brutality" / "autoexec.cfg",
+                    launcher=dirs.launchers / "Project_Brutality.sh",
+                ),
+            ),
+        ),
     )
 
     assert group_names(grouped["presets"]) == {"brutal-doom-forks": ["Project Brutality"]}
@@ -76,7 +99,7 @@ def test_custom_wad_friendly_name_keeps_original_path(tmp_path) -> None:
     wad_path.parent.mkdir(parents=True)
     wad_path.write_bytes(b"wad")
 
-    groups = build_installed_content_groups(dirs, {"presets": []})
+    groups = build_installed_content_groups(dirs, None)
     serialized = serialize_content_groups(groups["map_packs"])
 
     assert serialized[0]["items"] == [
@@ -97,7 +120,7 @@ def test_unknown_wad_display_name_fallback_is_clean(tmp_path) -> None:
     wad_path.parent.mkdir(parents=True)
     wad_path.write_bytes(b"wad")
 
-    groups = build_installed_content_groups(dirs, {"presets": []})
+    groups = build_installed_content_groups(dirs, None)
 
     assert group_names(groups["map_packs"]) == {"other": ["My Unknown Map V2"]}
 
@@ -120,7 +143,7 @@ def test_user_wad_display_name_override_wins(tmp_path) -> None:
         encoding="utf-8",
     )
 
-    groups = build_installed_content_groups(dirs, {"presets": []})
+    groups = build_installed_content_groups(dirs, None)
 
     assert group_names(groups["map_packs"]) == {"map-packs": ["Community MegaWAD"]}
 
@@ -133,7 +156,7 @@ def test_duplicate_display_names_keep_distinct_paths(tmp_path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"wad")
 
-    groups = build_installed_content_groups(dirs, {"presets": []})
+    groups = build_installed_content_groups(dirs, None)
     serialized = serialize_content_groups(groups["map_packs"])
     items = serialized[0]["items"]
     assert isinstance(items, list)
@@ -152,7 +175,7 @@ def test_newly_added_wad_and_mod_appear_in_groups_on_refresh(tmp_path) -> None:
     dirs.pwads.mkdir(parents=True)
     dirs.mods.mkdir(parents=True)
 
-    first_refresh = build_installed_content_groups(dirs, {"presets": []})
+    first_refresh = build_installed_content_groups(dirs, None)
     assert first_refresh["map_packs"] == []
     assert first_refresh["mods"] == []
 
@@ -160,7 +183,7 @@ def test_newly_added_wad_and_mod_appear_in_groups_on_refresh(tmp_path) -> None:
     (dirs.mods / "textures" / "NeuralUpscale.pk3").parent.mkdir(parents=True)
     (dirs.mods / "textures" / "NeuralUpscale.pk3").write_bytes(b"mod")
 
-    refreshed = build_installed_content_groups(dirs, {"presets": []})
+    refreshed = build_installed_content_groups(dirs, None)
 
     assert group_names(refreshed["map_packs"]) == {"master-levels": ["MasterLevels"]}
     assert group_names(refreshed["mods"]) == {"textures": ["NeuralUpscale"]}
@@ -213,7 +236,7 @@ def test_preset_manifest_keeps_existing_presets_and_adds_separate_groups(tmp_pat
     dirs.brutal.mkdir(parents=True)
     (dirs.brutal / "brutal-doom.pk3").write_bytes(b"brutal")
 
-    manifest = build_preset_manifest(dirs, None, None)
+    manifest = json.loads(json.dumps(build_preset_manifest(dirs, None, None).as_json_object()))
 
     presets = {preset["name"]: preset for preset in manifest["presets"]}
     assert presets["Brutal Doom"]["files"] == [str(dirs.brutal / "brutal-doom.pk3")]
@@ -257,3 +280,32 @@ def test_content_group_serializes_items_with_sorted_metadata() -> None:
         ],
     }
     assert json.dumps(serialized).index('"author"') < json.dumps(serialized).index('"title"')
+def test_existing_manifest_display_names_survive_content_group_refresh(tmp_path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    (dirs.iwads / "DOOM2.WAD").write_bytes(b"iwad")
+    dirs.pwads.mkdir(parents=True)
+    (dirs.pwads / "custom_map.wad").write_bytes(b"wad")
+    manifest_data = build_preset_manifest(dirs, None, None).as_json_object()
+    manifest_data["pwad_display_names"] = {"custom_map.wad": "My Custom Map"}
+    dirs.doomrunner_config.mkdir(parents=True)
+    (dirs.doomrunner_config / "preset-manifest.json").write_text(json.dumps(manifest_data), encoding="utf-8")
+
+    manifest = read_existing_preset_manifest(dirs)
+    assert manifest is not None
+    content_groups = write_content_group_metadata(dirs, manifest, False, logging.getLogger("test"))
+
+    items = [item for group in content_groups["map_packs"] for item in cast(list[dict[str, object]], group["items"])]
+    assert [item["display_name"] for item in items] == ["My Custom Map"]
+    assert manifest.with_content_groups(content_groups).as_json_object()["pwad_display_names"] == {"custom_map.wad": "My Custom Map"}
+
+
+def test_unreadable_existing_manifest_is_treated_as_missing(tmp_path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.doomrunner_config.mkdir(parents=True)
+    manifest_path = dirs.doomrunner_config / "preset-manifest.json"
+
+    assert read_existing_preset_manifest(dirs) is None
+    for content in ("{invalid", "[]", '{"schema": "doom-deck-setup/preset-manifest/v1"}'):
+        manifest_path.write_text(content, encoding="utf-8")
+        assert read_existing_preset_manifest(dirs) is None

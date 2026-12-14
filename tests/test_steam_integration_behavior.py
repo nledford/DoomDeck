@@ -14,7 +14,6 @@ from doomdeck.application.doomrunner import (
     write_doomrunner_live_config,
 )
 from doomdeck.application.launchers import write_launchers_and_manifest
-from doomdeck.application.proton import proton_linux_path
 from doomdeck.application.steam import (
     SteamShortcutSettings,
     add_or_update_doomrunner_shortcut,
@@ -29,6 +28,7 @@ from doomdeck.application.steam_input import (
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.domain.models import DoomDeckError, SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
+from doomdeck.domain.proton import proton_linux_path
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF
 from doomdeck.infrastructure.steam_compat import (
     TextVDFObject,
@@ -141,7 +141,7 @@ def test_simulated_post_run_flow_writes_single_shortcut_and_launchable_doomrunne
         steam_root=steam_root,
         user_id="123",
         shortcuts_vdf=shortcuts_path,
-        library_folders=[steam_root],
+        library_folders=(steam_root,),
         app_install_dir=steam_root / "steamapps" / "common" / "DOOM",
         localconfig_vdf=shortcuts_path.parent / "localconfig.vdf",
     )

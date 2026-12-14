@@ -120,9 +120,12 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertIn("radon mi src tests -n C", justfile)
         self.assertNotIn("radon mi src tests -s -n D", justfile)
         self.assertIn(
-            "check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check test",
+            "check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check "
+            "architecture-check test",
             justfile,
         )
+        self.assertIn("{{ uv }} run lint-imports", justfile)
+        self.assertIn("importlinter", pyproject["tool"])
 
     def test_changelog_is_ready_for_semantic_release_updates(self) -> None:
         changelog = (PROJECT_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -194,6 +197,7 @@ class VersioningBehaviorTests(unittest.TestCase):
             "just pycompile",
             "just ruff-check",
             "just ty-check",
+            "just architecture-check",
             "just installer-check",
             "just installer-lint",
             "just actionlint",

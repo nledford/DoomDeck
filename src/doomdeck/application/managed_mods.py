@@ -21,8 +21,7 @@ from doomdeck.infrastructure.archives import (
     normalized_zip_member_name,
     zip_contains_markers,
 )
-from doomdeck.infrastructure.downloads import sha256_file
-from doomdeck.infrastructure.files import atomic_write_text, backup_path
+from doomdeck.infrastructure.files import atomic_write_text, backup_path, sha256_file
 
 SourceMetadata = Mapping[str, str] | ModSource
 

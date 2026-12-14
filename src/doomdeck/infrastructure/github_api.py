@@ -1,6 +1,7 @@
 """Validated GitHub API payload schemas."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import urllib.error
 import urllib.request
@@ -14,6 +15,17 @@ from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure.downloads import ValidatingRedirectHandler
 
 PYDANTIC_MODEL_CONFIG = ConfigDict(frozen=True, extra="ignore")
+
+
+@dataclasses.dataclass
+class GitHubAsset:
+    """A downloadable GitHub release asset or source archive selected for installation."""
+
+    name: str
+    url: str
+    size: int | None
+    tag_name: str
+    sha256: str | None = None
 
 
 class GitHubCommitPayload(BaseModel):

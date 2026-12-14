@@ -21,8 +21,7 @@ from doomdeck.application.doomrunner import (
     launcher_slug,
     write_doomrunner_live_config,
 )
-from doomdeck.application.presets import build_preset_manifest_model
-from doomdeck.application.proton import build_uzdoom_launch_options, proton_windows_path
+from doomdeck.application.presets import build_preset_manifest
 from doomdeck.domain.doomrunner import (
     DoomRunnerEngine,
     DoomRunnerIWAD,
@@ -32,9 +31,42 @@ from doomdeck.domain.doomrunner import (
     DoomRunnerPresetPaths,
 )
 from doomdeck.domain.graphics import GraphicsSettings
-from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.paths import build_dirs
 from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
+from doomdeck.domain.proton import build_uzdoom_launch_options, proton_windows_path
+
+
+def _preset(dirs: Dirs, name: str, profile: str, files: tuple[Path, ...] = ()) -> Preset:
+    return Preset(
+        name=name,
+        category=name,
+        engine="UZDoom",
+        iwad=dirs.iwads / "DOOM2.WAD",
+        files=files,
+        config=dirs.uzdoom_config / profile / "uzdoom.ini",
+        autoexec=dirs.uzdoom_config / profile / "autoexec.cfg",
+        launcher=dirs.launchers / f"{launcher_slug(name)}.sh",
+    )
+
+
+def _manifest(dirs: Dirs, *presets: Preset, content_groups: dict[str, object] | None = None) -> PresetManifest:
+    return PresetManifest(
+        generated_at="2026-06-12T12:00:00",
+        root=dirs.root,
+        engine=EngineSpec(
+            name="UZDoom",
+            executable=dirs.uzdoom / "uzdoom.exe",
+            family="UZDoom/ZDoom",
+            config_directory=dirs.uzdoom_config,
+            data_directory=dirs.root,
+        ),
+        iwad_directory=dirs.iwads,
+        pwad_directory=dirs.pwads,
+        mod_directories={"brutal_doom": dirs.brutal},
+        presets=presets,
+        content_groups=content_groups,
+    )
 
 
 @pytest.mark.parametrize("with_doom", [False, True])
@@ -57,7 +89,7 @@ def test_game_presets_and_doomrunner_launch_data(tmp_path: Path, with_doom: bool
     brutal.write_text("", encoding="utf-8")
     project.write_text("", encoding="utf-8")
 
-    manifest = build_preset_manifest_model(dirs, brutal, project)
+    manifest = build_preset_manifest(dirs, brutal, project)
     presets = {preset.name: preset for preset in manifest.presets}
     options = build_doomrunner_options(dirs, manifest)
     runner_presets = {preset["name"]: preset for preset in options["presets"]}
@@ -100,7 +132,7 @@ def test_freedoom_presets_use_classic_profile(tmp_path: Path, game_id: str, name
     iwad = dirs.iwads / filename
     iwad.touch()
 
-    manifest = build_preset_manifest_model(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None)
     preset = next(preset for preset in manifest.presets if preset.name == name)
     assert preset.iwad == iwad
     assert preset.files == ()
@@ -118,7 +150,7 @@ def test_freedoom_games_have_distinct_presets_when_installed_together(tmp_path: 
     dirs.iwads.mkdir(parents=True)
     for filename in ("freedoom1.wad", "freedoom2.wad", "freedm.wad"):
         (dirs.iwads / filename).touch()
-    manifest = build_preset_manifest_model(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None)
     presets = {preset.name: preset for preset in manifest.presets}
     names = ("Freedoom: Phase 1", "Freedoom: Phase 2", "FreeDM")
     assert len({presets[name].iwad for name in names}) == 3
@@ -144,7 +176,7 @@ def test_expansion_preset_requires_both_iwads(
     if has_base:
         (dirs.iwads / base).touch()
 
-    manifest = build_preset_manifest_model(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None)
     presets = {preset.name: preset for preset in manifest.presets}
     assert (name in presets) is (has_expansion and has_base)
     if not (has_expansion and has_base):
@@ -172,7 +204,7 @@ def test_game_preset_and_iwad_list_use_existing_case_variant(tmp_path: Path) -> 
     iwad = dirs.iwads / "heretic.wad"
     iwad.write_text("", encoding="utf-8")
 
-    manifest = build_preset_manifest_model(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None)
     assert next(preset for preset in manifest.presets if preset.name == "Heretic").iwad == iwad
     assert proton_windows_path(iwad) in {entry["path"] for entry in build_doomrunner_iwad_entries(dirs)}
 
@@ -204,13 +236,7 @@ def test_doomrunner_iwad_entries_use_display_names_and_prefer_doom2(tmp_path) ->
 
 def test_doomrunner_preset_builds_mod_list_and_quoted_launcher_arguments(tmp_path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    preset = {
-        "name": "Project Brutality",
-        "iwad": str(dirs.iwads / "DOOM2.WAD"),
-        "files": [str(dirs.project_brutality / "project-brutality.pk3")],
-        "config": str(dirs.uzdoom_config / "modern config" / "uzdoom.ini"),
-        "autoexec": str(dirs.uzdoom_config / "modern config" / "autoexec.cfg"),
-    }
+    preset = _preset(dirs, "Project Brutality", "modern config", (dirs.project_brutality / "project-brutality.pk3",))
 
     built = build_doomrunner_preset(dirs, preset)
 
@@ -227,13 +253,7 @@ def test_doomrunner_preset_builds_mod_list_and_quoted_launcher_arguments(tmp_pat
 def test_doomrunner_preset_keeps_raw_wad_paths_for_launching(tmp_path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     wad_path = dirs.pwads / "DTWID.wad"
-    preset = {
-        "name": "Custom WAD",
-        "iwad": str(dirs.iwads / "DOOM2.WAD"),
-        "files": [str(wad_path)],
-        "config": str(dirs.uzdoom_config / "classic" / "uzdoom.ini"),
-        "autoexec": str(dirs.uzdoom_config / "classic" / "autoexec.cfg"),
-    }
+    preset = _preset(dirs, "Custom WAD", "classic", (wad_path,))
 
     built = build_doomrunner_preset(dirs, preset)
 
@@ -247,24 +267,11 @@ def test_doomrunner_options_select_highest_value_available_preset(tmp_path) -> N
     dirs.brutal.mkdir(parents=True)
     (dirs.iwads / "DOOM2.WAD").write_text("", encoding="utf-8")
     (dirs.brutal / "brutal-doom.pk3").write_text("", encoding="utf-8")
-    manifest = {
-        "presets": [
-            {
-                "name": "Vanilla Doom",
-                "iwad": str(dirs.iwads / "DOOM2.WAD"),
-                "files": [],
-                "config": str(dirs.uzdoom_config / "classic" / "uzdoom.ini"),
-                "autoexec": str(dirs.uzdoom_config / "classic" / "autoexec.cfg"),
-            },
-            {
-                "name": "Brutal Doom",
-                "iwad": str(dirs.iwads / "DOOM2.WAD"),
-                "files": [str(dirs.brutal / "brutal-doom.pk3")],
-                "config": str(dirs.uzdoom_config / "modern" / "uzdoom.ini"),
-                "autoexec": str(dirs.uzdoom_config / "modern" / "autoexec.cfg"),
-            },
-        ]
-    }
+    manifest = _manifest(
+        dirs,
+        _preset(dirs, "Vanilla Doom", "classic"),
+        _preset(dirs, "Brutal Doom", "modern", (dirs.brutal / "brutal-doom.pk3",)),
+    )
 
     options = build_doomrunner_options(dirs, manifest)
 
@@ -273,7 +280,7 @@ def test_doomrunner_options_select_highest_value_available_preset(tmp_path) -> N
     assert options["engines"]["default_engine"] == "doomdeck-uzdoom"
     assert options["IWADs"]["default_iwad"] == proton_windows_path(dirs.iwads / "DOOM2.WAD")
     assert options["engines"]["engine_list"][0]["path"] == proton_windows_path(dirs.uzdoom / "uzdoom.exe")
-    assert options["content_groups"] == manifest.get("content_groups", {})
+    assert options["content_groups"] == {}
     assert options["video_options"]["resolution_x"] == 1280
     assert options["video_options"]["resolution_y"] == 800
 
@@ -284,7 +291,7 @@ def test_doomrunner_live_config_selects_device_resolution(tmp_path, deck, width,
     mirror = tmp_path / "mirror" / "options.json"
     write_doomrunner_live_config(
         dirs,
-        {"presets": []},
+        _manifest(dirs),
         DoomRunnerLiveConfigSettings(dry_run=False, deck=deck, extra_options_paths=(mirror,)),
         logging.getLogger("test"),
         process_detector=lambda _patterns: False,
@@ -307,13 +314,13 @@ def test_graphics_preserves_each_mirror_until_explicit_apply(tmp_path) -> None:
     graphics = GraphicsSettings("custom", 1600, 900, monitor=2)
     logger = logging.getLogger("test")
     write_doomrunner_live_config(
-        dirs, {"presets": []}, DoomRunnerLiveConfigSettings(False, graphics=graphics),
+        dirs, _manifest(dirs), DoomRunnerLiveConfigSettings(False, graphics=graphics),
         logger, process_detector=lambda _: False,
     )
     for path, original in zip(paths, originals):
         assert json.loads(path.read_text())["video_options"] == original
     write_doomrunner_live_config(
-        dirs, {"presets": []}, DoomRunnerLiveConfigSettings(False, graphics=graphics, apply_graphics=True),
+        dirs, _manifest(dirs), DoomRunnerLiveConfigSettings(False, graphics=graphics, apply_graphics=True),
         logger, process_detector=lambda _: False,
     )
     for path, original in zip(paths, originals):
@@ -332,13 +339,13 @@ def test_graphics_apply_only_requested_fields(tmp_path) -> None:
     graphics = GraphicsSettings("custom", 1600, 900, monitor=2)
     logger = logging.getLogger("test")
     write_doomrunner_live_config(
-        dirs, {"presets": []},
+        dirs, _manifest(dirs),
         DoomRunnerLiveConfigSettings(False, graphics=graphics, apply_graphics=True, graphics_fields=set()),
         logger, process_detector=lambda _: False,
     )
     assert json.loads(path.read_text())["video_options"] == video
     write_doomrunner_live_config(
-        dirs, {"presets": []},
+        dirs, _manifest(dirs),
         DoomRunnerLiveConfigSettings(False, graphics=graphics, apply_graphics=True, graphics_fields={"width", "height"}),
         logger, process_detector=lambda _: False,
     )
@@ -353,10 +360,10 @@ def test_graphics_native_and_dry_run(tmp_path) -> None:
     graphics = GraphicsSettings("custom", monitor=4)
     logger = logging.getLogger("test")
     settings = DoomRunnerLiveConfigSettings(True, graphics=graphics)
-    write_doomrunner_live_config(dirs, {"presets": []}, settings, logger, process_detector=lambda _: False)
+    write_doomrunner_live_config(dirs, _manifest(dirs), settings, logger, process_detector=lambda _: False)
     assert not path.exists()
     write_doomrunner_live_config(
-        dirs, {"presets": []}, DoomRunnerLiveConfigSettings(False, graphics=graphics),
+        dirs, _manifest(dirs), DoomRunnerLiveConfigSettings(False, graphics=graphics),
         logger, process_detector=lambda _: False,
     )
     assert json.loads(path.read_text())["video_options"] == {
@@ -364,7 +371,7 @@ def test_graphics_native_and_dry_run(tmp_path) -> None:
     }
     before = path.read_text()
     write_doomrunner_live_config(
-        dirs, {"presets": []},
+        dirs, _manifest(dirs),
         DoomRunnerLiveConfigSettings(True, graphics=GraphicsSettings("deck", 1280, 800), apply_graphics=True),
         logger, process_detector=lambda _: False,
     )
@@ -378,7 +385,7 @@ def test_invalid_options_prevent_all_writes(tmp_path) -> None:
     invalid.write_text("{invalid", encoding="utf-8")
     with pytest.raises(DoomDeckError, match="invalid Doom Runner options"):
         write_doomrunner_live_config(
-            dirs, {"presets": []}, DoomRunnerLiveConfigSettings(False),
+            dirs, _manifest(dirs), DoomRunnerLiveConfigSettings(False),
             logging.getLogger("test"), process_detector=lambda _: False,
         )
     assert not first.exists()
@@ -715,18 +722,7 @@ def test_doomrunner_options_model_matches_existing_dict_builder(tmp_path) -> Non
     dirs.brutal.mkdir(parents=True)
     (dirs.iwads / "DOOM2.WAD").write_text("", encoding="utf-8")
     (dirs.brutal / "brutal-doom.pk3").write_text("", encoding="utf-8")
-    manifest = {
-        "presets": [
-            {
-                "name": "Brutal Doom",
-                "iwad": str(dirs.iwads / "DOOM2.WAD"),
-                "files": [str(dirs.brutal / "brutal-doom.pk3")],
-                "config": str(dirs.uzdoom_config / "modern" / "uzdoom.ini"),
-                "autoexec": str(dirs.uzdoom_config / "modern" / "autoexec.cfg"),
-            },
-        ],
-        "content_groups": {"mods": []},
-    }
+    manifest = _manifest(dirs, _preset(dirs, "Brutal Doom", "modern", (dirs.brutal / "brutal-doom.pk3",)), content_groups={"mods": []})
 
     model = build_doomrunner_options_model(dirs, manifest)
 
@@ -738,24 +734,11 @@ def test_doomrunner_options_omit_modded_presets_without_installed_mod_files(tmp_
     dirs = build_dirs(tmp_path / "Doom")
     dirs.iwads.mkdir(parents=True)
     (dirs.iwads / "DOOM2.WAD").write_text("", encoding="utf-8")
-    manifest = {
-        "presets": [
-            {
-                "name": "Vanilla Doom",
-                "iwad": str(dirs.iwads / "DOOM2.WAD"),
-                "files": [],
-                "config": str(dirs.uzdoom_config / "classic" / "uzdoom.ini"),
-                "autoexec": str(dirs.uzdoom_config / "classic" / "autoexec.cfg"),
-            },
-            {
-                "name": "Brutal Doom",
-                "iwad": str(dirs.iwads / "DOOM2.WAD"),
-                "files": [str(dirs.brutal / "brutal-doom.pk3")],
-                "config": str(dirs.uzdoom_config / "modern" / "uzdoom.ini"),
-                "autoexec": str(dirs.uzdoom_config / "modern" / "autoexec.cfg"),
-            },
-        ]
-    }
+    manifest = _manifest(
+        dirs,
+        _preset(dirs, "Vanilla Doom", "classic"),
+        _preset(dirs, "Brutal Doom", "modern", (dirs.brutal / "brutal-doom.pk3",)),
+    )
 
     options = build_doomrunner_options(dirs, manifest)
 
@@ -812,7 +795,7 @@ def test_doomrunner_live_config_refuses_to_write_while_doomrunner_is_running(tmp
     with pytest.raises(DoomDeckError, match="Doom Runner appears to be running"):
         write_doomrunner_live_config(
             dirs,
-            {"presets": []},
+            _manifest(dirs),
             DoomRunnerLiveConfigSettings(dry_run=False),
             logger,
             process_detector=lambda _patterns: True,
@@ -825,17 +808,7 @@ def test_doomrunner_live_config_writes_options_and_preset_directories(tmp_path) 
     (dirs.iwads / "DOOM2.WAD").write_text("", encoding="utf-8")
     extra_options_path = tmp_path / "compatdata" / "DoomRunner" / "options.json"
     logger = logging.getLogger("test")
-    manifest = {
-        "presets": [
-            {
-                "name": "Brutal Doom",
-                "iwad": str(dirs.iwads / "DOOM2.WAD"),
-                "files": [str(dirs.brutal / "brutal-doom.pk3")],
-                "config": str(dirs.uzdoom_config / "modern" / "uzdoom.ini"),
-                "autoexec": str(dirs.uzdoom_config / "modern" / "autoexec.cfg"),
-            },
-        ]
-    }
+    manifest = _manifest(dirs, _preset(dirs, "Brutal Doom", "modern", (dirs.brutal / "brutal-doom.pk3",)))
 
     write_doomrunner_live_config(
         dirs,

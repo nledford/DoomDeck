@@ -98,7 +98,7 @@ def test_import_finds_game_apps_across_libraries_and_ignores_unrelated_wads(tmp_
     (local / "chex3.wad").write_bytes(b"chex3")
     (local / "unrelated.wad").write_bytes(b"unrelated")
     dirs = build_dirs(tmp_path / "managed")
-    steam = SteamInfo(None, None, None, libraries, None)
+    steam = SteamInfo(None, None, None, tuple(libraries), None)
 
     import_game_sources(steam, [local, local / ".", tmp_path / "missing"], dirs, False, logging.getLogger("test"))
 
@@ -118,7 +118,7 @@ def test_strife_companions_follow_selected_iwad_and_preserve_conflicts(tmp_path)
     (first / "strife1.wad").write_bytes(b"first")
     (second / "strife1.wad").write_bytes(b"second")
     (second / "voices.wad").write_bytes(b"wrong voices")
-    steam = SteamInfo(None, None, None, [], None)
+    steam = SteamInfo(None, None, None, (), None)
     logger = logging.getLogger("test")
 
     import_game_sources(steam, [first, second], dirs, False, logger)
@@ -143,7 +143,7 @@ def test_strife_missing_selected_companion_does_not_use_other_variant(tmp_path) 
     (other / "voices.wad").write_bytes(b"other voices")
     dirs = build_dirs(tmp_path / "managed")
 
-    import_game_sources(SteamInfo(None, None, None, [], None), [source], dirs, False, logging.getLogger("test"))
+    import_game_sources(SteamInfo(None, None, None, (), None), [source], dirs, False, logging.getLogger("test"))
 
     assert (dirs.iwads / "STRIFE1.WAD").read_bytes() == b"selected"
     assert not (dirs.iwads / "VOICES.WAD").exists()
@@ -164,7 +164,7 @@ def test_expansion_and_base_import_from_separate_sources_and_repeat(tmp_path, ba
     base_dir.mkdir()
     (base_dir / base).write_bytes(b"base")
     dirs = build_dirs(tmp_path / "managed")
-    steam = SteamInfo(None, None, None, [library], None)
+    steam = SteamInfo(None, None, None, (library,), None)
 
     for _ in range(2):
         import_game_sources(steam, [base_dir], dirs, False, logging.getLogger("test"))
@@ -189,7 +189,7 @@ def test_expansions_import_from_separate_steam_libraries(tmp_path, base, expansi
         (source / wad).write_bytes(wad.encode())
     dirs = build_dirs(tmp_path / "managed")
 
-    import_game_sources(SteamInfo(None, None, None, libraries, None), [], dirs, False, logging.getLogger("test"))
+    import_game_sources(SteamInfo(None, None, None, tuple(libraries), None), [], dirs, False, logging.getLogger("test"))
 
     assert (dirs.iwads / base.upper()).read_bytes() == base.encode()
     assert (dirs.iwads / expansion.upper()).read_bytes() == expansion.encode()
@@ -201,7 +201,7 @@ def test_expansion_without_base_imports_and_preserves_existing_file(tmp_path, ex
     source.mkdir()
     (source / expansion).write_bytes(b"expansion")
     dirs = build_dirs(tmp_path / "managed")
-    steam = SteamInfo(None, None, None, [], None)
+    steam = SteamInfo(None, None, None, (), None)
     import_game_sources(steam, [source], dirs, False, logging.getLogger("test"))
     target = dirs.iwads / expansion.upper()
     assert target.read_bytes() == b"expansion"
@@ -224,7 +224,7 @@ def test_strife_voices_prefer_base_then_selected_expansion(tmp_path, base_has_vo
     if base_has_voices:
         (base / "voices.wad").write_bytes(b"base voices")
     dirs = build_dirs(tmp_path / "managed")
-    steam = SteamInfo(None, None, None, [], None)
+    steam = SteamInfo(None, None, None, (), None)
 
     for _ in range(2):
         import_game_sources(steam, [expansion, base], dirs, False, logging.getLogger("test"))
@@ -243,7 +243,7 @@ def test_strife_conflicting_expansion_does_not_supply_voices(tmp_path) -> None:
     dirs.iwads.mkdir(parents=True)
     (dirs.iwads / "sve.wad").write_bytes(b"custom expansion")
 
-    import_game_sources(SteamInfo(None, None, None, [], None), [source], dirs, False, logging.getLogger("test"))
+    import_game_sources(SteamInfo(None, None, None, (), None), [source], dirs, False, logging.getLogger("test"))
 
     assert (dirs.iwads / "sve.wad").read_bytes() == b"custom expansion"
     assert not (dirs.iwads / "VOICES.WAD").exists()

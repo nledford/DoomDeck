@@ -246,6 +246,8 @@ class PresetManifest(BaseModel):
     manifest_schema: str = Field(default=PRESET_MANIFEST_SCHEMA, alias="schema")
     warning: str = PRESET_MANIFEST_WARNING
     content_groups: Mapping[str, object] | None = None
+    pwad_display_names: Mapping[str, object] | None = None
+    wad_display_names: Mapping[str, object] | None = None
 
     @field_validator("manifest_schema", "generated_at", mode="before")
     @classmethod
@@ -283,6 +285,8 @@ class PresetManifest(BaseModel):
             schema=self.manifest_schema,
             warning=self.warning,
             content_groups=content_groups,
+            pwad_display_names=self.pwad_display_names,
+            wad_display_names=self.wad_display_names,
         )
 
     def as_json_object(self) -> dict[str, object]:
@@ -299,6 +303,10 @@ class PresetManifest(BaseModel):
         }
         if self.content_groups is not None:
             data["content_groups"] = self.content_groups
+        if self.pwad_display_names is not None:
+            data["pwad_display_names"] = self.pwad_display_names
+        if self.wad_display_names is not None:
+            data["wad_display_names"] = self.wad_display_names
         return data
 
     @classmethod
@@ -319,6 +327,8 @@ class PresetManifest(BaseModel):
         content_groups: Mapping[str, object] | None = None
         if "content_groups" in data:
             content_groups = _json_object(data["content_groups"], "Preset manifest content_groups")
+        pwad_display_names = data.get("pwad_display_names")
+        wad_display_names = data.get("wad_display_names")
 
         return cls(
             schema=schema,
@@ -334,4 +344,6 @@ class PresetManifest(BaseModel):
             },
             presets=tuple(Preset.from_json_object(preset) for preset in presets_value),
             content_groups=content_groups,
+            pwad_display_names=_json_object(pwad_display_names, "Preset manifest pwad_display_names") if isinstance(pwad_display_names, MappingType) else None,
+            wad_display_names=_json_object(wad_display_names, "Preset manifest wad_display_names") if isinstance(wad_display_names, MappingType) else None,
         )

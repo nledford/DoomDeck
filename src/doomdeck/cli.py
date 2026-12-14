@@ -61,6 +61,7 @@ from doomdeck.application.launchers import (
     refresh_existing_doomrunner_content_groups,
     write_content_group_metadata,
     write_launchers_and_manifest,
+    write_preset_manifest,
 )
 from doomdeck.application.managed_mods import (
     install_brutal_doom_archive,
@@ -112,7 +113,6 @@ from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import (
     Dirs,
     DoomDeckError,
-    GitHubAsset,
     SteamInfo,
     ValidationItem,
     ValidationLevel,
@@ -131,6 +131,7 @@ from doomdeck.infrastructure.files import (
     backup_path,
 )
 from doomdeck.infrastructure.github_api import (
+    GitHubAsset,
     request_github_json,
     validate_github_commit_payload,
     validate_github_release_payload,
@@ -821,11 +822,10 @@ def install_wads(args: argparse.Namespace) -> int:
     else:
         logger.info("No ModDB WAD payloads installed")
     manifest = read_existing_preset_manifest(dirs)
-    document = write_content_group_metadata(dirs, manifest, args.dry_run, logger)
-    manifest_path = dirs.doomrunner_config / "preset-manifest.json"
-    if manifest_path.exists():
-        atomic_write_text(manifest_path, json.dumps(manifest, indent=2) + "\n", args.dry_run, logger)
-    refresh_existing_doomrunner_content_groups(dirs, document["content_groups"], args.dry_run, logger)
+    content_groups = write_content_group_metadata(dirs, manifest, args.dry_run, logger)
+    if manifest is not None:
+        write_preset_manifest(dirs, manifest.with_content_groups(content_groups), args.dry_run, logger)
+    refresh_existing_doomrunner_content_groups(dirs, content_groups, args.dry_run, logger)
     return 0
 
 
