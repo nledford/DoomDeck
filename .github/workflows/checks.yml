@@ -60,8 +60,6 @@ jobs:
       - name: Lint workflows
         run: just actionlint
 
-      # Add `just architecture-check` here once the Justfile defines it.
-
   test:
     name: Test and package (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest

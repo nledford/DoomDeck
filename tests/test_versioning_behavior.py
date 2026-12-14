@@ -162,6 +162,7 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertEqual(workflow_data["jobs"]["test"]["uses"], "./.github/workflows/checks.yml")
         self.assertEqual(workflow_data["jobs"]["test"]["with"]["fetch-depth"], "0")
         self.assertEqual(workflow_data["jobs"]["release"]["needs"], "test")
+        self.assertEqual(workflow_data["jobs"]["release"]["environment"], "release")
         release_checkout = workflow_data["jobs"]["release"]["steps"][0]["with"]
         self.assertEqual(release_checkout["ssh-key"], "${{ secrets.RELEASE_DEPLOY_KEY }}")
         self.assertNotIn("persist-credentials", release_checkout)
@@ -202,6 +203,11 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertIn("just test", test_runs)
         self.assertIn("just cli-help module-help legacy-help", test_runs)
         self.assertIn("just build", test_runs)
+        justfile = (PROJECT_ROOT / "Justfile").read_text(encoding="utf-8")
+        self.assertIn("{{ uv }} export --frozen --no-dev --no-emit-project", justfile)
+        self.assertIn("diff -u requirements-runtime.lock", justfile)
+        self.assertIn("{{ uv }} run pytest", justfile)
+        self.assertIn("{{ uv }} build --clear", justfile)
         self.assertEqual(checks["jobs"]["ci-passed"]["name"], "CI passed")
         self.assertEqual(checks["jobs"]["ci-passed"]["needs"], ["static", "test"])
 
