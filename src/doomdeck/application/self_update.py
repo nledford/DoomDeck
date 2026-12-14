@@ -56,8 +56,7 @@ def build_github_commit_api_url(repo_url: str, ref: str) -> str:
 
 def _normalized_github_repo(repo_url: str) -> tuple[str, str]:
     normalized_repo_url = repo_url.rstrip("/")
-    if normalized_repo_url.endswith(".git"):
-        normalized_repo_url = normalized_repo_url[:-4]
+    normalized_repo_url = normalized_repo_url.removesuffix(".git")
     parsed = urllib.parse.urlparse(normalized_repo_url)
     parts = [part for part in parsed.path.split("/") if part]
     if parsed.scheme != "https" or (parsed.hostname or "").lower() != "github.com" or len(parts) != 2:
@@ -110,9 +109,9 @@ def runtime_venv_python(source_dir: Path) -> Path:
 def _run_runtime_command(cmd: list[str], error_message: str) -> None:
     result = subprocess.run(
         cmd,
+        check=False,
         text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         timeout=300,
     )
     if result.returncode != 0:

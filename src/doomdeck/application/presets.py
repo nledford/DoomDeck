@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import datetime as _dt
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from doomdeck.application.content_groups import content_groups_from_manifest
 from doomdeck.application.wads import find_managed_iwad
@@ -14,7 +14,7 @@ from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
 from doomdeck.domain.wads import DEFAULT_PRESET_IWADS
 
 
-def choose_default_preset_iwad(dirs: Dirs) -> Optional[Path]:
+def choose_default_preset_iwad(dirs: Dirs) -> Path | None:
     for iwad_name in DEFAULT_PRESET_IWADS:
         iwad_path = find_managed_iwad(dirs.iwads, iwad_name)
         if iwad_path:
@@ -22,12 +22,12 @@ def choose_default_preset_iwad(dirs: Dirs) -> Optional[Path]:
     return None
 
 
-def _existing_mod_path(explicit_path: Optional[Path], fallback_path: Path) -> Optional[Path]:
+def _existing_mod_path(explicit_path: Path | None, fallback_path: Path) -> Path | None:
     path = explicit_path or fallback_path
     return path if path.exists() else None
 
 
-def build_preset_manifest_model(dirs: Dirs, brutal_path: Optional[Path], project_brutality_path: Optional[Path]) -> PresetManifest:
+def build_preset_manifest_model(dirs: Dirs, brutal_path: Path | None, project_brutality_path: Path | None) -> PresetManifest:
     presets: list[Preset] = []
     default_iwad = choose_default_preset_iwad(dirs)
     if default_iwad:
@@ -128,5 +128,5 @@ def build_preset_manifest_model(dirs: Dirs, brutal_path: Optional[Path], project
     return manifest.with_content_groups(content_groups_from_manifest(dirs, manifest.as_json_object()))
 
 
-def build_preset_manifest(dirs: Dirs, brutal_path: Optional[Path], project_brutality_path: Optional[Path]) -> dict[str, Any]:
+def build_preset_manifest(dirs: Dirs, brutal_path: Path | None, project_brutality_path: Path | None) -> dict[str, Any]:
     return build_preset_manifest_model(dirs, brutal_path, project_brutality_path).as_json_object()

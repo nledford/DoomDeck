@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-import os
 import hashlib
+import os
 import subprocess
 import sys
 import tarfile
 import zipfile
 from io import BytesIO
 from pathlib import Path
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TEST_DEP_NAME = "doomdecktestdep"
@@ -94,8 +93,7 @@ def run_installer(archive_path: Path, tmp_path: Path) -> subprocess.CompletedPro
         ["sh", "install.sh"],
         cwd=PROJECT_ROOT,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         check=False,
     )
@@ -129,8 +127,7 @@ def test_install_script_installs_cli_with_self_update_command(tmp_path: Path) ->
 
     help_result = subprocess.run(
         [str(installed_command), "--help"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         check=False,
     )

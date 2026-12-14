@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as _dt
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Mapping
 
 
 @dataclasses.dataclass(frozen=True)
@@ -28,19 +28,19 @@ class ModSource:
     values: Mapping[str, str] = dataclasses.field(default_factory=dict)
 
     @classmethod
-    def local_file(cls, path: Path) -> "ModSource":
+    def local_file(cls, path: Path) -> ModSource:
         return cls("local_file", {"source_path": str(path)})
 
     @classmethod
-    def local_existing(cls, path: Path) -> "ModSource":
+    def local_existing(cls, path: Path) -> ModSource:
         return cls("local_existing", {"source_path": str(path)})
 
     @classmethod
-    def explicit_url(cls, url: str, filename: str) -> "ModSource":
+    def explicit_url(cls, url: str, filename: str) -> ModSource:
         return cls("explicit_url", {"source_url": url, "source_filename": filename})
 
     @classmethod
-    def github(cls, url: str, tag: str) -> "ModSource":
+    def github(cls, url: str, tag: str) -> ModSource:
         return cls("github", {"source_url": url, "source_tag": tag})
 
     @classmethod
@@ -54,7 +54,7 @@ class ModSource:
         updated: str,
         md5: str,
         download_url: str = "",
-    ) -> "ModSource":
+    ) -> ModSource:
         values = {
             "source_channel": channel,
             "source_title": title,

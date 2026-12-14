@@ -3,26 +3,37 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional, cast
+from typing import Any, cast
 
+from doomdeck.application.control_mapping import build_default_control_scheme
 from doomdeck.application.doomrunner import doomrunner_options_paths
 from doomdeck.application.doomrunner_validation import inspect_doomrunner_options
-from doomdeck.application.control_mapping import build_default_control_scheme
 from doomdeck.application.presets import choose_default_preset_iwad
 from doomdeck.application.steam import doomrunner_proton_options_path
 from doomdeck.application.steam_input import managed_steam_input_profile_path
-from doomdeck.domain.games import GAMES
 from doomdeck.domain.control_mapping import ControlAction
-from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo, ValidationItem, ValidationLevel
+from doomdeck.domain.games import GAMES
+from doomdeck.domain.models import (
+    Dirs,
+    DoomDeckError,
+    SteamInfo,
+    ValidationItem,
+    ValidationLevel,
+)
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
 from doomdeck.domain.presets import PresetManifest
 from doomdeck.domain.wads import IWAD_CANONICAL_NAMES
 from doomdeck.infrastructure.archives import zip_contains_markers
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT
-from doomdeck.infrastructure.steam_input_vdf import render_steam_input_layout
 from doomdeck.infrastructure.steam_compat import compat_mapping_key, load_text_vdf
-from doomdeck.infrastructure.steam_shortcuts import get_bkv_str, load_shortcuts, shortcut_entries
+from doomdeck.infrastructure.steam_input_vdf import render_steam_input_layout
+from doomdeck.infrastructure.steam_shortcuts import (
+    get_bkv_str,
+    load_shortcuts,
+    shortcut_entries,
+)
 
 SteamOSDetector = Callable[[], tuple[bool, str]]
 ShellSyntaxChecker = Callable[[Path], bool]
@@ -191,7 +202,7 @@ class InstallationValidator:
         items: list[ValidationItem],
         path: Path,
         label: str,
-    ) -> Optional[dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         if not path.is_file():
             add_validation_item(items, "FAIL", f"{label} is not a file: {path}")
             return None
@@ -209,7 +220,7 @@ class InstallationValidator:
         add_validation_item(items, "PASS", f"{label} is valid: {path}")
         return parsed
 
-    def _validate_preset_manifest(self, items: list[ValidationItem], dirs: Dirs) -> Optional[PresetManifest]:
+    def _validate_preset_manifest(self, items: list[ValidationItem], dirs: Dirs) -> PresetManifest | None:
         manifest_path = dirs.doomrunner_config / "preset-manifest.json"
         if not manifest_path.exists():
             add_validation_item(items, "FAIL", f"Preset manifest missing: {manifest_path}")

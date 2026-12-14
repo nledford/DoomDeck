@@ -5,8 +5,9 @@ import dataclasses
 import json
 import re
 from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Iterable, Mapping, cast
+from typing import cast
 
 from doomdeck.domain.content import ContentGroup, ContentItem
 from doomdeck.domain.models import Dirs

@@ -12,7 +12,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from doomdeck.domain.models import DoomDeckError
-from doomdeck.infrastructure.archives import normalized_zip_member_name, safe_extract_tar, safe_extract_zip
+from doomdeck.infrastructure.archives import (
+    normalized_zip_member_name,
+    safe_extract_tar,
+    safe_extract_zip,
+)
 
 # Replaced at run time by the absolute path of a directory beside the extraction target.
 OUTSIDE = "<outside>"

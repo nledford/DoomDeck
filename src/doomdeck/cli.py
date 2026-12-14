@@ -35,17 +35,17 @@ import tarfile
 import tempfile
 import urllib.error
 import urllib.parse
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any
 
 from doomdeck import __version__
+from doomdeck.application.docs import write_docs
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
     doomrunner_options_paths,
     write_doomrunner_live_config,
 )
-from doomdeck.application.docs import write_docs
-from doomdeck.application.install import build_install_plan
 from doomdeck.application.graphics import (
     graphics_plan,
     graphics_state_json,
@@ -55,6 +55,7 @@ from doomdeck.application.graphics import (
     parse_resolution,
     resolve_graphics,
 )
+from doomdeck.application.install import build_install_plan
 from doomdeck.application.launchers import (
     read_existing_preset_manifest,
     refresh_existing_doomrunner_content_groups,
@@ -89,17 +90,33 @@ from doomdeck.application.steam import (
 )
 from doomdeck.application.steam_discovery import (
     DOOM_PLUS_DOOM_II_APP_ID as APPID_DOOM_PLUS_DOOM_II,
+)
+from doomdeck.application.steam_discovery import (
     SteamDiscoverySettings,
     detect_steamos,
     discover_steam,
 )
-from doomdeck.application.steam_input import deploy_steam_input_profile, write_managed_steam_input_profile
+from doomdeck.application.steam_input import (
+    deploy_steam_input_profile,
+    write_managed_steam_input_profile,
+)
 from doomdeck.application.uzdoom import write_uzdoom_configs
-from doomdeck.application.validation import InstallationValidator, format_validation_report, validation_has_failures
+from doomdeck.application.validation import (
+    InstallationValidator,
+    format_validation_report,
+    validation_has_failures,
+)
 from doomdeck.application.wads import import_game_sources
 from doomdeck.domain.device import DeviceProfile
 from doomdeck.domain.graphics import GraphicsSettings
-from doomdeck.domain.models import DoomDeckError, Dirs, GitHubAsset, SteamInfo, ValidationItem, ValidationLevel
+from doomdeck.domain.models import (
+    Dirs,
+    DoomDeckError,
+    GitHubAsset,
+    SteamInfo,
+    ValidationItem,
+    ValidationLevel,
+)
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, ModSource
 from doomdeck.domain.paths import all_managed_dirs, build_dirs, expand_path
 from doomdeck.infrastructure.archives import (
@@ -186,12 +203,12 @@ def run_command(
     logger: logging.Logger,
     dry_run: bool = False,
     check: bool = False,
-    timeout: Optional[int] = None,
+    timeout: int | None = None,
 ) -> subprocess.CompletedProcess[str]:
     logger.debug("Run command: %s", " ".join(cmd))
     if dry_run:
         return subprocess.CompletedProcess(cmd, 0, "", "")
-    result = subprocess.run(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+    result = subprocess.run(cmd, check=False, text=True, capture_output=True, timeout=timeout)
     if check and result.returncode != 0:
         raise DoomDeckError(
             f"Command failed ({result.returncode}): {' '.join(cmd)}\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
@@ -213,11 +230,11 @@ def download_url(
     dry_run: bool,
     logger: logging.Logger,
     force: bool = False,
-    headers: Optional[dict[str, str]] = None,
-    allowed_hosts: Optional[set[str]] = None,
-    expected_size: Optional[int] = None,
-    expected_sha256: Optional[str] = None,
-    expected_md5: Optional[str] = None,
+    headers: dict[str, str] | None = None,
+    allowed_hosts: set[str] | None = None,
+    expected_size: int | None = None,
+    expected_sha256: str | None = None,
+    expected_md5: str | None = None,
 ) -> Path:
     return _download_url(
         url,
@@ -241,8 +258,8 @@ def install_windows_app_from_github(
     dirs: Dirs,
     args: argparse.Namespace,
     logger: logging.Logger,
-    explicit_url: Optional[str] = None,
-) -> Optional[Path]:
+    explicit_url: str | None = None,
+) -> Path | None:
     exe_path = target_dir / expected_exe
     if args.skip_downloads and not explicit_url:
         if exe_path.exists():
@@ -380,7 +397,7 @@ def select_project_brutality_download(logger: logging.Logger) -> GitHubAsset:
     return GitHubAsset(name=fallback_name, url=str(zipball_url), size=None, tag_name=tag_name)
 
 
-def resolve_project_brutality(args: argparse.Namespace, dirs: Dirs, dry_run: bool, logger: logging.Logger) -> Optional[Path]:
+def resolve_project_brutality(args: argparse.Namespace, dirs: Dirs, dry_run: bool, logger: logging.Logger) -> Path | None:
     canonical = PROJECT_BRUTALITY_MOD.alias_path(dirs.project_brutality)
     metadata_path = PROJECT_BRUTALITY_MOD.metadata_path(dirs.project_brutality)
     if args.project_brutality_file:
@@ -456,11 +473,11 @@ def resolve_project_brutality(args: argparse.Namespace, dirs: Dirs, dry_run: boo
     )
 
 
-def resolve_brutal_doom(args: argparse.Namespace, dirs: Dirs, dry_run: bool, logger: logging.Logger) -> Optional[Path]:
+def resolve_brutal_doom(args: argparse.Namespace, dirs: Dirs, dry_run: bool, logger: logging.Logger) -> Path | None:
     canonical = BRUTAL_DOOM_MOD.alias_path(dirs.brutal)
     metadata_path = BRUTAL_DOOM_MOD.metadata_path(dirs.brutal)
 
-    def alias_existing_candidate() -> Optional[Path]:
+    def alias_existing_candidate() -> Path | None:
         candidates = sorted(
             [
                 p
@@ -929,7 +946,7 @@ def restore(args: argparse.Namespace) -> int:
     return 0
 
 
-def resolve_self_update_install_dir(explicit_install_dir: Optional[str]) -> Path:
+def resolve_self_update_install_dir(explicit_install_dir: str | None) -> Path:
     if explicit_install_dir:
         return expand_path(explicit_install_dir)
     env_install_dir = os.environ.get("DOOMDECK_INSTALL_DIR")
@@ -938,7 +955,7 @@ def resolve_self_update_install_dir(explicit_install_dir: Optional[str]) -> Path
     return infer_source_install_dir(Path(__file__))
 
 
-def self_update_archive_allowed_hosts(archive_url: str, explicit_archive_url: Optional[str]) -> Optional[set[str]]:
+def self_update_archive_allowed_hosts(archive_url: str, explicit_archive_url: str | None) -> set[str] | None:
     if explicit_archive_url:
         return None
     hostname = (urllib.parse.urlparse(archive_url).hostname or "").lower()
@@ -957,9 +974,9 @@ def smoke_test_self_update_source(
     logger.debug("Run self-update smoke test: %s", " ".join(cmd))
     result = subprocess.run(
         cmd,
+        check=False,
         text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         timeout=30,
         env=env,
     )
@@ -1141,7 +1158,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
     try:

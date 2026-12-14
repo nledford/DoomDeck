@@ -5,9 +5,8 @@ import os
 import shutil
 import tarfile
 import zipfile
-from pathlib import Path
-from pathlib import PurePosixPath
-from typing import Iterable, Optional
+from collections.abc import Iterable
+from pathlib import Path, PurePosixPath
 
 from doomdeck.domain.models import DoomDeckError
 
@@ -16,7 +15,7 @@ def split_zip_name(name: str) -> list[str]:
     return [part for part in name.replace("\\", "/").split("/") if part not in {"", "."}]
 
 
-def common_zip_toplevel(names: Iterable[str]) -> Optional[str]:
+def common_zip_toplevel(names: Iterable[str]) -> str | None:
     split_names = [split_zip_name(name) for name in names]
     split_names = [parts for parts in split_names if parts]
     if not split_names:
@@ -27,7 +26,7 @@ def common_zip_toplevel(names: Iterable[str]) -> Optional[str]:
     return None
 
 
-def normalized_zip_member_name(raw_name: str, prefix: Optional[str]) -> Optional[str]:
+def normalized_zip_member_name(raw_name: str, prefix: str | None) -> str | None:
     parts = split_zip_name(raw_name)
     if not parts or any(part == ".." for part in parts):
         return None
@@ -78,7 +77,7 @@ def safe_extract_zip(path: Path, dest: Path) -> None:
         raise DoomDeckError(f"Invalid zip archive: {path}") from exc
 
 
-def choose_payload_member(infos: list[zipfile.ZipInfo]) -> Optional[zipfile.ZipInfo]:
+def choose_payload_member(infos: list[zipfile.ZipInfo]) -> zipfile.ZipInfo | None:
     payloads = [info for info in infos if Path(info.filename).suffix.lower() in {".pk3", ".wad"}]
     if not payloads:
         return None
@@ -98,7 +97,7 @@ def choose_payload_member(infos: list[zipfile.ZipInfo]) -> Optional[zipfile.ZipI
             value -= 100
         return value
 
-    return sorted(payloads, key=score, reverse=True)[0]
+    return max(payloads, key=score)
 
 
 def path_is_or_is_under(path: Path, parent: Path) -> bool:

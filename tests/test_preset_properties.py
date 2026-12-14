@@ -7,7 +7,12 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from doomdeck.domain.presets import PRESET_MANIFEST_SCHEMA, EngineSpec, Preset, PresetManifest
+from doomdeck.domain.presets import (
+    PRESET_MANIFEST_SCHEMA,
+    EngineSpec,
+    Preset,
+    PresetManifest,
+)
 
 TEXT_CHARS = st.characters(blacklist_categories=("Cs",), blacklist_characters="\x00")
 ANY_TEXT = st.text(TEXT_CHARS, max_size=12)

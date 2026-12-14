@@ -7,7 +7,12 @@ from typing import cast
 import pytest
 
 from doomdeck.domain.models import DoomDeckError
-from doomdeck.domain.presets import PRESET_MANIFEST_WARNING, EngineSpec, Preset, PresetManifest
+from doomdeck.domain.presets import (
+    PRESET_MANIFEST_WARNING,
+    EngineSpec,
+    Preset,
+    PresetManifest,
+)
 
 
 def test_preset_rejects_empty_names() -> None:

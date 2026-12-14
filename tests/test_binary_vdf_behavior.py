@@ -10,8 +10,8 @@ from doomdeck.infrastructure.binary_vdf import (
     BKV_OBJECT,
     BKV_STRING,
     BKV_UINT64,
-    BKVValue,
     BinaryVDF,
+    BKVValue,
 )
 
 

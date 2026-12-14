@@ -10,8 +10,11 @@ from typing import Any
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
-import doomdeck.cli as cli
-from doomdeck.application.doomrunner import build_doomrunner_options, doomrunner_options_paths
+from doomdeck import cli
+from doomdeck.application.doomrunner import (
+    build_doomrunner_options,
+    doomrunner_options_paths,
+)
 from doomdeck.application.launchers import write_launchers_and_manifest
 from doomdeck.application.moddb_wads import install_moddb_wad_archive
 from doomdeck.application.proton import proton_linux_path

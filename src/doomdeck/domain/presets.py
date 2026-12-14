@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterable as IterableType
+from collections.abc import Mapping
 from collections.abc import Mapping as MappingType
 from pathlib import Path
-from typing import Mapping
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
@@ -125,7 +125,7 @@ class EngineSpec(BaseModel):
         }
 
     @classmethod
-    def from_json_object(cls, value: object) -> "EngineSpec":
+    def from_json_object(cls, value: object) -> EngineSpec:
         data = _json_object(value, "Engine spec")
         return cls(
             name=_json_text(_required_value(data, "name", "Engine name"), "Engine name"),
@@ -174,7 +174,7 @@ class Preset(BaseModel):
             raise DoomDeckError("Preset files must be a list")
         return tuple(_required_path(file_path, "Preset file") for file_path in value)
 
-    def with_launch_metadata(self, steam_shortcut_name: str, launch_options: str) -> "Preset":
+    def with_launch_metadata(self, steam_shortcut_name: str, launch_options: str) -> Preset:
         return type(self)(
             name=self.name,
             category=self.category,
@@ -212,7 +212,7 @@ class Preset(BaseModel):
         return data
 
     @classmethod
-    def from_json_object(cls, value: object) -> "Preset":
+    def from_json_object(cls, value: object) -> Preset:
         data = _json_object(value, "Preset")
         files_value = data.get("files", [])
         if not isinstance(files_value, list):
@@ -271,7 +271,7 @@ class PresetManifest(BaseModel):
             raise DoomDeckError("Preset manifest presets must be a list")
         return tuple(value)
 
-    def with_content_groups(self, content_groups: Mapping[str, object]) -> "PresetManifest":
+    def with_content_groups(self, content_groups: Mapping[str, object]) -> PresetManifest:
         return type(self)(
             generated_at=self.generated_at,
             root=self.root,
@@ -302,7 +302,7 @@ class PresetManifest(BaseModel):
         return data
 
     @classmethod
-    def from_json_object(cls, value: object) -> "PresetManifest":
+    def from_json_object(cls, value: object) -> PresetManifest:
         data = _json_object(value, "Preset manifest")
         schema = _json_text(_required_value(data, "schema", "Preset manifest schema"), "Preset manifest schema")
         if schema != PRESET_MANIFEST_SCHEMA:

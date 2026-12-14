@@ -1,8 +1,8 @@
 """Application policies for selecting release assets."""
 from __future__ import annotations
 
-from collections.abc import Callable
 import logging
+from collections.abc import Callable
 
 from doomdeck.domain.models import DoomDeckError, GitHubAsset
 from doomdeck.infrastructure.github_api import (

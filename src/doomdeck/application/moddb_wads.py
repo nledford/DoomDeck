@@ -4,14 +4,21 @@ from __future__ import annotations
 import logging
 import shutil
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import BinaryIO, Callable, Optional
+from typing import BinaryIO
 
 from doomdeck.domain.models import DoomDeckError
-from doomdeck.infrastructure.archives import common_zip_toplevel, normalized_zip_member_name
+from doomdeck.infrastructure.archives import (
+    common_zip_toplevel,
+    normalized_zip_member_name,
+)
 from doomdeck.infrastructure.downloads import DEFAULT_USER_AGENT, download_url
 from doomdeck.infrastructure.files import backup_path, files_equal
-from doomdeck.infrastructure.moddb import MODDB_DOWNLOAD_HOSTS, select_moddb_wad_download
+from doomdeck.infrastructure.moddb import (
+    MODDB_DOWNLOAD_HOSTS,
+    select_moddb_wad_download,
+)
 
 MODDB_WAD_PAYLOAD_SUFFIXES = {".wad", ".pk3"}
 
@@ -23,7 +30,7 @@ def _install_moddb_wad_payload(
     backups_dir: Path,
     dry_run: bool,
     logger: logging.Logger,
-) -> Optional[Path]:
+) -> Path | None:
     dest = dest_dir / Path(payload_name).name.upper()
     logger.info("Install ModDB WAD payload: %s -> %s", payload_name, dest)
     if dry_run:

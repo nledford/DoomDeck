@@ -1,8 +1,13 @@
 from __future__ import annotations
+
 import dataclasses
 
 from doomdeck.application.control_mapping import build_default_control_scheme
-from doomdeck.domain.control_mapping import ControlAction, KeyboardMouseOutput, PhysicalInput
+from doomdeck.domain.control_mapping import (
+    ControlAction,
+    KeyboardMouseOutput,
+    PhysicalInput,
+)
 from doomdeck.infrastructure.steam_input_vdf import dumps_vdf, render_steam_input_layout
 
 

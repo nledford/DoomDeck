@@ -4,9 +4,19 @@ import logging
 
 import pytest
 
-from doomdeck.application.control_mapping import build_default_control_scheme, build_uzdoom_control_profile, build_uzdoom_control_profiles
+from doomdeck.application.control_mapping import (
+    build_default_control_scheme,
+    build_uzdoom_control_profile,
+    build_uzdoom_control_profiles,
+)
 from doomdeck.application.uzdoom import write_uzdoom_configs
-from doomdeck.domain.control_mapping import ControlAction, ControlProfile, KeyboardMouseOutput, OutputKind, PhysicalInput
+from doomdeck.domain.control_mapping import (
+    ControlAction,
+    ControlProfile,
+    KeyboardMouseOutput,
+    OutputKind,
+    PhysicalInput,
+)
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.paths import build_dirs
 from doomdeck.infrastructure.steam_input_vdf import render_steam_input_layout

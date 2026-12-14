@@ -5,13 +5,23 @@ from pathlib import Path
 
 import pytest
 
-from doomdeck.application.wads import copy_addon_wads
-from doomdeck.application.wads import find_wads_in_install, import_game_sources, score_iwad_candidate
+from doomdeck.application.wads import (
+    copy_addon_wads,
+    find_wads_in_install,
+    import_game_sources,
+    score_iwad_candidate,
+)
 from doomdeck.cli import build_arg_parser
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import build_dirs
-from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES, IWAD_CANONICAL_NAMES, is_iwad_name, iwad_dest_name, pwad_display_name
+from doomdeck.domain.wads import (
+    DOOMRUNNER_IWAD_DISPLAY_NAMES,
+    IWAD_CANONICAL_NAMES,
+    is_iwad_name,
+    iwad_dest_name,
+    pwad_display_name,
+)
 
 
 def test_iwad_destination_names_match_doom_file_conventions() -> None:

@@ -11,8 +11,8 @@ from doomdeck.application.managed_mods import (
     install_brutal_doom_archive,
     install_project_brutality_archive,
 )
-from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, ModSource
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, ModSource
 from doomdeck.infrastructure.downloads import sha256_file
 
 

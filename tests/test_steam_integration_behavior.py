@@ -8,18 +8,40 @@ from typing import cast
 
 import pytest
 
-from doomdeck.application.doomrunner import DoomRunnerLiveConfigSettings, doomrunner_options_paths, write_doomrunner_live_config
+from doomdeck.application.doomrunner import (
+    DoomRunnerLiveConfigSettings,
+    doomrunner_options_paths,
+    write_doomrunner_live_config,
+)
 from doomdeck.application.launchers import write_launchers_and_manifest
-from doomdeck.application.steam import SteamShortcutSettings, add_or_update_doomrunner_shortcut, add_or_update_steam_shortcut
-from doomdeck.application.steam import doomrunner_proton_options_path
-from doomdeck.application.steam_input import deploy_steam_input_profile, steam_input_profile_path, write_managed_steam_input_profile
-from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.application.proton import proton_linux_path
+from doomdeck.application.steam import (
+    SteamShortcutSettings,
+    add_or_update_doomrunner_shortcut,
+    add_or_update_steam_shortcut,
+    doomrunner_proton_options_path,
+)
+from doomdeck.application.steam_input import (
+    deploy_steam_input_profile,
+    steam_input_profile_path,
+    write_managed_steam_input_profile,
+)
+from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.domain.models import DoomDeckError, SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF
-from doomdeck.infrastructure.steam_compat import TextVDFObject, compat_mapping_key, load_text_vdf
-from doomdeck.infrastructure.steam_shortcuts import empty_shortcuts_root, get_bkv_str, load_shortcuts, make_shortcut_entry, shortcut_entries
+from doomdeck.infrastructure.steam_compat import (
+    TextVDFObject,
+    compat_mapping_key,
+    load_text_vdf,
+)
+from doomdeck.infrastructure.steam_shortcuts import (
+    empty_shortcuts_root,
+    get_bkv_str,
+    load_shortcuts,
+    make_shortcut_entry,
+    shortcut_entries,
+)
 
 
 def test_steam_shortcut_update_refuses_to_modify_files_when_steam_is_running(tmp_path: Path) -> None:

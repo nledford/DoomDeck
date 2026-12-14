@@ -1,15 +1,14 @@
 """ModDB page parsing and download selection."""
 from __future__ import annotations
 
-import html
 import dataclasses
+import html
 import logging
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections import OrderedDict
-from typing import Optional
 
 from doomdeck.domain.downloads import DownloadPolicy
 from doomdeck.domain.models import DoomDeckError, ModDBDownload
@@ -23,8 +22,8 @@ BRUTAL_DOOM_DOWNLOADS_URL = "https://www.moddb.com/mods/brutal-doom/downloads"
 
 def fetch_text_url(
     url: str,
-    logger: Optional[logging.Logger] = None,
-    allowed_hosts: Optional[set[str]] = None,
+    logger: logging.Logger | None = None,
+    allowed_hosts: set[str] | None = None,
     user_agent: str = DEFAULT_USER_AGENT,
 ) -> str:
     DownloadPolicy.for_hosts(allowed_hosts).validate_url(url)
@@ -107,7 +106,7 @@ def extract_moddb_download_link(page_html: str, page_url: str) -> str:
 
 
 def resolve_moddb_download_url(start_url: str, page_url: str, logger: logging.Logger, user_agent: str = DEFAULT_USER_AGENT) -> str:
-    def first_mirror(html_text: str, base_url: str) -> Optional[str]:
+    def first_mirror(html_text: str, base_url: str) -> str | None:
         for href, _text in html_links(html_text):
             if re.search(r"/(?:downloads|addons)/mirror/", href):
                 return absolute_moddb_url(href, base_url)

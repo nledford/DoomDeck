@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "pydantic>=2.13.0,<3.0.0",
+    "typing-extensions>=4.12",
 ]
 license = "MIT"
 license-files = ["LICENSE"]
@@ -110,10 +111,6 @@ also_copy = [
 ]
 
 [tool.ruff.lint]
-# Ruff 0.17 widened its default rule set (import sorting, pyupgrade, refurb, and more).
-# Keep the rules this project has enforced so far; adopting new rule families is a
-# separate change with its own autofix commit.
-select = ["E4", "E7", "E9", "F"]
 extend-select = ["C901"]
 
 [tool.ruff.lint.mccabe]

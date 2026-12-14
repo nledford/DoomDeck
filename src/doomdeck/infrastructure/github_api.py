@@ -9,10 +9,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, ValidationError
 
-from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.downloads import DownloadPolicy
+from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure.downloads import ValidatingRedirectHandler
-
 
 PYDANTIC_MODEL_CONFIG = ConfigDict(frozen=True, extra="ignore")
 

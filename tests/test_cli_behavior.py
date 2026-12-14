@@ -4,16 +4,24 @@ import argparse
 import io
 import json
 import logging
-from pathlib import Path
 import tarfile
 import tempfile
 import unittest
 import urllib.error
 from email.message import Message
+from pathlib import Path
 from unittest.mock import patch
 
-from doomdeck.application.release_assets import fetch_linux_release_asset, fetch_windows_release_asset
-from doomdeck.cli import build_arg_parser, main, restore, select_project_brutality_download
+from doomdeck.application.release_assets import (
+    fetch_linux_release_asset,
+    fetch_windows_release_asset,
+)
+from doomdeck.cli import (
+    build_arg_parser,
+    main,
+    restore,
+    select_project_brutality_download,
+)
 from doomdeck.domain.models import DoomDeckError
 
 
@@ -188,9 +196,11 @@ class CLIBehaviorTests(unittest.TestCase):
             ],
         }
 
-        with patch("doomdeck.application.release_assets.request_github_json", return_value=release):
-            with self.assertRaisesRegex(DoomDeckError, "assets\\.0\\.browser_download_url"):
-                fetch_linux_release_asset("ZDoom/UZDoom", False, logging.getLogger("test"), "test-agent")
+        with (
+            patch("doomdeck.application.release_assets.request_github_json", return_value=release),
+            self.assertRaisesRegex(DoomDeckError, "assets\\.0\\.browser_download_url"),
+        ):
+            fetch_linux_release_asset("ZDoom/UZDoom", False, logging.getLogger("test"), "test-agent")
 
     def test_release_asset_selection_rejects_non_list_assets(self) -> None:
         release = {
@@ -201,9 +211,11 @@ class CLIBehaviorTests(unittest.TestCase):
             },
         }
 
-        with patch("doomdeck.application.release_assets.request_github_json", return_value=release):
-            with self.assertRaisesRegex(DoomDeckError, "assets"):
-                fetch_linux_release_asset("ZDoom/UZDoom", False, logging.getLogger("test"), "test-agent")
+        with (
+            patch("doomdeck.application.release_assets.request_github_json", return_value=release),
+            self.assertRaisesRegex(DoomDeckError, "assets"),
+        ):
+            fetch_linux_release_asset("ZDoom/UZDoom", False, logging.getLogger("test"), "test-agent")
 
     def test_windows_release_asset_selection_prefers_x86_64_zip_over_appimage_and_legacy(self) -> None:
         release = {

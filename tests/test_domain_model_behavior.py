@@ -6,10 +6,15 @@ from pathlib import Path
 import pytest
 
 from doomdeck.application.presets import build_preset_manifest
-from doomdeck.domain.models import DoomDeckError
-from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, InstalledModMetadata, ModSource
-from doomdeck.domain.paths import build_dirs
 from doomdeck.domain.downloads import DownloadPolicy, DownloadVerification
+from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.mods import (
+    BRUTAL_DOOM_MOD,
+    PROJECT_BRUTALITY_MOD,
+    InstalledModMetadata,
+    ModSource,
+)
+from doomdeck.domain.paths import build_dirs
 
 
 def test_managed_mods_define_canonical_aliases_and_metadata_paths(tmp_path) -> None:

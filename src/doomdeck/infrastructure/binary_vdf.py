@@ -8,7 +8,6 @@ from typing import Any
 
 from doomdeck.domain.models import DoomDeckError
 
-
 # Binary VDF value type bytes used by Steam shortcuts.vdf.
 BKV_OBJECT = 0x00
 BKV_STRING = 0x01

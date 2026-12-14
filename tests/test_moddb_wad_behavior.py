@@ -10,9 +10,9 @@ import pytest
 from doomdeck.application.moddb_wads import install_moddb_wad_archive
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure.moddb import (
-    BrutalDoomSelectionPolicy,
     BRUTAL_DOOM_DOWNLOADS_URL,
     BRUTAL_DOOM_MODDB_URL,
+    BrutalDoomSelectionPolicy,
     ModDBPageCandidate,
     extract_moddb_download_link,
     select_brutal_doom_download,

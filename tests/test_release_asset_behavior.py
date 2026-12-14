@@ -2,9 +2,15 @@ from __future__ import annotations
 
 import pytest
 
-from doomdeck.application.release_assets import select_linux_appimage_release_asset, select_windows_zip_release_asset
+from doomdeck.application.release_assets import (
+    select_linux_appimage_release_asset,
+    select_windows_zip_release_asset,
+)
 from doomdeck.domain.models import DoomDeckError
-from doomdeck.infrastructure.github_api import GitHubReleaseAssetPayload, GitHubReleasePayload
+from doomdeck.infrastructure.github_api import (
+    GitHubReleaseAssetPayload,
+    GitHubReleasePayload,
+)
 
 
 def test_linux_release_asset_policy_prefers_current_x86_64_appimage() -> None:

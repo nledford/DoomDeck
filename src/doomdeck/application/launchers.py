@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from doomdeck.application.content_groups import build_content_group_document
 from doomdeck.application.doomrunner import doomrunner_options_paths
@@ -17,7 +17,7 @@ def shell_quote(value: str) -> str:
     return "'" + value.replace("'", "'\\''") + "'"
 
 
-def generate_preset_manifest(dirs: Dirs, brutal_path: Optional[Path], project_brutality_path: Optional[Path]) -> dict[str, Any]:
+def generate_preset_manifest(dirs: Dirs, brutal_path: Path | None, project_brutality_path: Path | None) -> dict[str, Any]:
     return build_preset_manifest(dirs, brutal_path, project_brutality_path)
 
 
@@ -54,8 +54,8 @@ def remove_stale_generated_launchers(dirs: Dirs, keep_launchers: set[Path], dry_
 
 def write_launchers_and_manifest(
     dirs: Dirs,
-    brutal_path: Optional[Path],
-    project_brutality_path: Optional[Path],
+    brutal_path: Path | None,
+    project_brutality_path: Path | None,
     dry_run: bool,
     logger: logging.Logger,
 ) -> dict[str, Any]:

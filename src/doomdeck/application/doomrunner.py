@@ -5,9 +5,9 @@ import dataclasses
 import json
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Callable, cast
+from typing import Any, cast
 
 from doomdeck.application.proton import proton_windows_path
 from doomdeck.application.wads import find_managed_iwad

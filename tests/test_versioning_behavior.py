@@ -6,8 +6,9 @@ import unittest
 from pathlib import Path
 from typing import Any, cast
 
-import doomdeck
 import yaml
+
+import doomdeck
 
 if sys.version_info >= (3, 11):
     import tomllib
