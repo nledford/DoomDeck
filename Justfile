@@ -56,6 +56,16 @@ ty-check:
 installer-check:
     sh -n install.sh
 
+# Lint the installer shell script as POSIX sh.
+[group("check")]
+installer-lint:
+    {{ uv }} tool run --from shellcheck-py==0.11.0.1 shellcheck -s sh install.sh
+
+# Lint GitHub Actions workflows.
+[group("check")]
+actionlint:
+    {{ uv }} tool run --from actionlint-py==1.7.12.25 actionlint .github/workflows/*.yml
+
 # Verify the checked-in runtime dependency export matches uv.lock.
 [group("check")]
 runtime-lock-check:
@@ -63,7 +73,7 @@ runtime-lock-check:
 
 # Run the standard local verification set.
 [group("check")]
-check: just-check installer-check runtime-lock-check pycompile ruff-check ty-check test cli-help module-help legacy-help
+check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check test cli-help module-help legacy-help
 
 # Report cyclomatic complexity.
 [group("analysis")]

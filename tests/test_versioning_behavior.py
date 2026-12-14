@@ -119,7 +119,7 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertIn("radon mi src tests -n C", justfile)
         self.assertNotIn("radon mi src tests -s -n D", justfile)
         self.assertIn(
-            "check: just-check installer-check runtime-lock-check pycompile ruff-check ty-check test",
+            "check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check test",
             justfile,
         )
 
@@ -159,17 +159,9 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("contents: read", workflow)
         self.assertIn("contents: write", workflow)
-        self.assertEqual(
-            workflow_data["jobs"]["test"]["strategy"]["matrix"]["python-version"],
-            ["3.10", "3.11", "3.12", "3.13", "3.14"],
-        )
-        self.assertIn("uv python install ${{ matrix.python-version }}", workflow)
-        self.assertIn("uv run pytest", workflow)
-        self.assertIn("uv run ruff check .", workflow)
-        self.assertIn("uv run ty check", workflow)
-        self.assertIn("uv export --frozen --no-dev --no-emit-project", workflow)
-        self.assertIn("diff -u requirements-runtime.lock", workflow)
-        self.assertIn("uv build --clear", workflow)
+        self.assertEqual(workflow_data["jobs"]["test"]["uses"], "./.github/workflows/checks.yml")
+        self.assertEqual(workflow_data["jobs"]["test"]["with"]["fetch-depth"], "0")
+        self.assertEqual(workflow_data["jobs"]["release"]["needs"], "test")
         self.assertIn("uv run semantic-release version", workflow)
         self.assertIn("git merge-base --is-ancestor", workflow)
         self.assertIn("semantic-release version --patch --print", workflow)
@@ -178,6 +170,37 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertIn("GH_TOKEN: ${{ github.token }}", workflow)
         self.assertIn("GIT_COMMIT_AUTHOR: github-actions[bot]", workflow)
         self.assertNotIn("pypi", workflow.lower())
+
+    def test_reusable_checks_workflow_runs_just_recipes_on_every_supported_python(self) -> None:
+        checks_path = PROJECT_ROOT / ".github" / "workflows" / "checks.yml"
+        workflow = checks_path.read_text(encoding="utf-8")
+        checks = cast(dict[str, Any], yaml.load(workflow, Loader=yaml.BaseLoader))
+        test_job = checks["jobs"]["test"]
+        static_runs = [step.get("run", "") for step in checks["jobs"]["static"]["steps"]]
+        test_runs = [step.get("run", "") for step in test_job["steps"]]
+
+        self.assertIn("workflow_call", checks["on"])
+        self.assertEqual(
+            test_job["strategy"]["matrix"]["python-version"],
+            ["3.10", "3.11", "3.12", "3.13", "3.14"],
+        )
+        self.assertEqual(test_job["env"]["UV_PYTHON"], "${{ matrix.python-version }}")
+        for recipe in (
+            "just just-check",
+            "just runtime-lock-check",
+            "just pycompile",
+            "just ruff-check",
+            "just ty-check",
+            "just installer-check",
+            "just installer-lint",
+            "just actionlint",
+        ):
+            self.assertIn(recipe, static_runs)
+        self.assertIn("just test", test_runs)
+        self.assertIn("just cli-help module-help legacy-help", test_runs)
+        self.assertIn("just build", test_runs)
+        self.assertEqual(checks["jobs"]["ci-passed"]["name"], "CI passed")
+        self.assertEqual(checks["jobs"]["ci-passed"]["needs"], ["static", "test"])
 
 
 if __name__ == "__main__":
