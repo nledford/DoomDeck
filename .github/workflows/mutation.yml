@@ -1,0 +1,60 @@
+name: Mutation testing
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Mutation (full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      UV_PYTHON: "3.14"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Sync dependencies
+        run: uv sync --locked --dev
+
+      - name: Run mutation testing
+        run: just mutation
+
+      - name: Check survivors against mutation-equivalents.txt
+        run: |
+          uv run mutmut results > mutmut-results.txt
+          status=0
+          uv run python scripts/check_mutation_survivors.py check --results mutmut-results.txt > mutation-check.txt || status=$?
+          cat mutation-check.txt
+          { echo "## Mutation survivors"; echo '```'; cat mutation-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Upload mutmut results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutmut-results
+          path: |
+            mutmut-results.txt
+            mutation-check.txt
+          if-no-files-found: warn

@@ -1,0 +1,52 @@
+name: Mutation testing (pull request)
+
+on:
+  pull_request:
+    branches: ["master"]
+    paths:
+      - "src/doomdeck/domain/**"
+      - "tests/**"
+      - "pyproject.toml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Mutation (changed modules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      UV_PYTHON: "3.14"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Sync dependencies
+        run: uv sync --locked --dev
+
+      - name: Mutate changed domain modules
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          status=0
+          just mutation-diff "origin/$BASE_REF" > mutation-diff.txt 2>&1 || status=$?
+          cat mutation-diff.txt
+          { echo "## Mutation (changed modules)"; echo '```'; { grep -v $'\r' mutation-diff.txt || true; }; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

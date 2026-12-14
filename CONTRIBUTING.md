@@ -75,14 +75,14 @@ just analysis
 
 Property-based tests use [Hypothesis](https://hypothesis.readthedocs.io/) and live in `tests/test_*_properties.py`. Use them for invariants over broad input spaces, such as parser round-trips, path mappings, and archive path safety; use parametrized examples for finite cases. `tests/conftest.py` loads a derandomized `ci` profile, so every run checks the same examples. Set `HYPOTHESIS_PROFILE=explore` for a longer randomized search, and turn any failure it finds into an explicit regression example.
 
-Mutation testing with [mutmut](https://github.com/boxed/mutmut) covers the domain rules in `src/doomdeck/domain/`. A run takes a few minutes, so it is not part of `just check` or CI. Run it and list the surviving mutants with:
+Mutation testing with [mutmut](https://github.com/boxed/mutmut) covers the domain rules in `src/doomdeck/domain/`. A full run takes a few minutes, so it is not part of `just check` or the required CI check. Run it and compare the survivors with the known equivalents with:
 
 ```bash
 just mutation
-just mutation-results
+just mutation-check
 ```
 
-`uv run mutmut show <name>` prints the diff of one mutant, and `uv run mutmut browse` opens an interactive view. Kill a surviving mutant with a behavior test that asserts an observable result, such as a return value, a parsed value, or a `DoomDeckError` message. Leave a mutant only when it is equivalent to the original code, and list each one with its reason in the PR. mutmut keeps its cache in `mutants/` and reruns only mutants affected by changes; delete that directory to force a full run. The `[tool.mutmut]` section in `pyproject.toml` sets the mutated paths and the repository files copied next to the tests.
+`uv run mutmut show <name>` prints the diff of one mutant, and `uv run mutmut browse` opens an interactive view. Kill a surviving mutant with a behavior test that asserts an observable result, such as a return value, a parsed value, or a `DoomDeckError` message. Leave a mutant only when it is equivalent to the original code: add its exact name to `mutation-equivalents.txt` with a `#` comment that gives the reason, and give the same reason in the PR. `just mutation-check` fails on any survived, suspicious, timed-out, or untested mutant missing from that file, and on entries in the file that no longer survive. `just mutation-results` lists every survivor. mutmut keeps its cache in `mutants/` and reruns only mutants affected by changes; delete that directory to force a full run. `just mutation-diff` mutates only the domain modules changed since `origin/master`, including uncommitted edits, and checks their survivors; pass another base ref if needed. CI runs the full set weekly (the `Mutation testing` workflow) and fails on new survivors, and runs `just mutation-diff` on pull requests that change `src/doomdeck/domain/`, `tests/`, or `pyproject.toml` (the `Mutation (changed modules)` job). Neither is a required check. The `[tool.mutmut]` section in `pyproject.toml` sets the mutated paths and the repository files copied next to the tests.
 
 For GitHub Actions workflow changes, run:
 

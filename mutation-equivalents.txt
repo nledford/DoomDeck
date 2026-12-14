@@ -1,0 +1,20 @@
+# Surviving mutmut mutants that are equivalent: no valid input can tell them apart
+# from the original code. `just mutation-check` fails on any other survivor and on
+# entries here that no longer survive. One exact mutant name per line; give the reason
+# in a `#` comment above it and in the PR that adds it.
+
+# The str() result goes to a misspelled attribute, so the field keeps its value; the
+# value is already a str, so str() would not change it.
+doomdeck.domain.doomrunner.xǁDoomRunnerPresetǁ__post_init____mutmut_61
+doomdeck.domain.doomrunner.xǁDoomRunnerPresetǁ__post_init____mutmut_62
+doomdeck.domain.doomrunner.xǁDoomRunnerOptionsǁ__post_init____mutmut_94
+doomdeck.domain.doomrunner.xǁDoomRunnerOptionsǁ__post_init____mutmut_95
+
+# Drops schema=schema; the schema was already checked to equal the field default.
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_90
+
+# split(None) vs split(" ") on text already collapsed to single spaces.
+doomdeck.domain.wads.x_clean_pwad_filename__mutmut_31
+
+# str(path) vs str(None) for a key; on Linux str(path) equals path.as_posix(), the next key.
+doomdeck.domain.wads.x__override_keys__mutmut_2
