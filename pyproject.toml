@@ -55,6 +55,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "deptry>=0.25.1",
+    "freezegun>=1.5.5",
     "pip-audit>=2.10.0",
     "pytest>=9.0.3",
     "pytest-bdd>=8.1.0",
