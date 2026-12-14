@@ -64,6 +64,28 @@ Prove "done" with command output. Before saying a change is done, fixed, or gree
 - Prefer the standard library and existing project patterns. Use explicit exceptions for expected failures and preserve actionable error context; don't catch broad exceptions just to hide errors.
 - Use `pathlib.Path` for filesystem paths and context managers for files, archives, and other resources. Keep domain rules separate from I/O where practical.
 
+## How to work: BDD, DDD and TDD
+
+Follow all three where possible. A deviation needs a stated reason in the pull request.
+
+Behavior first (BDD):
+
+- Every new user-visible behavior starts as a Given/When/Then scenario in `features/*.feature`, before any test or code for it, with step definitions in `tests/bdd/`.
+- Write scenarios in the user's terms (commands, the managed folder, presets, the Steam shortcut, Doom Runner), never module, function, or file-format names.
+
+Domain first (DDD):
+
+- Use the terms in the glossary in CONTRIBUTING.md exactly, in code, tests, scenarios, and docs. Add a new domain term to the glossary first.
+- Rules and invariants live in `domain/` on the type that owns them, not in CLI handlers or infrastructure adapters.
+- Parse outside input (arguments, JSON and VDF files, HTTP responses, archive members) into typed values once, where it enters; inner layers take those types, never raw dicts or strings. A type that cannot hold an invalid value beats a check plus its test.
+- Keep the dependency rule enforced by `just architecture-check`: imports point inward, and `domain/` does no process, network, or filesystem I/O.
+
+Test first (TDD):
+
+- No production code without a failing test that requires it: red, green, refactor.
+- A bug fix starts with a regression test that reproduces the bug. In a pull request that changes behavior, make the first commit a `test:` commit whose tests fail at run time (not at import), then add the implementation commits. Refactors with no behavior change, docs, and build configuration are exempt.
+- Test doubles replace external boundaries only (Steam files, network, processes, hardware probes); never mock domain behavior.
+
 ## Testing
 
 - Choose the smallest test level that proves the behavior: unit tests for isolated rules and boundary cases; integration tests for cooperating components, filesystem operations, and external-format boundaries; BDD scenarios for important user workflows.
