@@ -14,6 +14,7 @@ Use `uv sync --dev` to prepare the development environment. `just --list` lists 
 | Coverage, complexity, dependency audit and analysis | `just analysis` |
 | Coverage of lines changed on a branch | `just diff-coverage` (pass another base ref if needed) |
 | Stricter quality gates | `just quality` |
+| Mutation testing of `src/doomdeck/domain/` and its survivors (takes minutes; not in `just check`) | `just mutation`, then `just mutation-results` |
 | Preview an install without downloads or Steam shortcut changes | `just install-plan` |
 | GitHub Actions workflow changes | `just actionlint` |
 
@@ -68,8 +69,8 @@ Prove "done" with command output. Before saying a change is done, fixed, or gree
 - A bug fix needs a regression test that fails for the reported failure. Cover relevant success, failure, and security boundaries; use temporary directories and deterministic fixtures instead of real user data or network services.
 - Use golden files only when the exact serialized output is a meaningful contract. Review changes to expected output against that contract; don't regenerate snapshots just to make tests pass.
 - Use parametrized examples for finite cases. Use Hypothesis property tests (`tests/test_*_properties.py`) for invariants over broad input spaces, such as parsing, round-trips, and path safety. Constrain strategies to inputs the code defines, keep the default derandomized profile from `tests/conftest.py`, and add a found counterexample as an explicit regression test.
-- Mutation testing can expose missing assertions, but no mutation-testing tool or gate is currently configured. Do not claim mutation coverage without running it; discuss tool or CI changes separately.
 - `just coverage` reports line and branch coverage, and `just diff-coverage` reports coverage of the lines a branch changes against `origin/master`. There is no configured coverage threshold. Use uncovered changed lines and branches to find missing cases, not as a substitute for meaningful assertions or a reason to weaken tests.
+- Mutation testing uses mutmut on `src/doomdeck/domain/`, configured under `[tool.mutmut]` in `pyproject.toml`. `just mutation` runs it and `just mutation-results` lists the survivors; `uv run mutmut show <name>` prints a mutant's diff. It is not part of `just check`, and CI does not run it; discuss CI or scope changes separately. Kill each survivor with a behavior test that asserts an observable result. Leave a mutant only if it is equivalent (no valid input can tell it apart from the original code), and list each one with its reason in the PR. Do not claim mutation results without running it.
 
 ## Safety and behavior
 
