@@ -12,6 +12,7 @@ Use `uv sync --dev` to prepare the development environment. `just --list` lists 
 | Standard local checks and full suite | `just check` |
 | Packaging-sensitive changes | `just package-check` |
 | Coverage, complexity, dependency audit and analysis | `just analysis` |
+| Coverage of lines changed on a branch | `just diff-coverage` (pass another base ref if needed) |
 | Stricter quality gates | `just quality` |
 | Preview an install without downloads or Steam shortcut changes | `just install-plan` |
 | GitHub Actions workflow changes | `actionlint .github/workflows/*.yml` |
@@ -68,7 +69,7 @@ Prove "done" with command output. Before saying a change is done, fixed, or gree
 - Use golden files only when the exact serialized output is a meaningful contract. Review changes to expected output against that contract; don't regenerate snapshots just to make tests pass.
 - Use parametrized examples for finite cases. Property-based tests are useful for broad input spaces and invariants such as parsing and round-trips; keep them reproducible, and discuss adding a dependency before introducing one.
 - Mutation testing can expose missing assertions, but no mutation-testing tool or gate is currently configured. Do not claim mutation coverage without running it; discuss tool or CI changes separately.
-- `just coverage` reports coverage; there is no configured coverage threshold. Use uncovered lines to find missing cases, not as a substitute for meaningful assertions or a reason to weaken tests.
+- `just coverage` reports line and branch coverage, and `just diff-coverage` reports coverage of the lines a branch changes against `origin/master`. There is no configured coverage threshold. Use uncovered changed lines and branches to find missing cases, not as a substitute for meaningful assertions or a reason to weaken tests.
 
 ## Safety and behavior
 
