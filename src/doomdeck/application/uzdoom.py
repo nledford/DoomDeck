@@ -5,11 +5,11 @@ import logging
 from pathlib import Path
 
 from doomdeck.application.control_mapping import build_uzdoom_control_profiles
+from doomdeck.application.ports import Workspace
 from doomdeck.domain.control_mapping import SourcePortControlProfile
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.proton import proton_windows_path
-from doomdeck.infrastructure.files import atomic_write_text, backup_path
 
 # These are the exact video commands emitted in the original generated autoexec.
 _LEGACY_VIDEO = {
@@ -162,7 +162,7 @@ def _apply_graphics(text: str, graphics: GraphicsSettings, fields: set[str] | No
 
 
 def write_uzdoom_configs(
-    dirs: Dirs, dry_run: bool, logger: logging.Logger, deck: bool = True, *,
+    dirs: Dirs, workspace: Workspace, logger: logging.Logger, deck: bool = True, *,
     graphics: GraphicsSettings | None = None, apply_graphics: bool = False,
     graphics_fields: set[str] | None = None,
 ) -> None:
@@ -175,16 +175,16 @@ def write_uzdoom_configs(
             old = autoexec_path.read_text(encoding="utf-8")
             new = _migrate_autoexec(old)
             if new != old:
-                backup_path(autoexec_path, dirs.backups, dry_run, logger, label=f"{profile.directory_name}-autoexec.cfg")
-                atomic_write_text(autoexec_path, new, dry_run, logger)
+                workspace.backup(autoexec_path, label=f"{profile.directory_name}-autoexec.cfg")
+                workspace.write_text(autoexec_path, new)
         else:
-            atomic_write_text(autoexec_path, build_uzdoom_autoexec(profile, deck), dry_run, logger)
+            workspace.write_text(autoexec_path, build_uzdoom_autoexec(profile, deck))
         if ini_path.exists():
             if apply_graphics:
                 old = ini_path.read_text(encoding="utf-8")
                 new = _apply_graphics(old, settings, graphics_fields)
                 if new != old:
-                    backup_path(ini_path, dirs.backups, dry_run, logger, label=f"{profile.directory_name}-uzdoom.ini")
-                    atomic_write_text(ini_path, new, dry_run, logger)
+                    workspace.backup(ini_path, label=f"{profile.directory_name}-uzdoom.ini")
+                    workspace.write_text(ini_path, new)
         else:
-            atomic_write_text(ini_path, build_uzdoom_ini(deck, iwads=dirs.iwads, graphics=settings), dry_run, logger)
+            workspace.write_text(ini_path, build_uzdoom_ini(deck, iwads=dirs.iwads, graphics=settings))

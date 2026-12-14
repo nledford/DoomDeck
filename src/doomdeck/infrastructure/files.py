@@ -1,14 +1,16 @@
-"""Filesystem mutation helpers used by application services and CLI commands."""
+"""Filesystem workspace adapters and file comparison helpers."""
 from __future__ import annotations
 
-import datetime as _dt
+import datetime
 import hashlib
 import logging
 import os
 import shutil
-import stat
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+
+from doomdeck.domain.timestamps import second_stamp
 
 
 def sha256_file(path: Path) -> str:
@@ -17,50 +19,6 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def now_stamp() -> str:
-    return _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-
-
-def ensure_dir(path: Path, dry_run: bool, logger: logging.Logger) -> None:
-    if path.exists():
-        return
-    logger.info("Create directory: %s", path)
-    if not dry_run:
-        path.mkdir(parents=True, exist_ok=True)
-
-
-def atomic_write_text(path: Path, content: str, dry_run: bool, logger: logging.Logger, mode: int = 0o644) -> None:
-    logger.info("Write file: %s", path)
-    if dry_run:
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=str(path.parent), delete=False) as tmp:
-        tmp.write(content)
-        tmp_path = Path(tmp.name)
-    os.chmod(tmp_path, mode)
-    tmp_path.replace(path)
-
-
-def atomic_write_bytes(path: Path, content: bytes, dry_run: bool, logger: logging.Logger, mode: int = 0o644) -> None:
-    logger.info("Write file: %s", path)
-    if dry_run:
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("wb", dir=str(path.parent), delete=False) as tmp:
-        tmp.write(content)
-        tmp_path = Path(tmp.name)
-    os.chmod(tmp_path, mode)
-    tmp_path.replace(path)
-
-
-def make_executable(path: Path, dry_run: bool, logger: logging.Logger) -> None:
-    logger.info("Mark executable: %s", path)
-    if dry_run:
-        return
-    current = path.stat().st_mode
-    path.chmod(current | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
 def files_equal(a: Path, b: Path) -> bool:
@@ -83,31 +41,90 @@ def backup_destination(backups_dir: Path, label: str, stamp: str) -> Path:
         index += 1
 
 
-def backup_path(path: Path, backups_dir: Path, dry_run: bool, logger: logging.Logger, label: str | None = None) -> Path | None:
-    if not path.exists():
-        return None
-    label_text = label or path.name
-    dest = backup_destination(backups_dir, label_text, now_stamp())
-    logger.info("Back up %s -> %s", path, dest)
-    if dry_run:
+class FileWorkspace:
+    """Log and apply filesystem changes under the user's managed paths."""
+
+    def __init__(self, backups_dir: Path, logger: logging.Logger, now: Callable[[], datetime.datetime]) -> None:
+        self.backups_dir = backups_dir
+        self.logger = logger
+        self.now = now
+
+    def ensure_dir(self, path: Path) -> None:
+        if path.exists():
+            return
+        self.logger.info("Create directory: %s", path)
+        self._make_dir(path)
+
+    def write_text(self, path: Path, content: str, mode: int = 0o644) -> None:
+        self.logger.info("Write file: %s", path)
+        self._write(path, content, mode)
+
+    def write_bytes(self, path: Path, content: bytes, mode: int = 0o644) -> None:
+        self.logger.info("Write file: %s", path)
+        self._write(path, content, mode)
+
+    def backup(self, path: Path, label: str | None = None) -> Path | None:
+        if not path.exists():
+            return None
+        dest = backup_destination(self.backups_dir, label or path.name, second_stamp(self.now()))
+        self.logger.info("Back up %s -> %s", path, dest)
+        self._copy_for_backup(path, dest)
         return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if path.is_dir():
-        shutil.copytree(path, dest, symlinks=True)
-    else:
-        shutil.copy2(path, dest)
-    return dest
 
-
-def replace_file_safely(src: Path, dest: Path, backups_dir: Path, dry_run: bool, logger: logging.Logger) -> None:
-    if dest.exists() and files_equal(src, dest):
-        logger.info("Already current: %s", dest)
-        make_executable(dest, dry_run, logger)
-        return
-    if dest.exists():
-        backup_path(dest, backups_dir, dry_run, logger, label=dest.name)
-    logger.info("Install file: %s -> %s", src, dest)
-    if not dry_run:
+    def copy_file(self, src: Path, dest: Path) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
-    make_executable(dest, dry_run, logger)
+
+    def remove(self, path: Path) -> None:
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+
+    def apply_change(self, change: Callable[[], None]) -> None:
+        change()
+
+    def _make_dir(self, path: Path) -> None:
+        path.mkdir(parents=True, exist_ok=True)
+
+    def _write(self, path: Path, content: str | bytes, mode: int) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, str):
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=str(path.parent), delete=False) as text_tmp:
+                text_tmp.write(content)
+                tmp_path = Path(text_tmp.name)
+        else:
+            with tempfile.NamedTemporaryFile("wb", dir=str(path.parent), delete=False) as tmp:
+                tmp.write(content)
+                tmp_path = Path(tmp.name)
+        os.chmod(tmp_path, mode)
+        tmp_path.replace(path)
+
+    def _copy_for_backup(self, path: Path, dest: Path) -> None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_dir():
+            shutil.copytree(path, dest, symlinks=True)
+        else:
+            shutil.copy2(path, dest)
+
+
+class DryRunWorkspace(FileWorkspace):
+    """Log the same filesystem changes as FileWorkspace without making them."""
+
+    def copy_file(self, src: Path, dest: Path) -> None:
+        return None
+
+    def remove(self, path: Path) -> None:
+        return None
+
+    def apply_change(self, change: Callable[[], None]) -> None:
+        return None
+
+    def _make_dir(self, path: Path) -> None:
+        return None
+
+    def _write(self, path: Path, content: str | bytes, mode: int) -> None:
+        return None
+
+    def _copy_for_backup(self, path: Path, dest: Path) -> None:
+        return None

@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from fakes import file_workspace
 from typing_extensions import Self
 
 from doomdeck.application.mod_resolution import ModRequest, resolve_managed_mod
@@ -171,8 +172,8 @@ def test_moddb_workflows_validate_mirror_redirects(tmp_path: Path, workflow: str
 
     def install():
         if workflow == "brutal":
-            return resolve_managed_mod(BRUTAL_DOOM_MOD, ModRequest(), dirs, logging.getLogger("test"), user_agent="test-agent")
-        return install_moddb_wad_urls([selected.page_url], dirs.downloads, dirs.pwads, dirs.backups, False, logging.getLogger("test"))
+            return resolve_managed_mod(BRUTAL_DOOM_MOD, ModRequest(), dirs, file_workspace(dirs.backups), logging.getLogger("test"), user_agent="test-agent")
+        return install_moddb_wad_urls([selected.page_url], dirs.downloads, dirs.pwads, file_workspace(dirs.backups), logging.getLogger("test"), dry_run=False)
 
     with patch(selection, return_value=selected), patch("doomdeck.infrastructure.downloads._open_url", side_effect=open_mirror):
         if allowed:

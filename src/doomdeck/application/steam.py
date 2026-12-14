@@ -11,13 +11,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
+from doomdeck.application.ports import Workspace
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF, BKVValue
-from doomdeck.infrastructure.files import (
-    atomic_write_bytes,
-    atomic_write_text,
-    backup_path,
-)
 from doomdeck.infrastructure.processes import is_process_running
 from doomdeck.infrastructure.steam_compat import (
     compat_mapping_key,
@@ -40,6 +36,7 @@ DOOMDECK_PRESET_SHORTCUT_PREFIX = "DoomDeck - "
 
 @dataclasses.dataclass(frozen=True)
 class SteamShortcutSettings:
+    # A dry run does not ask Steam to shut down; file writes go through the Workspace.
     dry_run: bool
     allow_steam_running: bool = False
     shutdown_steam: bool = False
@@ -82,6 +79,7 @@ def add_or_update_doomrunner_shortcut(
     shortcuts_path: Path,
     dirs: Dirs,
     settings: SteamShortcutSettings,
+    workspace: Workspace,
     logger: logging.Logger,
     *,
     process_detector: ProcessDetector = is_process_running,
@@ -92,8 +90,8 @@ def add_or_update_doomrunner_shortcut(
         DOOMRUNNER_SHORTCUT_NAME,
         dirs.doomrunner / "DoomRunner.exe",
         dirs.doomrunner,
-        dirs,
         settings,
+        workspace,
         logger,
         process_detector=process_detector,
         steam_shutdown=steam_shutdown,
@@ -106,8 +104,8 @@ def add_or_update_steam_shortcut(
     appname: str,
     exe: Path,
     start_dir: Path,
-    dirs: Dirs,
     settings: SteamShortcutSettings,
+    workspace: Workspace,
     logger: logging.Logger,
     launch_options: str = "",
     match_exe: bool = True,
@@ -127,9 +125,8 @@ def add_or_update_steam_shortcut(
         else:
             logger.warning("Steam appears to be running; modifying Steam shortcut and compatibility files anyway because --allow-steam-running was set")
 
-    shortcuts_path.parent.mkdir(parents=True, exist_ok=True)
     if shortcuts_path.exists():
-        backup_path(shortcuts_path, dirs.backups, settings.dry_run, logger, label="shortcuts.vdf")
+        workspace.backup(shortcuts_path, label="shortcuts.vdf")
     root = load_shortcuts(shortcuts_path)
     result = upsert_shortcut(root, appname, exe, start_dir, tags=["Doom", "Tools"], launch_options=launch_options, match_exe=match_exe)
     if result.created:
@@ -140,9 +137,9 @@ def add_or_update_steam_shortcut(
         removed = _remove_extra_doomdeck_shortcuts(root, keep_key=result.key)
         if removed:
             logger.info("Remove extra DoomDeck-managed Steam shortcuts: %s", ", ".join(removed))
-    atomic_write_bytes(shortcuts_path, BinaryVDF.dumps(root), settings.dry_run, logger)
+    workspace.write_bytes(shortcuts_path, BinaryVDF.dumps(root))
     if settings.proton_compat_tool:
-        add_or_update_steam_compat_mapping(shortcuts_path.parent / "localconfig.vdf", result.appid, settings.proton_compat_tool, dirs, settings, logger)
+        add_or_update_steam_compat_mapping(shortcuts_path.parent / "localconfig.vdf", result.appid, settings.proton_compat_tool, workspace, logger)
     return result.appid
 
 
@@ -164,13 +161,12 @@ def add_or_update_steam_compat_mapping(
     localconfig_path: Path,
     appid: int,
     compat_tool: str,
-    dirs: Dirs,
-    settings: SteamShortcutSettings,
+    workspace: Workspace,
     logger: logging.Logger,
 ) -> None:
     if localconfig_path.exists():
-        backup_path(localconfig_path, dirs.backups, settings.dry_run, logger, label="localconfig.vdf")
+        workspace.backup(localconfig_path, label="localconfig.vdf")
     logger.info("Set Steam compatibility tool for appid %s to %s in %s", appid, compat_tool, localconfig_path)
     root = load_text_vdf(localconfig_path)
     set_compat_tool_mapping(root, appid, compat_tool)
-    atomic_write_text(localconfig_path, dumps_text_vdf(root), settings.dry_run, logger)
+    workspace.write_text(localconfig_path, dumps_text_vdf(root))

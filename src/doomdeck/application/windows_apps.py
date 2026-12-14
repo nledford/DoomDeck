@@ -5,13 +5,12 @@ import logging
 import shutil
 from pathlib import Path
 
-from doomdeck.application.ports import Clock
+from doomdeck.application.ports import Clock, Workspace
 from doomdeck.application.release_assets import fetch_windows_release_asset
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.timestamps import unique_stamp
 from doomdeck.infrastructure.archives import safe_extract_zip
 from doomdeck.infrastructure.downloads import download_url
-from doomdeck.infrastructure.files import backup_path
 from doomdeck.infrastructure.github_api import GITHUB_RELEASE_ASSET_HOSTS
 from doomdeck.infrastructure.moddb import safe_download_name
 
@@ -23,11 +22,11 @@ def install_windows_app_from_github(
     *,
     explicit_url: str | None,
     downloads_dir: Path,
-    backups_dir: Path,
     skip_downloads: bool,
     force_download: bool,
     dry_run: bool,
     user_agent: str,
+    workspace: Workspace,
     logger: logging.Logger,
     clock: Clock,
 ) -> Path | None:
@@ -64,9 +63,7 @@ def install_windows_app_from_github(
         expected_sha256=expected_sha256,
         user_agent=user_agent,
     )
-    if dry_run:
-        return exe_path
-    install_windows_app_archive(downloaded, target_dir, expected_exe, backups_dir, logger, clock)
+    workspace.apply_change(lambda: install_windows_app_archive(downloaded, target_dir, expected_exe, workspace, logger, clock))
     return exe_path
 
 
@@ -74,7 +71,7 @@ def install_windows_app_archive(
     archive_path: Path,
     target_dir: Path,
     expected_exe: str,
-    backups_dir: Path,
+    workspace: Workspace,
     logger: logging.Logger,
     clock: Clock,
 ) -> None:
@@ -88,11 +85,8 @@ def install_windows_app_archive(
         if not exe_path.exists():
             raise DoomDeckError(f"Windows archive did not contain expected executable {expected_exe}: {archive_path}")
         if target_dir.exists() or target_dir.is_symlink():
-            backup_path(target_dir, backups_dir, dry_run=False, logger=logger, label=target_dir.name)
-            if target_dir.is_dir() and not target_dir.is_symlink():
-                shutil.rmtree(target_dir)
-            else:
-                target_dir.unlink()
+            workspace.backup(target_dir, label=target_dir.name)
+            workspace.remove(target_dir)
         target_dir.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(temp_dir), str(target_dir))
     except Exception:

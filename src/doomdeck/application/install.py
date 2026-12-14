@@ -32,7 +32,7 @@ from doomdeck.application.mod_resolution import (
     resolve_managed_mod,
 )
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
-from doomdeck.application.ports import Clock
+from doomdeck.application.ports import Clock, Workspace
 from doomdeck.application.steam import (
     SteamShortcutSettings,
     add_or_update_doomrunner_shortcut,
@@ -51,7 +51,6 @@ from doomdeck.domain.device import DeviceProfile
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo, ValidationItem
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
 from doomdeck.domain.paths import all_managed_dirs
-from doomdeck.infrastructure.files import atomic_write_text, ensure_dir
 from doomdeck.infrastructure.moddb import BRUTAL_DOOM_MODDB_URL
 
 
@@ -184,6 +183,7 @@ def run_install(
     *,
     user_agent: str,
     steamos_detector: SteamOSDetector,
+    workspace: Workspace,
     clock: Clock,
 ) -> list[ValidationItem]:
     dirs = environment.dirs
@@ -195,7 +195,7 @@ def run_install(
     if not environment.steamos_ok and not environment.steamos_msg.startswith("Linux detected,"):
         logger.warning("Environment warning: %s", environment.steamos_msg)
     for directory in all_managed_dirs(dirs):
-        ensure_dir(directory, dry_run, logger)
+        workspace.ensure_dir(directory)
 
     for repo, target_dir, expected_exe, explicit_url in (
         ("Youda008/DoomRunner", dirs.doomrunner, "DoomRunner.exe", request.doomrunner_asset_url),
@@ -207,52 +207,47 @@ def run_install(
             expected_exe,
             explicit_url=explicit_url,
             downloads_dir=dirs.downloads,
-            backups_dir=dirs.backups,
             skip_downloads=request.skip_downloads,
             force_download=request.force_download,
             dry_run=dry_run,
             user_agent=user_agent,
+            workspace=workspace,
             logger=logger,
             clock=clock,
         )
-    atomic_write_text(
-        dirs.configs / "device.json",
-        json.dumps({"mode": device.mode, "evidence": device.evidence}, indent=2) + "\n",
-        dry_run,
-        logger,
-    )
-    atomic_write_text(dirs.configs / "graphics.json", graphics_state_json(graphics), dry_run, logger)
+    workspace.write_text(dirs.configs / "device.json", json.dumps({"mode": device.mode, "evidence": device.evidence}, indent=2) + "\n")
+    workspace.write_text(dirs.configs / "graphics.json", graphics_state_json(graphics))
     engine_fields, launcher_fields = graphics_apply_fields(request.graphics, graphics.settings)
     write_uzdoom_configs(
-        dirs, dry_run, logger, deck=device.deck, graphics=graphics.settings,
+        dirs, workspace, logger, deck=device.deck, graphics=graphics.settings,
         apply_graphics=environment.apply_graphics, graphics_fields=engine_fields,
     )
     if device.deck:
-        write_managed_steam_input_profile(dirs, dry_run, logger)
+        write_managed_steam_input_profile(dirs, workspace, logger)
 
-    import_game_sources(steam, list(request.game_dirs), dirs, dry_run, logger)
+    import_game_sources(steam, list(request.game_dirs), dirs, workspace, logger)
 
-    brutal_path = resolve_managed_mod(BRUTAL_DOOM_MOD, request.brutal_doom, dirs, logger, user_agent=user_agent)
+    brutal_path = resolve_managed_mod(BRUTAL_DOOM_MOD, request.brutal_doom, dirs, workspace, logger, user_agent=user_agent)
     if brutal_path:
         logger.info("Brutal Doom alias: %s", brutal_path)
     else:
         logger.warning("Brutal Doom is not installed. Rerun without --skip-downloads/--skip-brutal-doom or use --brutal-doom-file.")
 
     project_brutality_path = resolve_managed_mod(
-        PROJECT_BRUTALITY_MOD, request.project_brutality, dirs, logger, user_agent=user_agent
+        PROJECT_BRUTALITY_MOD, request.project_brutality, dirs, workspace, logger, user_agent=user_agent
     )
     if project_brutality_path:
         logger.info("Project Brutality alias: %s", project_brutality_path)
     else:
         logger.warning("Project Brutality is not installed. Rerun without --skip-downloads/--skip-project-brutality or use --project-brutality-file.")
 
-    manifest = write_launchers_and_manifest(dirs, brutal_path, project_brutality_path, dry_run, logger, clock=clock)
+    manifest = write_launchers_and_manifest(dirs, brutal_path, project_brutality_path, workspace, logger, clock=clock)
     write_docs(
         dirs,
         manifest,
         brutal_path,
         project_brutality_path,
-        dry_run,
+        workspace,
         logger,
         appid=DOOM_PLUS_DOOM_II_APP_ID,
         brutal_doom_source_url=BRUTAL_DOOM_MODDB_URL,
@@ -260,7 +255,7 @@ def run_install(
         deck=device.deck,
         graphics=graphics.settings,
     )
-    _write_doomrunner_options_policy_note(dirs, request.experimental_doomrunner_config, dry_run, logger)
+    _write_doomrunner_options_policy_note(dirs, request.experimental_doomrunner_config, workspace, logger)
 
     extra_doomrunner_options_paths: list[Path] = []
     if not request.skip_steam_shortcut:
@@ -276,20 +271,20 @@ def run_install(
             steam.shortcuts_vdf,
             dirs,
             shortcut_settings,
+            workspace,
             logger,
         )
         proton_options = doomrunner_proton_options_path(steam, doomrunner_appid)
         if proton_options:
             extra_doomrunner_options_paths.append(proton_options)
         if device.deck:
-            deploy_steam_input_profile(dirs, steam, doomrunner_appid, dry_run, logger)
+            deploy_steam_input_profile(dirs, steam, doomrunner_appid, workspace, logger)
         logger.info("Restart Steam before expecting the non-Steam shortcut to appear in Gaming Mode")
 
     write_doomrunner_live_config(
         dirs,
         manifest,
         DoomRunnerLiveConfigSettings(
-            dry_run=dry_run,
             skip=request.skip_doomrunner_live_config,
             extra_options_paths=tuple(extra_doomrunner_options_paths),
             deck=device.deck,
@@ -297,6 +292,7 @@ def run_install(
             apply_graphics=environment.apply_graphics,
             graphics_fields=launcher_fields,
         ),
+        workspace,
         logger,
     )
 
@@ -306,6 +302,7 @@ def run_install(
 def run_install_wads(
     dirs: Dirs,
     page_urls: list[str],
+    workspace: Workspace,
     logger: logging.Logger,
     *,
     dry_run: bool,
@@ -313,15 +310,15 @@ def run_install_wads(
     user_agent: str,
 ) -> None:
     for directory in [dirs.root, dirs.configs, dirs.doomrunner_config, dirs.downloads, dirs.pwads, dirs.backups, dirs.logs]:
-        ensure_dir(directory, dry_run, logger)
+        workspace.ensure_dir(directory)
 
     moddb_wads = install_moddb_wad_urls(
         page_urls,
         dirs.downloads,
         dirs.pwads,
-        dirs.backups,
-        dry_run,
+        workspace,
         logger,
+        dry_run=dry_run,
         force_download=force_download,
         user_agent=user_agent,
     )
@@ -330,16 +327,16 @@ def run_install_wads(
     else:
         logger.info("No ModDB WAD payloads installed")
     manifest = read_existing_preset_manifest(dirs)
-    content_groups = write_content_group_metadata(dirs, manifest, dry_run, logger)
+    content_groups = write_content_group_metadata(dirs, manifest, workspace, logger)
     if manifest is not None:
-        write_preset_manifest(dirs, manifest.with_content_groups(content_groups), dry_run, logger)
-    refresh_existing_doomrunner_content_groups(dirs, content_groups, dry_run, logger)
+        write_preset_manifest(dirs, manifest.with_content_groups(content_groups), workspace, logger)
+    refresh_existing_doomrunner_content_groups(dirs, content_groups, workspace, logger)
 
 
 def _write_doomrunner_options_policy_note(
     dirs: Dirs,
     experimental_requested: bool,
-    dry_run: bool,
+    workspace: Workspace,
     logger: logging.Logger,
 ) -> None:
     note: dict[str, object] = {
@@ -355,4 +352,4 @@ def _write_doomrunner_options_policy_note(
     if experimental_requested:
         note["experimental_requested"] = True
         note["result"] = "This flag is kept for compatibility; generated options.json copies are now written by default."
-    atomic_write_text(dirs.doomrunner_config / "options-json-policy.json", json.dumps(note, indent=2) + "\n", dry_run, logger)
+    workspace.write_text(dirs.doomrunner_config / "options-json-policy.json", json.dumps(note, indent=2) + "\n")

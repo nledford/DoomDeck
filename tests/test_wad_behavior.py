@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 
 import pytest
+from fakes import file_workspace
 
 from doomdeck.application.wads import (
     copy_addon_wads,
@@ -64,7 +65,7 @@ def test_copy_addon_wads_preserves_existing_custom_wad_with_same_name(tmp_path) 
     existing_custom = dirs.pwads / "SIGIL.WAD"
     existing_custom.write_bytes(b"user custom bytes")
 
-    copy_addon_wads({"sigil.wad": steam_addon}, dirs, dry_run=False, logger=logging.getLogger("test"))
+    copy_addon_wads({"sigil.wad": steam_addon}, dirs, file_workspace(dirs.backups), logging.getLogger("test"))
 
     assert existing_custom.read_bytes() == b"user custom bytes"
     assert not any(dirs.backups.glob("SIGIL.WAD*"))
@@ -100,7 +101,7 @@ def test_import_finds_game_apps_across_libraries_and_ignores_unrelated_wads(tmp_
     dirs = build_dirs(tmp_path / "managed")
     steam = SteamInfo(None, None, None, tuple(libraries), None)
 
-    import_game_sources(steam, [local, local / ".", tmp_path / "missing"], dirs, False, logging.getLogger("test"))
+    import_game_sources(steam, [local, local / ".", tmp_path / "missing"], dirs, file_workspace(dirs.backups), logging.getLogger("test"))
 
     assert {p.name for p in dirs.iwads.iterdir()} == {
         "HERETIC.WAD", "HEXEN.WAD", "CHEX.WAD", "CHEX3.WAD", "STRIFE1.WAD", "VOICES.WAD",
@@ -121,13 +122,13 @@ def test_strife_companions_follow_selected_iwad_and_preserve_conflicts(tmp_path)
     steam = SteamInfo(None, None, None, (), None)
     logger = logging.getLogger("test")
 
-    import_game_sources(steam, [first, second], dirs, False, logger)
+    import_game_sources(steam, [first, second], dirs, file_workspace(dirs.backups, logger), logger)
     assert (dirs.iwads / "STRIFE1.WAD").read_bytes() == b"first"
     assert not (dirs.iwads / "VOICES.WAD").exists()
 
     (first / "voices.wad").write_bytes(b"first voices")
     (dirs.iwads / "voices.wad").write_bytes(b"custom voices")
-    import_game_sources(steam, [first, second], dirs, False, logger)
+    import_game_sources(steam, [first, second], dirs, file_workspace(dirs.backups, logger), logger)
     assert (dirs.iwads / "voices.wad").read_bytes() == b"custom voices"
     assert not (dirs.iwads / "VOICES.WAD").exists()
 
@@ -143,7 +144,7 @@ def test_strife_missing_selected_companion_does_not_use_other_variant(tmp_path) 
     (other / "voices.wad").write_bytes(b"other voices")
     dirs = build_dirs(tmp_path / "managed")
 
-    import_game_sources(SteamInfo(None, None, None, (), None), [source], dirs, False, logging.getLogger("test"))
+    import_game_sources(SteamInfo(None, None, None, (), None), [source], dirs, file_workspace(dirs.backups), logging.getLogger("test"))
 
     assert (dirs.iwads / "STRIFE1.WAD").read_bytes() == b"selected"
     assert not (dirs.iwads / "VOICES.WAD").exists()
@@ -167,7 +168,7 @@ def test_expansion_and_base_import_from_separate_sources_and_repeat(tmp_path, ba
     steam = SteamInfo(None, None, None, (library,), None)
 
     for _ in range(2):
-        import_game_sources(steam, [base_dir], dirs, False, logging.getLogger("test"))
+        import_game_sources(steam, [base_dir], dirs, file_workspace(dirs.backups), logging.getLogger("test"))
         assert (dirs.iwads / base.upper()).read_bytes() == b"base"
         assert (dirs.iwads / expansion.upper()).read_bytes() == b"expansion"
     assert not list(dirs.pwads.glob("*"))
@@ -189,7 +190,7 @@ def test_expansions_import_from_separate_steam_libraries(tmp_path, base, expansi
         (source / wad).write_bytes(wad.encode())
     dirs = build_dirs(tmp_path / "managed")
 
-    import_game_sources(SteamInfo(None, None, None, tuple(libraries), None), [], dirs, False, logging.getLogger("test"))
+    import_game_sources(SteamInfo(None, None, None, tuple(libraries), None), [], dirs, file_workspace(dirs.backups), logging.getLogger("test"))
 
     assert (dirs.iwads / base.upper()).read_bytes() == base.encode()
     assert (dirs.iwads / expansion.upper()).read_bytes() == expansion.encode()
@@ -202,11 +203,11 @@ def test_expansion_without_base_imports_and_preserves_existing_file(tmp_path, ex
     (source / expansion).write_bytes(b"expansion")
     dirs = build_dirs(tmp_path / "managed")
     steam = SteamInfo(None, None, None, (), None)
-    import_game_sources(steam, [source], dirs, False, logging.getLogger("test"))
+    import_game_sources(steam, [source], dirs, file_workspace(dirs.backups), logging.getLogger("test"))
     target = dirs.iwads / expansion.upper()
     assert target.read_bytes() == b"expansion"
     target.write_bytes(b"custom")
-    import_game_sources(steam, [source], dirs, False, logging.getLogger("test"))
+    import_game_sources(steam, [source], dirs, file_workspace(dirs.backups), logging.getLogger("test"))
     assert target.read_bytes() == b"custom"
     assert not list(dirs.backups.glob("*"))
     assert not list(dirs.pwads.glob("*"))
@@ -227,7 +228,7 @@ def test_strife_voices_prefer_base_then_selected_expansion(tmp_path, base_has_vo
     steam = SteamInfo(None, None, None, (), None)
 
     for _ in range(2):
-        import_game_sources(steam, [expansion, base], dirs, False, logging.getLogger("test"))
+        import_game_sources(steam, [expansion, base], dirs, file_workspace(dirs.backups), logging.getLogger("test"))
         assert (dirs.iwads / "VOICES.WAD").read_bytes() == (
             b"base voices" if base_has_voices else b"expansion voices"
         )
@@ -243,7 +244,7 @@ def test_strife_conflicting_expansion_does_not_supply_voices(tmp_path) -> None:
     dirs.iwads.mkdir(parents=True)
     (dirs.iwads / "sve.wad").write_bytes(b"custom expansion")
 
-    import_game_sources(SteamInfo(None, None, None, (), None), [source], dirs, False, logging.getLogger("test"))
+    import_game_sources(SteamInfo(None, None, None, (), None), [source], dirs, file_workspace(dirs.backups), logging.getLogger("test"))
 
     assert (dirs.iwads / "sve.wad").read_bytes() == b"custom expansion"
     assert not (dirs.iwads / "VOICES.WAD").exists()

@@ -12,6 +12,8 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
+from fakes import file_workspace
+
 from doomdeck.application.mod_resolution import (
     ModRequest,
     resolve_managed_mod,
@@ -62,7 +64,7 @@ class CLIBehaviorTests(unittest.TestCase):
             request = ModRequest(url="https://example.test/brutal.pk3", skip_downloads=True)
 
             with patch("doomdeck.application.mod_resolution.download_url", return_value=downloaded) as download:
-                result = resolve_managed_mod(BRUTAL_DOOM_MOD, request, dirs, logging.getLogger("test"), user_agent="test-agent")
+                result = resolve_managed_mod(BRUTAL_DOOM_MOD, request, dirs, file_workspace(dirs.backups), logging.getLogger("test"), user_agent="test-agent")
 
             self.assertEqual(download.call_args.args[:2], ("https://example.test/brutal.pk3", dirs.downloads / "brutal.pk3"))
             self.assertEqual(result, dirs.brutal / "brutal-doom.pk3")
@@ -121,16 +123,16 @@ class CLIBehaviorTests(unittest.TestCase):
                 page_urls,
                 downloads_dir,
                 pwads_dir,
-                backups_dir,
-                dry_run,
+                workspace,
                 logger,
+                dry_run,
                 force_download=False,
                 user_agent="",
             ):
                 self.assertEqual(page_urls, urls)
                 self.assertEqual(downloads_dir, root / "downloads")
                 self.assertEqual(pwads_dir, root / "pwads")
-                self.assertEqual(backups_dir, root / "backups")
+                self.assertEqual(workspace.backups_dir, root / "backups")
                 self.assertFalse(dry_run)
                 self.assertFalse(force_download)
                 self.assertTrue(user_agent)

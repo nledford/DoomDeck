@@ -69,6 +69,7 @@ from doomdeck.domain.paths import build_dirs, expand_path
 from doomdeck.domain.timestamps import unique_stamp
 from doomdeck.infrastructure.clock import SystemClock
 from doomdeck.infrastructure.device import detect_device
+from doomdeck.infrastructure.files import DryRunWorkspace, FileWorkspace
 
 DEFAULT_ROOT = Path.home() / "Games" / "Doom"
 SCRIPT_VERSION = "2026.05.31"
@@ -109,6 +110,11 @@ def configure_console_logging(verbose: bool) -> logging.Logger:
     console.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
     logger.addHandler(console)
     return logger
+
+
+def build_workspace(dirs: Dirs, logger: logging.Logger, dry_run: bool, clock: SystemClock) -> FileWorkspace:
+    workspace_type = DryRunWorkspace if dry_run else FileWorkspace
+    return workspace_type(dirs.backups, logger, clock.now)
 
 
 def print_plan(title: str, actions: Iterable[str]) -> None:
@@ -209,13 +215,15 @@ def install(args: argparse.Namespace) -> int:
     environment = InstallEnvironment(dirs, steam, device, graphics, apply_graphics, steamos_ok, steamos_msg)
     print_plan("Planned install actions", planned_install_actions(request, environment))
 
+    clock = SystemClock()
     report = run_install(
         request,
         environment,
         logger,
         user_agent=GITHUB_USER_AGENT,
         steamos_detector=detect_steamos,
-        clock=SystemClock(),
+        workspace=build_workspace(dirs, logger, args.dry_run, clock),
+        clock=clock,
     )
     print_validation_report(report)
     return 1 if validation_has_failures(report) else 0
@@ -234,6 +242,7 @@ def install_wads(args: argparse.Namespace) -> int:
     run_install_wads(
         dirs,
         args.moddb_wad_urls,
+        build_workspace(dirs, logger, args.dry_run, SystemClock()),
         logger,
         dry_run=args.dry_run,
         force_download=args.force_download,

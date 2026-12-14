@@ -8,6 +8,7 @@ import urllib.error
 import urllib.parse
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Protocol
 
 from doomdeck.application.managed_mods import (
     SourceMetadata,
@@ -16,6 +17,7 @@ from doomdeck.application.managed_mods import (
     installed_payload_matches,
     metadata_matches,
 )
+from doomdeck.application.ports import Workspace
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.mods import (
     BRUTAL_DOOM_MOD,
@@ -52,11 +54,24 @@ class ModRequest:
     skip: bool = False
     skip_downloads: bool = False
     force_download: bool = False
+    # A dry run skips downloads, so installers accept a missing download; writes go through the Workspace.
     dry_run: bool = False
     channel: str = "latest"
 
 
-ModArchiveInstaller = Callable[[Path, Path, Path, Path, bool, logging.Logger, SourceMetadata, bool], Path]
+class ModArchiveInstaller(Protocol):
+    def __call__(
+        self,
+        src: Path,
+        dest: Path,
+        metadata_path: Path,
+        workspace: Workspace,
+        logger: logging.Logger,
+        source: SourceMetadata,
+        force: bool = False,
+        *,
+        dry_run: bool = False,
+    ) -> Path: ...
 
 
 @dataclasses.dataclass(frozen=True)
@@ -64,6 +79,7 @@ class _ModContext:
     flow: _ManagedModFlow
     request: ModRequest
     dirs: Dirs
+    workspace: Workspace
     logger: logging.Logger
     user_agent: str
 
@@ -83,12 +99,12 @@ class _ModContext:
         return self.flow.install_archive(
             archive,
             self.canonical,
-            self.dirs.backups,
             self.metadata_path,
-            self.request.dry_run,
+            self.workspace,
             self.logger,
             source,
             force,
+            dry_run=self.request.dry_run,
         )
 
     def download(
@@ -135,12 +151,13 @@ def resolve_managed_mod(
     mod: ManagedMod,
     request: ModRequest,
     dirs: Dirs,
+    workspace: Workspace,
     logger: logging.Logger,
     *,
     user_agent: str,
 ) -> Path | None:
     flow = _FLOWS[mod]
-    context = _ModContext(flow, request, dirs, logger, user_agent)
+    context = _ModContext(flow, request, dirs, workspace, logger, user_agent)
     canonical = context.canonical
     name = mod.name
 

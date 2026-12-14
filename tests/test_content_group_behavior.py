@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 from typing import cast
 
-from fakes import FakeClock
+from fakes import FakeClock, file_workspace
 
 from doomdeck.application.content_groups import (
     build_content_groups,
@@ -295,7 +295,7 @@ def test_existing_manifest_display_names_survive_content_group_refresh(tmp_path)
 
     manifest = read_existing_preset_manifest(dirs)
     assert manifest is not None
-    content_groups = write_content_group_metadata(dirs, manifest, False, logging.getLogger("test"))
+    content_groups = write_content_group_metadata(dirs, manifest, file_workspace(dirs.backups), logging.getLogger("test"))
 
     items = [item for group in content_groups["map_packs"] for item in cast(list[dict[str, object]], group["items"])]
     assert [item["display_name"] for item in items] == ["My Custom Map"]

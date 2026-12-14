@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fakes import FakeClock
+from fakes import FakeClock, file_workspace
 from pytest_bdd import given, scenarios, then, when
 
 from doomdeck import cli
@@ -18,6 +18,7 @@ from doomdeck.application.doomrunner import (
 )
 from doomdeck.application.launchers import write_launchers_and_manifest
 from doomdeck.application.moddb_wads import install_moddb_wad_archive
+from doomdeck.application.ports import Workspace
 from doomdeck.application.steam_input import steam_input_profile_path
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.domain.graphics import HardwareInfo
@@ -389,14 +390,14 @@ def doomdeck_generates_doomrunner_presets(bdd_context: dict[str, Any]) -> None:
     dirs = _dirs(bdd_context)
     for directory in all_managed_dirs(dirs):
         directory.mkdir(parents=True, exist_ok=True)
-    write_uzdoom_configs(dirs, dry_run=False, logger=LOGGER)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, LOGGER), LOGGER)
     brutal_path = dirs.brutal / "brutal-doom.pk3" if (dirs.brutal / "brutal-doom.pk3").exists() else None
     project_path = (
         dirs.project_brutality / "project-brutality.pk3"
         if (dirs.project_brutality / "project-brutality.pk3").exists()
         else None
     )
-    manifest = write_launchers_and_manifest(dirs, brutal_path, project_path, dry_run=False, logger=LOGGER, clock=FakeClock())
+    manifest = write_launchers_and_manifest(dirs, brutal_path, project_path, file_workspace(dirs.backups, LOGGER), LOGGER, clock=FakeClock())
     bdd_context["manifest"] = manifest
     bdd_context["doomrunner_options"] = build_doomrunner_options(dirs, manifest)
 
@@ -457,15 +458,16 @@ def user_runs_install_wads_for_archive(bdd_context: dict[str, Any]) -> None:
         _page_urls: list[str],
         _downloads_dir: Path,
         pwads_dir: Path,
-        backups_dir: Path,
-        dry_run: bool,
+        workspace: Workspace,
         logger: logging.Logger,
+        *,
+        dry_run: bool,
         force_download: bool = False,
         user_agent: str = "",
     ) -> list[Path]:
         assert not force_download
         assert user_agent
-        return install_moddb_wad_archive(archive_path, pwads_dir, backups_dir, dry_run, logger)
+        return install_moddb_wad_archive(archive_path, pwads_dir, workspace, logger, dry_run=dry_run)
 
     bdd_context["monkeypatch"].setattr("doomdeck.application.install.install_moddb_wad_urls", fake_install_moddb_wad_urls)
     result = cli.main(["install-wads", "--root", str(bdd_context["root"]), "https://www.moddb.com/games/doom/addons/dtwid"])

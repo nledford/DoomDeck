@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from doomdeck.application.ports import Workspace
 from doomdeck.application.wads import find_managed_iwad
 from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
 from doomdeck.domain.doomrunner import (
@@ -25,7 +26,6 @@ from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.presets import Preset, PresetManifest
 from doomdeck.domain.proton import proton_windows_path
 from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES
-from doomdeck.infrastructure.files import atomic_write_text, backup_path, ensure_dir
 from doomdeck.infrastructure.processes import is_process_running
 
 DOOMRUNNER_OPTIONS_VERSION = "1.9.2"
@@ -35,7 +35,6 @@ ProcessDetector = Callable[[list[str]], bool]
 
 @dataclasses.dataclass(frozen=True)
 class DoomRunnerLiveConfigSettings:
-    dry_run: bool
     skip: bool = False
     extra_options_paths: tuple[Path, ...] = ()
     deck: bool = True
@@ -187,6 +186,7 @@ def write_doomrunner_live_config(
     dirs: Dirs,
     manifest: PresetManifest,
     settings: DoomRunnerLiveConfigSettings,
+    workspace: Workspace,
     logger: logging.Logger,
     *,
     process_detector: ProcessDetector = is_process_running,
@@ -217,8 +217,8 @@ def write_doomrunner_live_config(
     for preset in manifest.presets:
         slug = launcher_slug(preset.name).lower()
         if slug:
-            ensure_dir(dirs.saves / slug, settings.dry_run, logger)
-            ensure_dir(dirs.screenshots / slug, settings.dry_run, logger)
+            workspace.ensure_dir(dirs.saves / slug)
+            workspace.ensure_dir(dirs.screenshots / slug)
 
     for options_path in paths:
         previous = existing.get(options_path)
@@ -230,5 +230,5 @@ def write_doomrunner_live_config(
                 logger.info("Doom Runner generated options already current: %s", options_path)
                 continue
             label = f"doomrunner-options-{options_path.parent.parent.name}.json"
-            backup_path(options_path, dirs.backups, settings.dry_run, logger, label=label)
-        atomic_write_text(options_path, content, settings.dry_run, logger)
+            workspace.backup(options_path, label=label)
+        workspace.write_text(options_path, content)

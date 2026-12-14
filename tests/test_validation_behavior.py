@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from fakes import FakeClock
+from fakes import FakeClock, dry_run_workspace, file_workspace
 
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
@@ -228,7 +228,7 @@ def test_uzdoom_configs_bind_quicksave_keys_without_direct_stick_click_quickload
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
 
-    write_uzdoom_configs(dirs, dry_run=False, logger=logger)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger)
 
     for profile in ["classic", "modern", "brutal", "project-brutality"]:
         autoexec = (dirs.uzdoom_config / profile / "autoexec.cfg").read_text(encoding="utf-8").lower()
@@ -242,7 +242,7 @@ def test_uzdoom_configs_bind_quicksave_keys_without_direct_stick_click_quickload
 @pytest.mark.parametrize("deck", [True, False])
 def test_uzdoom_device_display_settings_are_generated_for_all_profiles(tmp_path: Path, deck: bool) -> None:
     dirs = build_dirs(tmp_path / "Doom with spaces")
-    write_uzdoom_configs(dirs, dry_run=False, logger=logging.getLogger("test"), deck=deck)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups), logging.getLogger("test"), deck=deck)
 
     for profile in ["classic", "modern", "brutal", "project-brutality", "heretic", "hexen", "strife", "chex", "chex3"]:
         ini = (dirs.uzdoom_config / profile / "uzdoom.ini").read_text(encoding="utf-8")
@@ -263,7 +263,7 @@ def test_uzdoom_device_display_settings_are_generated_for_all_profiles(tmp_path:
 @pytest.mark.parametrize("preset", ["deck", "balanced", "high", "custom"])
 def test_graphics_presets_are_ini_defaults_only(tmp_path: Path, preset: str) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    write_uzdoom_configs(dirs, False, logging.getLogger("test"), graphics=GraphicsSettings(preset))
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups), logging.getLogger("test"), graphics=GraphicsSettings(preset))
     ini = (dirs.uzdoom_config / "classic" / "uzdoom.ini").read_text()
     autoexec = (dirs.uzdoom_config / "classic" / "autoexec.cfg").read_text()
     assert "vid_defwidth=" not in ini and "vid_defheight=" not in ini
@@ -275,7 +275,7 @@ def test_graphics_presets_are_ini_defaults_only(tmp_path: Path, preset: str) -> 
 def test_existing_configs_are_preserved_and_explicit_apply_is_backed_up(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    write_uzdoom_configs(dirs, False, logger, graphics=GraphicsSettings("deck"))
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, graphics=GraphicsSettings("deck"))
     ini_path = dirs.uzdoom_config / "classic" / "uzdoom.ini"
     autoexec_path = ini_path.with_name("autoexec.cfg")
     custom_ini = "[IWADSearch.Directories]\nPath=Z:\\games\n[GlobalSettings]\nvid_maxfps=144\nvid_defwidth=1920\nvid_defheight=1080\nsensitivity=4\n[Other]\nvalue=keep\n"
@@ -283,11 +283,11 @@ def test_existing_configs_are_preserved_and_explicit_apply_is_backed_up(tmp_path
     ini_path.write_text(custom_ini)
     autoexec_path.write_text(custom_autoexec)
     selected = GraphicsSettings("high", width=2560, height=1440, fps=0, monitor=2)
-    write_uzdoom_configs(dirs, False, logger, graphics=selected)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, graphics=selected)
     assert ini_path.read_text() == custom_ini
     assert autoexec_path.read_text() == custom_autoexec
 
-    write_uzdoom_configs(dirs, False, logger, graphics=selected, apply_graphics=True)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, graphics=selected, apply_graphics=True)
     applied = ini_path.read_text()
     assert "vid_defwidth=2560\n" in applied and "vid_defheight=1440\n" in applied
     assert "vid_maxfps=0\n" in applied and "vid_maxfps=144" not in applied
@@ -296,7 +296,7 @@ def test_existing_configs_are_preserved_and_explicit_apply_is_backed_up(tmp_path
     assert autoexec_path.read_text() == custom_autoexec
     assert any(path.read_text() == custom_ini for path in dirs.backups.glob("classic-uzdoom.ini.*"))
 
-    write_uzdoom_configs(dirs, False, logger, graphics=GraphicsSettings("balanced"), apply_graphics=True)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, graphics=GraphicsSettings("balanced"), apply_graphics=True)
     applied = ini_path.read_text()
     assert "vid_defwidth=" not in applied and "vid_defheight=" not in applied
     assert "vid_maxfps=" not in applied and "sensitivity=4\n" in applied
@@ -313,7 +313,7 @@ def test_legacy_autoexec_migration_preserves_user_edits_and_backs_up(tmp_path: P
         "vid_maxfps 144\nuse_joystick true\n\nbind e +use\nvid_fullscreen true\n"
     )
     path.write_text(original)
-    write_uzdoom_configs(dirs, False, logging.getLogger("test"), graphics=GraphicsSettings("balanced"))
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups), logging.getLogger("test"), graphics=GraphicsSettings("balanced"))
     migrated = path.read_text()
     assert "vid_defwidth 1920\n" in migrated and "vid_maxfps 144\n" in migrated
     assert "vid_defheight 800\n" not in migrated
@@ -325,19 +325,19 @@ def test_legacy_autoexec_migration_preserves_user_edits_and_backs_up(tmp_path: P
 def test_graphics_dry_run_does_not_modify_or_back_up(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    write_uzdoom_configs(dirs, True, logger, graphics=GraphicsSettings("deck"))
+    write_uzdoom_configs(dirs, dry_run_workspace(dirs.backups, logger), logger, graphics=GraphicsSettings("deck"))
     assert not dirs.uzdoom_config.exists()
-    write_uzdoom_configs(dirs, False, logger, graphics=GraphicsSettings("deck"))
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, graphics=GraphicsSettings("deck"))
     ini = dirs.uzdoom_config / "classic" / "uzdoom.ini"
     original = ini.read_text()
-    write_uzdoom_configs(dirs, True, logger, graphics=GraphicsSettings("high", fps=144), apply_graphics=True)
+    write_uzdoom_configs(dirs, dry_run_workspace(dirs.backups, logger), logger, graphics=GraphicsSettings("high", fps=144), apply_graphics=True)
     assert ini.read_text() == original
     assert not dirs.backups.exists()
 
 
 def test_deck_validation_accepts_user_video_settings(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    write_uzdoom_configs(dirs, False, logging.getLogger("test"), graphics=GraphicsSettings("custom", 1920, 1080, 144, 2))
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups), logging.getLogger("test"), graphics=GraphicsSettings("custom", 1920, 1080, 144, 2))
     validator = InstallationValidator(steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=True)
     items = []
     validator._validate_uzdoom_configs(items, dirs)
@@ -347,18 +347,18 @@ def test_deck_validation_accepts_user_video_settings(tmp_path: Path) -> None:
 def test_selective_graphics_apply_preserves_unrelated_values(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    write_uzdoom_configs(dirs, False, logger, graphics=GraphicsSettings("deck"))
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, graphics=GraphicsSettings("deck"))
     ini = dirs.uzdoom_config / "classic" / "uzdoom.ini"
     original = ini.read_text().replace("gl_ssao=0", "gl_ssao=2")
     ini.write_text(original)
     selected = GraphicsSettings("high", 2560, 1440, 144, 2)
-    write_uzdoom_configs(dirs, False, logger, graphics=selected, apply_graphics=True, graphics_fields=set())
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, graphics=selected, apply_graphics=True, graphics_fields=set())
     assert ini.read_text() == original
-    write_uzdoom_configs(dirs, False, logger, graphics=selected, apply_graphics=True, graphics_fields={"width", "height"})
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, graphics=selected, apply_graphics=True, graphics_fields={"width", "height"})
     updated = ini.read_text()
     assert "vid_defwidth=2560" in updated and "vid_defheight=1440" in updated
     assert "gl_ssao=2" in updated and "vid_maxfps=60" in updated
-    write_uzdoom_configs(dirs, False, logger, graphics=selected, apply_graphics=True, graphics_fields={"fps"})
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, graphics=selected, apply_graphics=True, graphics_fields={"fps"})
     updated = ini.read_text()
     assert "vid_maxfps=144" in updated and "gl_ssao=2" in updated
     assert "vid_defwidth=2560" in updated
@@ -367,10 +367,10 @@ def test_selective_graphics_apply_preserves_unrelated_values(tmp_path: Path) -> 
 def test_non_deck_validation_accepts_user_display_settings_and_skips_steam_input(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    write_uzdoom_configs(dirs, dry_run=False, logger=logger, deck=False)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger, deck=False)
     write_doomrunner_live_config(
-        dirs, build_preset_manifest(dirs, None, None, FakeClock()), DoomRunnerLiveConfigSettings(dry_run=False, deck=False),
-        logger, process_detector=lambda _patterns: False,
+        dirs, build_preset_manifest(dirs, None, None, FakeClock()), DoomRunnerLiveConfigSettings(deck=False),
+        file_workspace(dirs.backups), logger, process_detector=lambda _patterns: False,
     )
     validator = InstallationValidator(
         steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=False,
@@ -412,21 +412,21 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path) -> None:
     (dirs.project_brutality / "project-brutality.json").write_text("{}", encoding="utf-8")
     (dirs.backups / "existing-backup").write_text("", encoding="utf-8")
 
-    write_uzdoom_configs(dirs, dry_run=False, logger=logger)
-    write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger)
+    write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), logger)
     manifest = write_launchers_and_manifest(
         dirs,
         dirs.brutal / "brutal-doom.pk3",
         dirs.project_brutality / "project-brutality.pk3",
-        dry_run=False,
-        logger=logger,
+        file_workspace(dirs.backups, logger),
+        logger,
         clock=FakeClock(),
     )
     write_doomrunner_live_config(
         dirs,
         manifest,
-        DoomRunnerLiveConfigSettings(dry_run=False),
-        logger,
+        DoomRunnerLiveConfigSettings(),
+        file_workspace(dirs.backups), logger,
         process_detector=lambda _patterns: False,
     )
 
@@ -454,8 +454,8 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
     (dirs.doomrunner / "DoomRunner.exe").write_bytes(b"exe")
     (dirs.uzdoom / "uzdoom.exe").write_bytes(b"exe")
     (dirs.iwads / "DOOM2.WAD").write_bytes(b"iwad")
-    write_uzdoom_configs(dirs, dry_run=False, logger=logger)
-    write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger)
+    write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), logger)
     manifest_data = {
         "schema": "doom-deck-setup/preset-manifest/v1",
         "generated_at": "2026-06-12T12:00:00",
@@ -488,8 +488,8 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
     write_doomrunner_live_config(
         dirs,
         PresetManifest.from_json_object(manifest_data),
-        DoomRunnerLiveConfigSettings(dry_run=False),
-        logger,
+        DoomRunnerLiveConfigSettings(),
+        file_workspace(dirs.backups), logger,
         process_detector=lambda _patterns: False,
     )
 
@@ -530,7 +530,7 @@ def test_validation_reports_extra_doomdeck_steam_shortcuts(tmp_path: Path) -> No
 def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    profile = write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
+    profile = write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), logger)
     text = profile.read_text(encoding="utf-8").replace('"Long_Press"', '"Full_Press"', 1)
     profile.write_text(
         text + '\n"decoy" { "Long_Press" "long_press_time" "1500" "binding" "key_press F9" }\n',
@@ -552,7 +552,7 @@ def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path
 def test_validation_rejects_duplicate_quickload_block_outside_switches_group(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    profile = write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
+    profile = write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), logger)
     text = profile.read_text(encoding="utf-8")
     marker_start = text.index('"button_back_right"')
     block_start = text.index("{", marker_start)

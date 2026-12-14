@@ -8,6 +8,7 @@ import zipfile
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from doomdeck.application.ports import Workspace
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.mods import (
     BRUTAL_DOOM_MOD,
@@ -21,7 +22,7 @@ from doomdeck.infrastructure.archives import (
     normalized_zip_member_name,
     zip_contains_markers,
 )
-from doomdeck.infrastructure.files import atomic_write_text, backup_path, sha256_file
+from doomdeck.infrastructure.files import sha256_file
 
 SourceMetadata = Mapping[str, str] | ModSource
 
@@ -52,6 +53,7 @@ def _reuse_current_payload(
     metadata_path: Path,
     source_sha: str,
     source: SourceMetadata,
+    workspace: Workspace,
     logger: logging.Logger,
     label: str,
 ) -> bool:
@@ -69,7 +71,7 @@ def _reuse_current_payload(
     source_metadata = source.as_metadata() if isinstance(source, ModSource) else dict(source)
     if any(str(metadata.get(key, "")) != str(value) for key, value in source_metadata.items()):
         metadata.update(source_metadata)
-        atomic_write_text(metadata_path, json.dumps(metadata, indent=2) + "\n", False, logger)
+        workspace.write_text(metadata_path, json.dumps(metadata, indent=2) + "\n")
         logger.info("Refresh %s source metadata: %s", label, metadata_path)
     logger.info("%s already current: %s", label, dest)
     return True
@@ -78,13 +80,18 @@ def _reuse_current_payload(
 def install_project_brutality_archive(
     src: Path,
     dest: Path,
-    backups_dir: Path,
     metadata_path: Path,
-    dry_run: bool,
+    workspace: Workspace,
     logger: logging.Logger,
     source: SourceMetadata,
     force: bool = False,
+    *,
+    dry_run: bool = False,
 ) -> Path:
+    """Install Project Brutality from a downloaded or supplied archive.
+
+    `dry_run` only tolerates a missing source, because a dry run skips the download.
+    """
     if not src.exists() and not dry_run:
         raise DoomDeckError(f"Project Brutality download is missing: {src}")
     source_sha = sha256_file(src) if src.exists() else ""
@@ -92,30 +99,32 @@ def install_project_brutality_archive(
         dest.exists()
         and metadata_path.exists()
         and not force
-        and _reuse_current_payload(dest, metadata_path, source_sha, source, logger, "Project Brutality")
+        and _reuse_current_payload(dest, metadata_path, source_sha, source, workspace, logger, "Project Brutality")
     ):
         return dest
 
     logger.info("Install Project Brutality archive: %s -> %s", src, dest)
-    if dry_run:
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists():
-        backup_path(dest, backups_dir, dry_run, logger, label=dest.name)
 
-    if src.suffix.lower() == ".wad" or not zipfile.is_zipfile(src):
-        shutil.copy2(src, dest)
-    else:
-        _repack_project_brutality_zip(src, dest)
+    def install() -> None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            workspace.backup(dest, label=dest.name)
 
-    metadata = InstalledModMetadata(
-        mod=PROJECT_BRUTALITY_MOD,
-        installed=dest,
-        installed_sha256=sha256_file(dest),
-        source_sha256=source_sha,
-        source=source,
-    ).as_json_object()
-    atomic_write_text(metadata_path, json.dumps(metadata, indent=2) + "\n", dry_run, logger)
+        if src.suffix.lower() == ".wad" or not zipfile.is_zipfile(src):
+            shutil.copy2(src, dest)
+        else:
+            _repack_project_brutality_zip(src, dest)
+
+        metadata = InstalledModMetadata(
+            mod=PROJECT_BRUTALITY_MOD,
+            installed=dest,
+            installed_sha256=sha256_file(dest),
+            source_sha256=source_sha,
+            source=source,
+        ).as_json_object()
+        workspace.write_text(metadata_path, json.dumps(metadata, indent=2) + "\n")
+
+    workspace.apply_change(install)
     return dest
 
 
@@ -150,13 +159,18 @@ def _repack_project_brutality_zip(src: Path, dest: Path) -> None:
 def install_brutal_doom_archive(
     src: Path,
     dest: Path,
-    backups_dir: Path,
     metadata_path: Path,
-    dry_run: bool,
+    workspace: Workspace,
     logger: logging.Logger,
     source: SourceMetadata,
     force: bool = False,
+    *,
+    dry_run: bool = False,
 ) -> Path:
+    """Install Brutal Doom from a downloaded or supplied archive.
+
+    `dry_run` only tolerates a missing source, because a dry run skips the download.
+    """
     if not src.exists() and not dry_run:
         raise DoomDeckError(f"Brutal Doom download is missing: {src}")
     source_sha = sha256_file(src) if src.exists() else ""
@@ -164,28 +178,30 @@ def install_brutal_doom_archive(
         dest.exists()
         and metadata_path.exists()
         and not force
-        and _reuse_current_payload(dest, metadata_path, source_sha, source, logger, "Brutal Doom")
+        and _reuse_current_payload(dest, metadata_path, source_sha, source, workspace, logger, "Brutal Doom")
     ):
         return dest
 
     logger.info("Install Brutal Doom archive: %s -> %s", src, dest)
-    if dry_run:
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() or dest.is_symlink():
-        backup_path(dest, backups_dir, dry_run, logger, label=dest.name)
 
-    payload_member = _install_brutal_doom_payload(src, dest)
+    def install() -> None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists() or dest.is_symlink():
+            workspace.backup(dest, label=dest.name)
 
-    metadata = InstalledModMetadata(
-        mod=BRUTAL_DOOM_MOD,
-        installed=dest,
-        installed_sha256=sha256_file(dest),
-        payload_member=payload_member,
-        source_sha256=source_sha,
-        source=source,
-    ).as_json_object()
-    atomic_write_text(metadata_path, json.dumps(metadata, indent=2) + "\n", dry_run, logger)
+        payload_member = _install_brutal_doom_payload(src, dest)
+
+        metadata = InstalledModMetadata(
+            mod=BRUTAL_DOOM_MOD,
+            installed=dest,
+            installed_sha256=sha256_file(dest),
+            payload_member=payload_member,
+            source_sha256=source_sha,
+            source=source,
+        ).as_json_object()
+        workspace.write_text(metadata_path, json.dumps(metadata, indent=2) + "\n")
+
+    workspace.apply_change(install)
     return dest
 
 

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 
+from fakes import file_workspace
+
 from doomdeck.application.steam_input import (
     deploy_steam_input_profile,
     managed_steam_input_profile_path,
@@ -17,7 +19,7 @@ from doomdeck.domain.paths import build_dirs
 def test_managed_steam_input_profile_is_written_under_configs(tmp_path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
 
-    path = write_managed_steam_input_profile(dirs, dry_run=False, logger=logging.getLogger("test"))
+    path = write_managed_steam_input_profile(dirs, file_workspace(dirs.backups), logging.getLogger("test"))
 
     assert path == managed_steam_input_profile_path(dirs)
     assert path == dirs.steam_input_config / "doomrunner" / "controller_neptune.vdf"
@@ -29,7 +31,7 @@ def test_steam_input_profile_deploys_to_user_config_and_app_override(tmp_path) -
     steam = SteamInfo(tmp_path / "Steam", "123", None, (), None)
     appid = 123456789
 
-    written = deploy_steam_input_profile(dirs, steam, appid, dry_run=False, logger=logging.getLogger("test"))
+    written = deploy_steam_input_profile(dirs, steam, appid, file_workspace(dirs.backups), logging.getLogger("test"))
 
     profile_path = steam_input_profile_path(steam)
     configset_path = steam_input_configset_path(steam)
@@ -50,6 +52,6 @@ def test_existing_non_doomdeck_profile_is_not_silently_clobbered(tmp_path) -> No
     existing.parent.mkdir(parents=True)
     existing.write_text('"controller_mappings" { "title" "My Custom Layout" }\n', encoding="utf-8")
 
-    deploy_steam_input_profile(dirs, steam, 123456789, dry_run=False, logger=logging.getLogger("test"))
+    deploy_steam_input_profile(dirs, steam, 123456789, file_workspace(dirs.backups), logging.getLogger("test"))
 
     assert existing.read_text(encoding="utf-8") == '"controller_mappings" { "title" "My Custom Layout" }\n'
