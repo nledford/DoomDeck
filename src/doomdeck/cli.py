@@ -26,17 +26,14 @@ import argparse
 import json
 import logging
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.error
 import urllib.parse
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
 
 from doomdeck import __version__
 from doomdeck.application.docs import write_docs
@@ -62,11 +59,10 @@ from doomdeck.application.launchers import (
     write_launchers_and_manifest,
     write_preset_manifest,
 )
-from doomdeck.application.managed_mods import (
-    install_brutal_doom_archive,
-    install_project_brutality_archive,
-    installed_payload_matches,
-    metadata_matches,
+from doomdeck.application.mod_resolution import (
+    PROJECT_BRUTALITY_REPO,
+    ModRequest,
+    resolve_managed_mod,
 )
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
 from doomdeck.application.restore import restore_backup_archive
@@ -116,7 +112,7 @@ from doomdeck.domain.models import (
     ValidationItem,
     ValidationLevel,
 )
-from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, ModSource
+from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
 from doomdeck.domain.paths import all_managed_dirs, build_dirs, expand_path
 from doomdeck.infrastructure.archives import (
     safe_extract_tar,
@@ -129,25 +125,14 @@ from doomdeck.infrastructure.files import (
     unique_stamp,
 )
 from doomdeck.infrastructure.github_api import (
-    GITHUB_RELEASE_OR_ZIPBALL_HOSTS,
-    GitHubAsset,
     request_github_json,
     validate_github_commit_payload,
-    validate_github_release_payload,
-    validate_github_repository_payload,
 )
-from doomdeck.infrastructure.moddb import (
-    BRUTAL_DOOM_MODDB_URL,
-    MODDB_DOWNLOAD_HOSTS,
-    safe_download_name,
-    select_brutal_doom_download,
-)
+from doomdeck.infrastructure.moddb import BRUTAL_DOOM_MODDB_URL
 
 DEFAULT_ROOT = Path.home() / "Games" / "Doom"
 SCRIPT_VERSION = "2026.05.31"
 
-BRUTAL_DOOM_ALIAS = BRUTAL_DOOM_MOD.alias
-PROJECT_BRUTALITY_REPO = "pa1nki113r/Project_Brutality"
 GITHUB_USER_AGENT = f"doomdeck/{SCRIPT_VERSION}"
 
 
@@ -244,274 +229,6 @@ def download_url(
         expected_sha256=expected_sha256,
         expected_md5=expected_md5,
         user_agent=GITHUB_USER_AGENT,
-    )
-
-
-def select_project_brutality_download(logger: logging.Logger) -> GitHubAsset:
-    try:
-        release_payload = request_github_json(
-            f"https://api.github.com/repos/{PROJECT_BRUTALITY_REPO}/releases/latest",
-            GITHUB_USER_AGENT,
-        )
-    except urllib.error.HTTPError as exc:
-        if exc.code != 404:
-            raise DoomDeckError(f"Could not read Project Brutality release metadata: {exc}") from exc
-        release_payload = {}
-    release = validate_github_release_payload(release_payload, PROJECT_BRUTALITY_REPO)
-    tag_name = release.label
-    assets = release.assets
-
-    def score(asset: Any) -> int:
-        name = asset.name
-        lower = name.lower()
-        value = 0
-        if lower.endswith(".pk3"):
-            value += 120
-        if lower.endswith(".zip"):
-            value += 80
-        if lower.endswith(".wad"):
-            value += 60
-        compact = lower.replace("_", "").replace("-", "")
-        if "projectbrutality" in compact:
-            value += 50
-        if re.search(r"\bpb\b", lower):
-            value += 20
-        if any(token in lower for token in ["source", "src", "windows", ".exe", ".txt"]):
-            value -= 50
-        return value
-
-    ranked = sorted(assets, key=score, reverse=True)
-    if ranked and score(ranked[0]) > 0 and ranked[0].digest:
-        chosen = ranked[0]
-        logger.info("Selected Project Brutality release asset: %s", chosen.name)
-        return GitHubAsset(
-            name=chosen.name,
-            url=chosen.browser_download_url,
-            size=chosen.size,
-            tag_name=tag_name,
-            sha256=chosen.digest.removeprefix("sha256:") if chosen.digest else None,
-        )
-
-    ref = release.label if release_payload else ""
-    if not ref:
-        repo_meta = validate_github_repository_payload(
-            request_github_json(
-                f"https://api.github.com/repos/{PROJECT_BRUTALITY_REPO}",
-                GITHUB_USER_AGENT,
-            ),
-            PROJECT_BRUTALITY_REPO,
-        )
-        ref = repo_meta.default_branch or "master"
-        tag_name = ref
-    commit = validate_github_commit_payload(
-        request_github_json(
-            f"https://api.github.com/repos/{PROJECT_BRUTALITY_REPO}/commits/{urllib.parse.quote(ref, safe='')}",
-            GITHUB_USER_AGENT,
-        ),
-        PROJECT_BRUTALITY_REPO,
-    )
-    zipball_url = f"https://api.github.com/repos/{PROJECT_BRUTALITY_REPO}/zipball/{commit.sha}"
-    fallback_name = f"Project_Brutality-{safe_download_name(tag_name, 'latest')}-{commit.sha}.zip"
-    logger.info("Using Project Brutality source zipball: %s", tag_name)
-    return GitHubAsset(name=fallback_name, url=str(zipball_url), size=None, tag_name=tag_name)
-
-
-def resolve_project_brutality(args: argparse.Namespace, dirs: Dirs, dry_run: bool, logger: logging.Logger) -> Path | None:
-    canonical = PROJECT_BRUTALITY_MOD.alias_path(dirs.project_brutality)
-    metadata_path = PROJECT_BRUTALITY_MOD.metadata_path(dirs.project_brutality)
-    if args.project_brutality_file:
-        src = expand_path(args.project_brutality_file)
-        if not src.exists():
-            raise DoomDeckError(f"--project-brutality-file does not exist: {src}")
-        if src.suffix.lower() not in {".pk3", ".wad", ".zip"}:
-            raise DoomDeckError(f"Project Brutality file should be a .pk3/.wad/.zip, got: {src}")
-        return install_project_brutality_archive(
-            src,
-            canonical,
-            dirs.backups,
-            metadata_path,
-            dry_run,
-            logger,
-            ModSource.local_file(src),
-            force=True,
-        )
-
-    if args.skip_project_brutality:
-        if canonical.exists():
-            logger.info("Skipping Project Brutality download; using existing %s", canonical)
-            return canonical
-        logger.info("Skipping Project Brutality download")
-        return None
-
-    if args.skip_downloads and not args.project_brutality_url:
-        if canonical.exists():
-            logger.info("Skipping downloads; using existing Project Brutality file %s", canonical)
-            return canonical
-        logger.warning("Skipping downloads and Project Brutality is not installed: %s", canonical)
-        return None
-
-    if args.project_brutality_url:
-        url = args.project_brutality_url
-        asset_name = safe_download_name(url, "Project_Brutality.zip")
-        tag_name = "explicit-url"
-        expected_size = None
-        expected_sha256 = None
-        allowed_hosts = None
-    else:
-        asset = select_project_brutality_download(logger)
-        url = asset.url
-        asset_name = safe_download_name(asset.name, "Project_Brutality.zip")
-        tag_name = asset.tag_name
-        expected_size = asset.size
-        expected_sha256 = asset.sha256
-        allowed_hosts = GITHUB_RELEASE_OR_ZIPBALL_HOSTS
-    downloaded = download_url(
-        url,
-        dirs.downloads / asset_name,
-        dry_run,
-        logger,
-        force=args.force_download,
-        allowed_hosts=allowed_hosts,
-        expected_size=expected_size,
-        expected_sha256=expected_sha256,
-    )
-    return install_project_brutality_archive(
-        downloaded,
-        canonical,
-        dirs.backups,
-        metadata_path,
-        dry_run,
-        logger,
-        ModSource.github(url=url, tag=tag_name),
-        force=args.force_download,
-    )
-
-
-def resolve_brutal_doom(args: argparse.Namespace, dirs: Dirs, dry_run: bool, logger: logging.Logger) -> Path | None:
-    canonical = BRUTAL_DOOM_MOD.alias_path(dirs.brutal)
-    metadata_path = BRUTAL_DOOM_MOD.metadata_path(dirs.brutal)
-
-    def alias_existing_candidate() -> Path | None:
-        candidates = sorted(
-            [
-                p
-                for p in dirs.brutal.glob("*")
-                if p.is_file() and p.resolve() != canonical.resolve() and p.suffix.lower() in {".pk3", ".wad", ".zip"}
-            ],
-            key=lambda p: ("brutal" in p.name.lower(), p.stat().st_mtime),
-            reverse=True,
-        )
-        if not candidates:
-            return None
-        install_brutal_doom_archive(
-            candidates[0],
-            canonical,
-            dirs.backups,
-            metadata_path,
-            dry_run,
-            logger,
-            ModSource.local_existing(candidates[0]),
-            force=False,
-        )
-        return canonical
-
-    if args.brutal_doom_file:
-        src = expand_path(args.brutal_doom_file)
-        if not src.exists():
-            raise DoomDeckError(f"--brutal-doom-file does not exist: {src}")
-        if src.suffix.lower() not in {".pk3", ".wad", ".zip"}:
-            raise DoomDeckError(f"Brutal Doom file should be a .pk3/.wad/.zip, got: {src}")
-        return install_brutal_doom_archive(
-            src,
-            canonical,
-            dirs.backups,
-            metadata_path,
-            dry_run,
-            logger,
-            ModSource.local_file(src),
-            force=True,
-        )
-
-    if args.skip_brutal_doom:
-        if canonical.exists():
-            logger.info("Skipping Brutal Doom update; using existing %s", canonical)
-            return canonical
-        logger.info("Skipping Brutal Doom update")
-        return None
-
-    if args.skip_downloads and not args.brutal_doom_url:
-        if canonical.exists():
-            logger.info("Skipping downloads; using existing Brutal Doom file %s", canonical)
-            return canonical
-        candidate = alias_existing_candidate()
-        if candidate:
-            logger.info("Skipping downloads; aliased existing Brutal Doom file %s", candidate)
-            return candidate
-        logger.warning("Skipping downloads and Brutal Doom is not installed: %s", canonical)
-        return None
-
-    if args.brutal_doom_url:
-        url = args.brutal_doom_url
-        asset_name = safe_download_name(url, "brutal-doom.zip")
-        source = ModSource.explicit_url(url, asset_name)
-        downloaded = download_url(url, dirs.downloads / asset_name, dry_run, logger, force=args.force_download)
-        return install_brutal_doom_archive(downloaded, canonical, dirs.backups, metadata_path, dry_run, logger, source, force=args.force_download)
-
-    try:
-        selected = select_brutal_doom_download(args.brutal_doom_channel, logger, user_agent=GITHUB_USER_AGENT)
-    except DoomDeckError as exc:
-        if canonical.exists():
-            logger.warning("Could not check Brutal Doom updates automatically; using existing alias: %s", exc)
-            return canonical
-        logger.warning("Could not install Brutal Doom automatically: %s", exc)
-        return None
-
-    source = ModSource.moddb(
-        channel=args.brutal_doom_channel,
-        title=selected.title,
-        page_url=selected.page_url,
-        filename=selected.filename,
-        updated=selected.updated,
-        md5=selected.md5,
-    )
-    compare_keys = ["source_type", "source_channel", "source_page_url", "source_filename", "source_updated", "source_md5"]
-    already_current = (
-        canonical.exists()
-        and metadata_matches(metadata_path, source.as_metadata(), compare_keys)
-        and installed_payload_matches(canonical, metadata_path)
-    )
-    if already_current and not args.force_download:
-        logger.info("Brutal Doom already current from ModDB: %s", canonical)
-        return canonical
-
-    download_dest = dirs.downloads / selected.filename
-    downloaded = download_url(
-        selected.download_url,
-        download_dest,
-        dry_run,
-        logger,
-        force=args.force_download or not already_current,
-        headers={"Referer": selected.page_url},
-        allowed_hosts=MODDB_DOWNLOAD_HOSTS,
-        expected_md5=selected.md5 or None,
-    )
-    return install_brutal_doom_archive(
-        downloaded,
-        canonical,
-        dirs.backups,
-        metadata_path,
-        dry_run,
-        logger,
-        ModSource.moddb(
-            channel=args.brutal_doom_channel,
-            title=selected.title,
-            page_url=selected.page_url,
-            filename=selected.filename,
-            updated=selected.updated,
-            md5=selected.md5,
-            download_url=selected.download_url,
-        ),
-        force=args.force_download or not already_current,
     )
 
 
@@ -636,13 +353,40 @@ def install(args: argparse.Namespace) -> int:
         dirs, args.dry_run, logger,
     )
 
-    brutal_path = resolve_brutal_doom(args, dirs, args.dry_run, logger)
+    brutal_path = resolve_managed_mod(
+        BRUTAL_DOOM_MOD,
+        ModRequest(
+            file=expand_path(args.brutal_doom_file) if args.brutal_doom_file else None,
+            url=args.brutal_doom_url,
+            skip=args.skip_brutal_doom,
+            skip_downloads=args.skip_downloads,
+            force_download=args.force_download,
+            dry_run=args.dry_run,
+            channel=args.brutal_doom_channel,
+        ),
+        dirs,
+        logger,
+        user_agent=GITHUB_USER_AGENT,
+    )
     if brutal_path:
         logger.info("Brutal Doom alias: %s", brutal_path)
     else:
         logger.warning("Brutal Doom is not installed. Rerun without --skip-downloads/--skip-brutal-doom or use --brutal-doom-file.")
 
-    project_brutality_path = resolve_project_brutality(args, dirs, args.dry_run, logger)
+    project_brutality_path = resolve_managed_mod(
+        PROJECT_BRUTALITY_MOD,
+        ModRequest(
+            file=expand_path(args.project_brutality_file) if args.project_brutality_file else None,
+            url=args.project_brutality_url,
+            skip=args.skip_project_brutality,
+            skip_downloads=args.skip_downloads,
+            force_download=args.force_download,
+            dry_run=args.dry_run,
+        ),
+        dirs,
+        logger,
+        user_agent=GITHUB_USER_AGENT,
+    )
     if project_brutality_path:
         logger.info("Project Brutality alias: %s", project_brutality_path)
     else:

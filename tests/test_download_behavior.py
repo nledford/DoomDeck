@@ -14,11 +14,12 @@ from unittest.mock import patch
 import pytest
 from typing_extensions import Self
 
-from doomdeck import cli
+from doomdeck.application.mod_resolution import ModRequest, resolve_managed_mod
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
 from doomdeck.cli import download_url
 from doomdeck.domain.downloads import DownloadPolicy
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.mods import BRUTAL_DOOM_MOD
 from doomdeck.domain.paths import build_dirs
 from doomdeck.infrastructure.downloads import ValidatingRedirectHandler
 from doomdeck.infrastructure.github_api import request_github_json
@@ -167,12 +168,11 @@ def test_moddb_workflows_validate_mirror_redirects(tmp_path: Path, workflow: str
         return FakeResponse(archive.getvalue(), target)
 
     dirs = build_dirs(tmp_path)
-    args = cli.build_arg_parser().parse_args(["install", "--root", str(tmp_path)])
-    selection = "doomdeck.cli.select_brutal_doom_download" if workflow == "brutal" else "doomdeck.application.moddb_wads.select_moddb_wad_download"
+    selection = "doomdeck.application.mod_resolution.select_brutal_doom_download" if workflow == "brutal" else "doomdeck.application.moddb_wads.select_moddb_wad_download"
 
     def install():
         if workflow == "brutal":
-            return cli.resolve_brutal_doom(args, dirs, False, logging.getLogger("test"))
+            return resolve_managed_mod(BRUTAL_DOOM_MOD, ModRequest(), dirs, logging.getLogger("test"), user_agent="test-agent")
         return install_moddb_wad_urls([selected.page_url], dirs.downloads, dirs.pwads, dirs.backups, False, logging.getLogger("test"))
 
     with patch(selection, return_value=selected), patch("doomdeck.infrastructure.downloads._open_url", side_effect=open_mirror):

@@ -12,16 +12,12 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
+from doomdeck.application.mod_resolution import select_project_brutality_download
 from doomdeck.application.release_assets import (
     fetch_linux_release_asset,
     fetch_windows_release_asset,
 )
-from doomdeck.cli import (
-    build_arg_parser,
-    main,
-    restore,
-    select_project_brutality_download,
-)
+from doomdeck.cli import build_arg_parser, main, restore
 from doomdeck.domain.models import DoomDeckError
 
 
@@ -277,10 +273,10 @@ class CLIBehaviorTests(unittest.TestCase):
         commit = "a" * 40
 
         with patch(
-            "doomdeck.cli.request_github_json",
+            "doomdeck.application.mod_resolution.request_github_json",
             side_effect=[not_found, {"default_branch": "main"}, {"sha": commit}],
         ):
-            asset = select_project_brutality_download(logging.getLogger("test"))
+            asset = select_project_brutality_download(logging.getLogger("test"), "test-agent")
 
         self.assertEqual(
             asset.url,
@@ -301,10 +297,10 @@ class CLIBehaviorTests(unittest.TestCase):
                 io.BytesIO(),
             )
             with patch(
-                "doomdeck.cli.request_github_json",
+                "doomdeck.application.mod_resolution.request_github_json",
                 side_effect=[not_found, {"default_branch": "main"}, {"sha": commit}],
             ):
-                names.append(select_project_brutality_download(logging.getLogger("test")).name)
+                names.append(select_project_brutality_download(logging.getLogger("test"), "test-agent").name)
 
         self.assertNotEqual(names[0], names[1])
         self.assertIn(commits[0], names[0])
