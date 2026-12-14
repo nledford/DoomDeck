@@ -78,6 +78,7 @@ constraint-dependencies = ["click>=8.3.3", "msgpack>=1.2.1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = [
     "--strict-config",
     "--strict-markers",
@@ -200,3 +201,6 @@ source_modules = [
     "doomdeck.infrastructure",
 ]
 forbidden_modules = ["argparse"]
+
+[tool.ty.environment]
+extra-paths = ["tests"]

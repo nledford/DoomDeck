@@ -32,6 +32,7 @@ from doomdeck.application.mod_resolution import (
     resolve_managed_mod,
 )
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
+from doomdeck.application.ports import Clock
 from doomdeck.application.steam import (
     SteamShortcutSettings,
     add_or_update_doomrunner_shortcut,
@@ -183,6 +184,7 @@ def run_install(
     *,
     user_agent: str,
     steamos_detector: SteamOSDetector,
+    clock: Clock,
 ) -> list[ValidationItem]:
     dirs = environment.dirs
     steam = environment.steam
@@ -211,6 +213,7 @@ def run_install(
             dry_run=dry_run,
             user_agent=user_agent,
             logger=logger,
+            clock=clock,
         )
     atomic_write_text(
         dirs.configs / "device.json",
@@ -243,7 +246,7 @@ def run_install(
     else:
         logger.warning("Project Brutality is not installed. Rerun without --skip-downloads/--skip-project-brutality or use --project-brutality-file.")
 
-    manifest = write_launchers_and_manifest(dirs, brutal_path, project_brutality_path, dry_run, logger)
+    manifest = write_launchers_and_manifest(dirs, brutal_path, project_brutality_path, dry_run, logger, clock=clock)
     write_docs(
         dirs,
         manifest,

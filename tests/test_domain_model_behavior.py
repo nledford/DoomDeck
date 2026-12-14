@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from fakes import FakeClock
 
 from doomdeck.application.presets import build_preset_manifest
 from doomdeck.domain.downloads import DownloadPolicy, DownloadVerification
@@ -76,7 +77,7 @@ def test_preset_manifest_uses_managed_mod_identities(tmp_path) -> None:
     (dirs.brutal / "brutal-doom.pk3").write_bytes(b"brutal")
     (dirs.project_brutality / "project-brutality.pk3").write_bytes(b"project-brutality")
 
-    manifest = build_preset_manifest(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None, FakeClock())
 
     presets = {preset.name: preset for preset in manifest.presets}
     assert presets["Brutal Doom"].files == (dirs.brutal / "brutal-doom.pk3",)

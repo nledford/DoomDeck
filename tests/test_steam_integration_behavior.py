@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from fakes import FakeClock
 
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
@@ -158,7 +159,7 @@ def test_simulated_post_run_flow_writes_single_shortcut_and_launchable_doomrunne
 
     write_uzdoom_configs(dirs, dry_run=False, logger=logger)
     write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
-    manifest = write_launchers_and_manifest(dirs, brutal, project_brutality, dry_run=False, logger=logger)
+    manifest = write_launchers_and_manifest(dirs, brutal, project_brutality, dry_run=False, logger=logger, clock=FakeClock())
     settings = SteamShortcutSettings(dry_run=False, proton_compat_tool="proton_10")
     first_appid = add_or_update_doomrunner_shortcut(shortcuts_path, dirs, settings, logger, process_detector=lambda _patterns: False)
     second_appid = add_or_update_doomrunner_shortcut(shortcuts_path, dirs, settings, logger, process_detector=lambda _patterns: False)

@@ -23,10 +23,6 @@ def now_stamp() -> str:
     return _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
-def unique_stamp() -> str:
-    return _dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-
-
 def ensure_dir(path: Path, dry_run: bool, logger: logging.Logger) -> None:
     if path.exists():
         return

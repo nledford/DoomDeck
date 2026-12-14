@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from fakes import FakeClock
 
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
@@ -368,7 +369,7 @@ def test_non_deck_validation_accepts_user_display_settings_and_skips_steam_input
     logger = logging.getLogger("test")
     write_uzdoom_configs(dirs, dry_run=False, logger=logger, deck=False)
     write_doomrunner_live_config(
-        dirs, build_preset_manifest(dirs, None, None), DoomRunnerLiveConfigSettings(dry_run=False, deck=False),
+        dirs, build_preset_manifest(dirs, None, None, FakeClock()), DoomRunnerLiveConfigSettings(dry_run=False, deck=False),
         logger, process_detector=lambda _patterns: False,
     )
     validator = InstallationValidator(
@@ -419,6 +420,7 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path) -> None:
         dirs.project_brutality / "project-brutality.pk3",
         dry_run=False,
         logger=logger,
+        clock=FakeClock(),
     )
     write_doomrunner_live_config(
         dirs,

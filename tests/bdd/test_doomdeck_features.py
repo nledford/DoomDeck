@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fakes import FakeClock
 from pytest_bdd import given, scenarios, then, when
 
 from doomdeck import cli
@@ -395,7 +396,7 @@ def doomdeck_generates_doomrunner_presets(bdd_context: dict[str, Any]) -> None:
         if (dirs.project_brutality / "project-brutality.pk3").exists()
         else None
     )
-    manifest = write_launchers_and_manifest(dirs, brutal_path, project_path, dry_run=False, logger=LOGGER)
+    manifest = write_launchers_and_manifest(dirs, brutal_path, project_path, dry_run=False, logger=LOGGER, clock=FakeClock())
     bdd_context["manifest"] = manifest
     bdd_context["doomrunner_options"] = build_doomrunner_options(dirs, manifest)
 

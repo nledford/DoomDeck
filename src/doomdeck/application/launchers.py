@@ -10,6 +10,7 @@ from doomdeck.application.content_groups import (
     content_groups_from_manifest,
 )
 from doomdeck.application.doomrunner import doomrunner_options_paths
+from doomdeck.application.ports import Clock
 from doomdeck.application.presets import build_preset_manifest
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.presets import PresetManifest
@@ -57,8 +58,10 @@ def write_launchers_and_manifest(
     project_brutality_path: Path | None,
     dry_run: bool,
     logger: logging.Logger,
+    *,
+    clock: Clock,
 ) -> PresetManifest:
-    manifest = build_preset_manifest(dirs, brutal_path, project_brutality_path)
+    manifest = build_preset_manifest(dirs, brutal_path, project_brutality_path, clock)
     written_launchers: set[Path] = set()
     for preset in manifest.presets:
         launcher = preset.launcher

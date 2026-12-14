@@ -5,6 +5,8 @@ import logging
 from pathlib import Path
 from typing import cast
 
+from fakes import FakeClock
+
 from doomdeck.application.content_groups import (
     build_content_groups,
     build_installed_content_groups,
@@ -236,7 +238,7 @@ def test_preset_manifest_keeps_existing_presets_and_adds_separate_groups(tmp_pat
     dirs.brutal.mkdir(parents=True)
     (dirs.brutal / "brutal-doom.pk3").write_bytes(b"brutal")
 
-    manifest = json.loads(json.dumps(build_preset_manifest(dirs, None, None).as_json_object()))
+    manifest = json.loads(json.dumps(build_preset_manifest(dirs, None, None, FakeClock()).as_json_object()))
 
     presets = {preset["name"]: preset for preset in manifest["presets"]}
     assert presets["Brutal Doom"]["files"] == [str(dirs.brutal / "brutal-doom.pk3")]
@@ -286,7 +288,7 @@ def test_existing_manifest_display_names_survive_content_group_refresh(tmp_path)
     (dirs.iwads / "DOOM2.WAD").write_bytes(b"iwad")
     dirs.pwads.mkdir(parents=True)
     (dirs.pwads / "custom_map.wad").write_bytes(b"wad")
-    manifest_data = build_preset_manifest(dirs, None, None).as_json_object()
+    manifest_data = build_preset_manifest(dirs, None, None, FakeClock()).as_json_object()
     manifest_data["pwad_display_names"] = {"custom_map.wad": "My Custom Map"}
     dirs.doomrunner_config.mkdir(parents=True)
     (dirs.doomrunner_config / "preset-manifest.json").write_text(json.dumps(manifest_data), encoding="utf-8")

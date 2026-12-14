@@ -6,10 +6,11 @@ import logging
 import shutil
 from pathlib import Path
 
+from doomdeck.application.ports import Clock
 from doomdeck.application.restore import restore_backup_archive
 from doomdeck.domain.models import Dirs, DoomDeckError
+from doomdeck.domain.timestamps import unique_stamp
 from doomdeck.infrastructure.archives import write_tree_tar_gz
-from doomdeck.infrastructure.files import unique_stamp
 
 
 @dataclasses.dataclass(frozen=True)
@@ -21,10 +22,10 @@ class BackupPlan:
         return [f"Create archive {self.archive}", "Exclude nested backup archives to avoid recursion"]
 
 
-def plan_backup(dirs: Dirs) -> BackupPlan:
+def plan_backup(dirs: Dirs, clock: Clock) -> BackupPlan:
     if not dirs.root.exists():
         raise DoomDeckError(f"Nothing to back up; root does not exist: {dirs.root}")
-    return BackupPlan(dirs, dirs.backups / f"doom-deck-backup-{unique_stamp()}.tar.gz")
+    return BackupPlan(dirs, dirs.backups / f"doom-deck-backup-{unique_stamp(clock.now())}.tar.gz")
 
 
 def create_backup(plan: BackupPlan, logger: logging.Logger) -> None:
@@ -47,14 +48,14 @@ class CleanPlan:
         return [f"Move {self.root} to {self.moved} instead of deleting it"]
 
 
-def plan_clean(dirs: Dirs, yes_delete: bool, logger: logging.Logger) -> CleanPlan | None:
+def plan_clean(dirs: Dirs, yes_delete: bool, logger: logging.Logger, clock: Clock) -> CleanPlan | None:
     root = dirs.root
     if not root.exists():
         logger.info("Nothing to clean; root does not exist: %s", root)
         return None
     external_backups = root.parent / f"{root.name}.backups"
-    archive = external_backups / f"doom-deck-clean-backup-{unique_stamp()}.tar.gz"
-    moved = None if yes_delete else root.parent / f"{root.name}.removed-{unique_stamp()}"
+    archive = external_backups / f"doom-deck-clean-backup-{unique_stamp(clock.now())}.tar.gz"
+    moved = None if yes_delete else root.parent / f"{root.name}.removed-{unique_stamp(clock.now())}"
     return CleanPlan(root, external_backups, archive, moved)
 
 
@@ -84,15 +85,15 @@ class RestorePlan:
         return actions
 
 
-def plan_restore(dirs: Dirs, archive: Path) -> RestorePlan:
+def plan_restore(dirs: Dirs, archive: Path, clock: Clock) -> RestorePlan:
     if not archive.exists():
         raise DoomDeckError(f"Backup archive does not exist: {archive}")
     root = dirs.root
     return RestorePlan(
         archive=archive,
         root=root,
-        replaced=root.parent / f"{root.name}.pre-restore-{unique_stamp()}",
-        staging=root.parent / f".{root.name}.restore-{unique_stamp()}",
+        replaced=root.parent / f"{root.name}.pre-restore-{unique_stamp(clock.now())}",
+        staging=root.parent / f".{root.name}.restore-{unique_stamp(clock.now())}",
         root_exists=root.exists(),
     )
 

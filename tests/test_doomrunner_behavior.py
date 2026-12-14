@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fakes import FakeClock
 
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
@@ -89,7 +90,7 @@ def test_game_presets_and_doomrunner_launch_data(tmp_path: Path, with_doom: bool
     brutal.write_text("", encoding="utf-8")
     project.write_text("", encoding="utf-8")
 
-    manifest = build_preset_manifest(dirs, brutal, project)
+    manifest = build_preset_manifest(dirs, brutal, project, FakeClock())
     presets = {preset.name: preset for preset in manifest.presets}
     options = build_doomrunner_options(dirs, manifest)
     runner_presets = {preset["name"]: preset for preset in options["presets"]}
@@ -132,7 +133,7 @@ def test_freedoom_presets_use_classic_profile(tmp_path: Path, game_id: str, name
     iwad = dirs.iwads / filename
     iwad.touch()
 
-    manifest = build_preset_manifest(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None, FakeClock())
     preset = next(preset for preset in manifest.presets if preset.name == name)
     assert preset.iwad == iwad
     assert preset.files == ()
@@ -150,7 +151,7 @@ def test_freedoom_games_have_distinct_presets_when_installed_together(tmp_path: 
     dirs.iwads.mkdir(parents=True)
     for filename in ("freedoom1.wad", "freedoom2.wad", "freedm.wad"):
         (dirs.iwads / filename).touch()
-    manifest = build_preset_manifest(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None, FakeClock())
     presets = {preset.name: preset for preset in manifest.presets}
     names = ("Freedoom: Phase 1", "Freedoom: Phase 2", "FreeDM")
     assert len({presets[name].iwad for name in names}) == 3
@@ -176,7 +177,7 @@ def test_expansion_preset_requires_both_iwads(
     if has_base:
         (dirs.iwads / base).touch()
 
-    manifest = build_preset_manifest(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None, FakeClock())
     presets = {preset.name: preset for preset in manifest.presets}
     assert (name in presets) is (has_expansion and has_base)
     if not (has_expansion and has_base):
@@ -204,7 +205,7 @@ def test_game_preset_and_iwad_list_use_existing_case_variant(tmp_path: Path) -> 
     iwad = dirs.iwads / "heretic.wad"
     iwad.write_text("", encoding="utf-8")
 
-    manifest = build_preset_manifest(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None, FakeClock())
     assert next(preset for preset in manifest.presets if preset.name == "Heretic").iwad == iwad
     assert proton_windows_path(iwad) in {entry["path"] for entry in build_doomrunner_iwad_entries(dirs)}
 

@@ -5,11 +5,13 @@ import logging
 import shutil
 from pathlib import Path
 
+from doomdeck.application.ports import Clock
 from doomdeck.application.release_assets import fetch_windows_release_asset
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.timestamps import unique_stamp
 from doomdeck.infrastructure.archives import safe_extract_zip
 from doomdeck.infrastructure.downloads import download_url
-from doomdeck.infrastructure.files import backup_path, unique_stamp
+from doomdeck.infrastructure.files import backup_path
 from doomdeck.infrastructure.github_api import GITHUB_RELEASE_ASSET_HOSTS
 from doomdeck.infrastructure.moddb import safe_download_name
 
@@ -27,6 +29,7 @@ def install_windows_app_from_github(
     dry_run: bool,
     user_agent: str,
     logger: logging.Logger,
+    clock: Clock,
 ) -> Path | None:
     exe_path = target_dir / expected_exe
     if skip_downloads and not explicit_url:
@@ -63,7 +66,7 @@ def install_windows_app_from_github(
     )
     if dry_run:
         return exe_path
-    install_windows_app_archive(downloaded, target_dir, expected_exe, backups_dir, logger)
+    install_windows_app_archive(downloaded, target_dir, expected_exe, backups_dir, logger, clock)
     return exe_path
 
 
@@ -73,8 +76,9 @@ def install_windows_app_archive(
     expected_exe: str,
     backups_dir: Path,
     logger: logging.Logger,
+    clock: Clock,
 ) -> None:
-    temp_dir = target_dir.parent / f".{target_dir.name}.extract-{unique_stamp()}"
+    temp_dir = target_dir.parent / f".{target_dir.name}.extract-{unique_stamp(clock.now())}"
     if temp_dir.exists():
         shutil.rmtree(temp_dir)
     logger.info("Extract Windows app archive: %s -> %s", archive_path, temp_dir)
