@@ -29,12 +29,12 @@ Use a separate worktree and branch for each independent change, based on the cur
 
 ```bash
 git fetch origin
-git worktree add -b <branch> ../DoomDeck-<change> origin/master
-cd ../DoomDeck-<change>
+git worktree add -b <branch> .worktrees/<change> origin/master
+cd .worktrees/<change>
 uv sync --dev
 ```
 
-Keep each worktree's virtual environment and temporary files separate. For parallel work, give each worker its own worktree and branch; integrate and verify the combined result before submitting. Do not stash, overwrite, or delete someone else's changes. Remove a worktree only after its work is safely integrated and its owner no longer needs it.
+Create worktrees under `.worktrees/` in the repository root; the directory is gitignored. Keep each worktree's virtual environment and temporary files separate. For parallel work, give each worker its own worktree and branch; integrate and verify the combined result before submitting. Do not stash, overwrite, or delete someone else's changes. Remove a worktree only after its work is safely integrated and its owner no longer needs it.
 
 Make focused, atomic Conventional Commits and open a pull request against `master` for each coherent change. Describe the behavior, checks run, and known limitations in the PR. Do not push directly to `master`. Keep unfinished work in a draft PR, and merge only after required checks pass and the change is reviewed.
 
