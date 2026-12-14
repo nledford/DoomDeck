@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator, TypeAlias, cast
+from typing import TypeAlias, cast
 
 from doomdeck.domain.models import DoomDeckError
 

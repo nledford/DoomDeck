@@ -7,7 +7,9 @@ import subprocess
 
 def is_process_running(patterns: list[str]) -> bool:
     try:
-        result = subprocess.run(["pgrep", "-fa", "."], text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5)
+        result = subprocess.run(
+            ["pgrep", "-fa", "."], check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5
+        )
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return False
     if result.returncode != 0:

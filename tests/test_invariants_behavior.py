@@ -16,8 +16,9 @@ from typing import Any, cast
 
 import pytest
 from freezegun import freeze_time
+from typing_extensions import Self
 
-import doomdeck.cli as cli
+from doomdeck import cli
 from doomdeck.domain.graphics import HardwareInfo
 from doomdeck.domain.paths import build_dirs
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF
@@ -82,7 +83,7 @@ class _FakeDownload:
         self._stream = io.BytesIO(payload)
         self._url = url
 
-    def __enter__(self) -> "_FakeDownload":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_exc: object) -> None:

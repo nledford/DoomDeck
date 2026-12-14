@@ -88,9 +88,11 @@ def test_safe_tar_extraction_rejects_members_outside_destination(tmp_path) -> No
         member.size = len(payload)
         archive.addfile(member, io.BytesIO(payload))
 
-    with tarfile.open(archive_path, "r:gz") as archive:
-        with pytest.raises(DoomDeckError, match="Unsafe path in tar archive"):
-            safe_extract_tar(archive, tmp_path / "restore")
+    with (
+        tarfile.open(archive_path, "r:gz") as archive,
+        pytest.raises(DoomDeckError, match="Unsafe path in tar archive"),
+    ):
+        safe_extract_tar(archive, tmp_path / "restore")
 
 
 def test_safe_tar_extraction_rejects_absolute_member_paths(tmp_path) -> None:
@@ -101,9 +103,11 @@ def test_safe_tar_extraction_rejects_absolute_member_paths(tmp_path) -> None:
         member.size = len(payload)
         archive.addfile(member, io.BytesIO(payload))
 
-    with tarfile.open(archive_path, "r:gz") as archive:
-        with pytest.raises(DoomDeckError, match="Unsafe absolute path"):
-            safe_extract_tar(archive, tmp_path / "restore")
+    with (
+        tarfile.open(archive_path, "r:gz") as archive,
+        pytest.raises(DoomDeckError, match="Unsafe absolute path"),
+    ):
+        safe_extract_tar(archive, tmp_path / "restore")
 
 
 def test_safe_tar_extraction_rejects_link_members(tmp_path) -> None:
@@ -114,9 +118,11 @@ def test_safe_tar_extraction_rejects_link_members(tmp_path) -> None:
         member.linkname = "../outside.txt"
         archive.addfile(member)
 
-    with tarfile.open(archive_path, "r:gz") as archive:
-        with pytest.raises(DoomDeckError, match="Unsafe link"):
-            safe_extract_tar(archive, tmp_path / "restore")
+    with (
+        tarfile.open(archive_path, "r:gz") as archive,
+        pytest.raises(DoomDeckError, match="Unsafe link"),
+    ):
+        safe_extract_tar(archive, tmp_path / "restore")
 
 
 def test_safe_tar_extraction_rejects_special_file_members(tmp_path) -> None:
@@ -126,9 +132,11 @@ def test_safe_tar_extraction_rejects_special_file_members(tmp_path) -> None:
         member.type = tarfile.FIFOTYPE
         archive.addfile(member)
 
-    with tarfile.open(archive_path, "r:gz") as archive:
-        with pytest.raises(DoomDeckError, match="Unsafe special file"):
-            safe_extract_tar(archive, tmp_path / "restore")
+    with (
+        tarfile.open(archive_path, "r:gz") as archive,
+        pytest.raises(DoomDeckError, match="Unsafe special file"),
+    ):
+        safe_extract_tar(archive, tmp_path / "restore")
 
 
 def test_safe_tar_extraction_accepts_regular_backup_members(tmp_path) -> None:
@@ -154,9 +162,11 @@ def test_safe_tar_extraction_requires_expected_backup_root(tmp_path) -> None:
         member.size = len(payload)
         archive.addfile(member, io.BytesIO(payload))
 
-    with tarfile.open(archive_path, "r:gz") as archive:
-        with pytest.raises(DoomDeckError, match="Unexpected backup archive root"):
-            safe_extract_tar(archive, tmp_path / "restore", expected_root_name="Doom")
+    with (
+        tarfile.open(archive_path, "r:gz") as archive,
+        pytest.raises(DoomDeckError, match="Unexpected backup archive root"),
+    ):
+        safe_extract_tar(archive, tmp_path / "restore", expected_root_name="Doom")
 
 
 def test_safe_tar_extraction_accepts_expected_backup_root(tmp_path) -> None:

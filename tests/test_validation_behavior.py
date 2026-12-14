@@ -8,7 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from doomdeck.application.doomrunner import DoomRunnerLiveConfigSettings, doomrunner_options_paths, write_doomrunner_live_config
+from doomdeck.application.doomrunner import (
+    DoomRunnerLiveConfigSettings,
+    doomrunner_options_paths,
+    write_doomrunner_live_config,
+)
 from doomdeck.application.launchers import write_launchers_and_manifest
 from doomdeck.application.steam_input import write_managed_steam_input_profile
 from doomdeck.application.uzdoom import write_uzdoom_configs
@@ -23,7 +27,11 @@ from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
 from doomdeck.infrastructure.binary_vdf import BinaryVDF
-from doomdeck.infrastructure.steam_shortcuts import empty_shortcuts_root, make_shortcut_entry, shortcut_entries
+from doomdeck.infrastructure.steam_shortcuts import (
+    empty_shortcuts_root,
+    make_shortcut_entry,
+    shortcut_entries,
+)
 
 
 def make_executable(path: Path) -> None:

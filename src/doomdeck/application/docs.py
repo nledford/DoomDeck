@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from doomdeck.application.doomrunner import doomrunner_options_paths
 from doomdeck.application.proton import proton_windows_path
@@ -48,8 +48,8 @@ def render_content_group_guide(manifest: dict[str, Any]) -> str:
 def write_docs(
     dirs: Dirs,
     manifest: dict[str, Any],
-    brutal_path: Optional[Path],
-    project_brutality_path: Optional[Path],
+    brutal_path: Path | None,
+    project_brutality_path: Path | None,
     dry_run: bool,
     logger: logging.Logger,
     *,

@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Mapping
 
 from doomdeck.domain.games import GAMES
-
 
 IWAD_CANONICAL_NAMES = {
     "doom.wad": "Doom",

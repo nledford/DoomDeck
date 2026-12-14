@@ -8,7 +8,6 @@ import shutil
 import stat
 import tempfile
 from pathlib import Path
-from typing import Optional
 
 from doomdeck.infrastructure.downloads import sha256_file
 
@@ -69,7 +68,7 @@ def backup_destination(backups_dir: Path, label: str, stamp: str) -> Path:
         index += 1
 
 
-def backup_path(path: Path, backups_dir: Path, dry_run: bool, logger: logging.Logger, label: Optional[str] = None) -> Optional[Path]:
+def backup_path(path: Path, backups_dir: Path, dry_run: bool, logger: logging.Logger, label: str | None = None) -> Path | None:
     if not path.exists():
         return None
     label_text = label or path.name

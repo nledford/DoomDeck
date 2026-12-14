@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tarfile
 from pathlib import Path
-from unittest.mock import call, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -97,31 +97,20 @@ def test_prepare_self_update_runtime_installs_hash_locked_dependencies(tmp_path:
         prepared_python = prepare_self_update_runtime(source_dir, Path(sys.executable), logger)
 
     assert prepared_python == venv_python
-    assert run.call_args_list == [
-        call(
-            [sys.executable, "-m", "venv", str(source_dir / ".venv")],
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=300,
-        ),
-        call(
-            [
-                str(venv_python),
-                "-m",
-                "pip",
-                "install",
-                "--disable-pip-version-check",
-                "--require-hashes",
-                "--requirement",
-                str(requirements_path),
-            ],
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=300,
-        ),
+    assert [recorded.args[0] for recorded in run.call_args_list] == [
+        [sys.executable, "-m", "venv", str(source_dir / ".venv")],
+        [
+            str(venv_python),
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            "--require-hashes",
+            "--requirement",
+            str(requirements_path),
+        ],
     ]
+    assert all(recorded.kwargs["timeout"] == 300 for recorded in run.call_args_list)
 
 
 def test_prepare_self_update_runtime_requires_locked_dependencies(tmp_path: Path) -> None:

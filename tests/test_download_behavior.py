@@ -1,17 +1,18 @@
 from __future__ import annotations
 
-import io
 import http.client
-import zipfile
+import io
 import logging
 import urllib.error
 import urllib.request
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 import pytest
+from typing_extensions import Self
 
 from doomdeck import cli
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
@@ -32,10 +33,10 @@ class FakeResponse:
     def __post_init__(self) -> None:
         self._stream = io.BytesIO(self.payload)
 
-    def __enter__(self) -> "FakeResponse":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_exc: Any) -> None:
+    def __exit__(self, *_exc: object) -> None:
         return None
 
     def read(self, size: int = -1) -> bytes:
@@ -62,10 +63,10 @@ class FakeHeaderResponse:
     def __post_init__(self) -> None:
         self._stream = io.BytesIO(self.payload)
 
-    def __enter__(self) -> "FakeHeaderResponse":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_exc: Any) -> None:
+    def __exit__(self, *_exc: object) -> None:
         return None
 
     def read(self, size: int = -1) -> bytes:
@@ -108,18 +109,20 @@ def test_download_url_rejects_untrusted_hosts(tmp_path: Path) -> None:
 def test_download_url_rejects_redirects_to_untrusted_hosts(tmp_path: Path) -> None:
     dest = tmp_path / "file.pk3"
 
-    with patch(
-        "doomdeck.infrastructure.downloads._open_url",
-        side_effect=fake_urlopen(b"downloaded bytes", "https://redirected.invalid/file.pk3"),
+    with (
+        patch(
+            "doomdeck.infrastructure.downloads._open_url",
+            side_effect=fake_urlopen(b"downloaded bytes", "https://redirected.invalid/file.pk3"),
+        ),
+        pytest.raises(DoomDeckError, match="not allowed"),
     ):
-        with pytest.raises(DoomDeckError, match="not allowed"):
-            download_url(
-                "https://example.test/file.pk3",
-                dest,
-                dry_run=False,
-                logger=logging.getLogger("test"),
-                allowed_hosts={"example.test"},
-            )
+        download_url(
+            "https://example.test/file.pk3",
+            dest,
+            dry_run=False,
+            logger=logging.getLogger("test"),
+            allowed_hosts={"example.test"},
+        )
 
     assert not dest.exists()
     assert not (tmp_path / "file.pk3.tmp").exists()
@@ -205,16 +208,15 @@ def test_download_url_rejects_oversized_content_length_before_copying(tmp_path: 
     with patch(
         "doomdeck.infrastructure.downloads._open_url",
         side_effect=fake_header_urlopen(b"downloaded bytes", {"Content-Length": "16"}),
-    ):
-        with pytest.raises(DoomDeckError, match="exceeds maximum allowed size"):
-            download_url(
-                "https://example.test/file.pk3",
-                dest,
-                dry_run=False,
-                logger=logging.getLogger("test"),
-                allowed_hosts={"example.test"},
-                expected_size=15,
-            )
+    ), pytest.raises(DoomDeckError, match="exceeds maximum allowed size"):
+        download_url(
+            "https://example.test/file.pk3",
+            dest,
+            dry_run=False,
+            logger=logging.getLogger("test"),
+            allowed_hosts={"example.test"},
+            expected_size=15,
+        )
 
     assert not dest.exists()
     assert not (tmp_path / "file.pk3.tmp").exists()
@@ -223,16 +225,18 @@ def test_download_url_rejects_oversized_content_length_before_copying(tmp_path: 
 def test_download_url_aborts_streams_that_exceed_expected_size(tmp_path: Path) -> None:
     dest = tmp_path / "file.pk3"
 
-    with patch("doomdeck.infrastructure.downloads._open_url", side_effect=fake_urlopen(b"too many bytes")):
-        with pytest.raises(DoomDeckError, match="exceeds maximum allowed size"):
-            download_url(
-                "https://example.test/file.pk3",
-                dest,
-                dry_run=False,
-                logger=logging.getLogger("test"),
-                allowed_hosts={"example.test"},
-                expected_size=3,
-            )
+    with (
+        patch("doomdeck.infrastructure.downloads._open_url", side_effect=fake_urlopen(b"too many bytes")),
+        pytest.raises(DoomDeckError, match="exceeds maximum allowed size"),
+    ):
+        download_url(
+            "https://example.test/file.pk3",
+            dest,
+            dry_run=False,
+            logger=logging.getLogger("test"),
+            allowed_hosts={"example.test"},
+            expected_size=3,
+        )
 
     assert not dest.exists()
     assert not (tmp_path / "file.pk3.tmp").exists()
@@ -241,31 +245,35 @@ def test_download_url_aborts_streams_that_exceed_expected_size(tmp_path: Path) -
 def test_download_url_removes_partial_file_after_checksum_failure(tmp_path: Path) -> None:
     dest = tmp_path / "file.pk3"
 
-    with patch("doomdeck.infrastructure.downloads._open_url", side_effect=fake_urlopen(b"bad bytes")):
-        with pytest.raises(DoomDeckError, match="checksum mismatch"):
-            download_url(
-                "https://example.test/file.pk3",
-                dest,
-                dry_run=False,
-                logger=logging.getLogger("test"),
-                allowed_hosts={"example.test"},
-                expected_sha256="7b13421e5997dd03f43e4cfbbb79dd42eddbe73112928f65cac1f64eca1f96f4",
-            )
+    with (
+        patch("doomdeck.infrastructure.downloads._open_url", side_effect=fake_urlopen(b"bad bytes")),
+        pytest.raises(DoomDeckError, match="checksum mismatch"),
+    ):
+        download_url(
+            "https://example.test/file.pk3",
+            dest,
+            dry_run=False,
+            logger=logging.getLogger("test"),
+            allowed_hosts={"example.test"},
+            expected_sha256="7b13421e5997dd03f43e4cfbbb79dd42eddbe73112928f65cac1f64eca1f96f4",
+        )
 
     assert not dest.exists()
     assert not (tmp_path / "file.pk3.tmp").exists()
 
 
 def test_download_url_preserves_download_error_context(tmp_path: Path) -> None:
-    with patch("doomdeck.infrastructure.downloads._open_url", side_effect=urllib.error.URLError("offline")):
-        with pytest.raises(DoomDeckError, match="Failed to download"):
-            download_url(
-                "https://example.test/file.pk3",
-                tmp_path / "file.pk3",
-                dry_run=False,
-                logger=logging.getLogger("test"),
-                allowed_hosts={"example.test"},
-            )
+    with (
+        patch("doomdeck.infrastructure.downloads._open_url", side_effect=urllib.error.URLError("offline")),
+        pytest.raises(DoomDeckError, match="Failed to download"),
+    ):
+        download_url(
+            "https://example.test/file.pk3",
+            tmp_path / "file.pk3",
+            dry_run=False,
+            logger=logging.getLogger("test"),
+            allowed_hosts={"example.test"},
+        )
 
 
 def test_metadata_fetches_reject_untrusted_urls() -> None:

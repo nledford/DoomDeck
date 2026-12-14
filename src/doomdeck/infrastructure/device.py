@@ -7,7 +7,6 @@ from typing import cast
 
 from doomdeck.domain.device import DeviceMode, DeviceProfile
 
-
 _DMI_DIR = Path("/sys/class/dmi/id")
 
 

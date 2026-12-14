@@ -19,7 +19,12 @@ from doomdeck.infrastructure.binary_vdf import (
     BKVValue,
 )
 from doomdeck.infrastructure.files import atomic_write_text
-from doomdeck.infrastructure.steam_compat import TextVDFObject, dumps_text_vdf, load_text_vdf, loads_text_vdf
+from doomdeck.infrastructure.steam_compat import (
+    TextVDFObject,
+    dumps_text_vdf,
+    load_text_vdf,
+    loads_text_vdf,
+)
 
 # Binary VDF strings are NUL-terminated UTF-8, so they cannot contain NUL or lone surrogates.
 CSTRING = st.text(st.characters(blacklist_categories=("Cs",), blacklist_characters="\x00"), max_size=12)

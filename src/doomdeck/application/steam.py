@@ -7,15 +7,30 @@ import shutil
 import subprocess
 import time
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional, cast
+from typing import cast
 
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo
-from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BKVValue, BinaryVDF
-from doomdeck.infrastructure.files import atomic_write_bytes, atomic_write_text, backup_path
+from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF, BKVValue
+from doomdeck.infrastructure.files import (
+    atomic_write_bytes,
+    atomic_write_text,
+    backup_path,
+)
 from doomdeck.infrastructure.processes import is_process_running
-from doomdeck.infrastructure.steam_compat import compat_mapping_key, dumps_text_vdf, load_text_vdf, set_compat_tool_mapping
-from doomdeck.infrastructure.steam_shortcuts import get_bkv_str, load_shortcuts, shortcut_entries, upsert_shortcut
+from doomdeck.infrastructure.steam_compat import (
+    compat_mapping_key,
+    dumps_text_vdf,
+    load_text_vdf,
+    set_compat_tool_mapping,
+)
+from doomdeck.infrastructure.steam_shortcuts import (
+    get_bkv_str,
+    load_shortcuts,
+    shortcut_entries,
+    upsert_shortcut,
+)
 
 ProcessDetector = Callable[[list[str]], bool]
 SteamShutdown = Callable[[logging.Logger, bool], None]
@@ -31,7 +46,7 @@ class SteamShortcutSettings:
     proton_compat_tool: str = ""
 
 
-def doomrunner_proton_options_path(steam: SteamInfo, appid: int) -> Optional[Path]:
+def doomrunner_proton_options_path(steam: SteamInfo, appid: int) -> Path | None:
     if not steam.steam_root:
         return None
     return (
@@ -57,7 +72,7 @@ def shutdown_steam(logger: logging.Logger, dry_run: bool) -> None:
     candidates = [["steam", "-shutdown"], ["steam-runtime", "-shutdown"]]
     for cmd in candidates:
         if shutil.which(cmd[0]):
-            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(8)
             return
     logger.warning("Steam command not found; close Steam manually before modifying Steam shortcut and compatibility files")

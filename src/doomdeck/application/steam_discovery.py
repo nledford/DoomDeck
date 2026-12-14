@@ -125,7 +125,7 @@ def find_steam_user_id(
         )
         return nonzero + exists_score, mtime
 
-    chosen = sorted(candidates, key=score, reverse=True)[0]
+    chosen = max(candidates, key=score)
     logger.info("Selected Steam user ID %s", chosen.name)
     return chosen.name, chosen / "config" / "shortcuts.vdf"
 

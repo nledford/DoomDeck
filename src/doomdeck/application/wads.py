@@ -4,12 +4,15 @@ from __future__ import annotations
 import logging
 import shutil
 from pathlib import Path
-from typing import Optional
 
 from doomdeck.application.steam_discovery import find_steam_app_install_dir
 from doomdeck.domain.games import GAMES
-from doomdeck.domain.wads import DEFAULT_PRESET_IWADS, IWAD_CANONICAL_NAMES, is_excluded_wad_name
 from doomdeck.domain.models import Dirs, SteamInfo
+from doomdeck.domain.wads import (
+    DEFAULT_PRESET_IWADS,
+    IWAD_CANONICAL_NAMES,
+    is_excluded_wad_name,
+)
 from doomdeck.infrastructure.files import backup_path, files_equal
 
 
@@ -36,7 +39,7 @@ def score_iwad_candidate(path: Path) -> tuple[int, float]:
 
 
 def find_wads_in_install(
-    install_dir: Optional[Path], logger: logging.Logger, *, include_addons: bool = True,
+    install_dir: Path | None, logger: logging.Logger, *, include_addons: bool = True,
 ) -> tuple[dict[str, Path], dict[str, Path]]:
     found_iwads: dict[str, list[Path]] = {name: [] for name in IWAD_CANONICAL_NAMES}
     found_pwads: dict[str, list[Path]] = {}

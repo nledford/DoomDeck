@@ -5,11 +5,16 @@ import json
 import logging
 import shutil
 import zipfile
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Iterable, Mapping
 
 from doomdeck.domain.models import DoomDeckError
-from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD, InstalledModMetadata, ModSource
+from doomdeck.domain.mods import (
+    BRUTAL_DOOM_MOD,
+    PROJECT_BRUTALITY_MOD,
+    InstalledModMetadata,
+    ModSource,
+)
 from doomdeck.infrastructure.archives import (
     choose_payload_member,
     common_zip_toplevel,

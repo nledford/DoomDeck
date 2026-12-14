@@ -1,9 +1,15 @@
 """Steam Input VDF serialization for DoomDeck layouts."""
 from __future__ import annotations
 
-from typing import Sequence, TypeAlias
+from collections.abc import Sequence
+from typing import TypeAlias
 
-from doomdeck.domain.control_mapping import ControlAction, ControlScheme, PhysicalInput, SteamInputBinding
+from doomdeck.domain.control_mapping import (
+    ControlAction,
+    ControlScheme,
+    PhysicalInput,
+    SteamInputBinding,
+)
 
 VDFValue: TypeAlias = str | Sequence[tuple[str, "VDFValue"]]
 VDFEntries: TypeAlias = Sequence[tuple[str, VDFValue]]

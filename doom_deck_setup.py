@@ -6,7 +6,6 @@ import importlib
 import sys
 from pathlib import Path
 
-
 REPO_ROOT = Path(__file__).resolve().parent
 SRC_DIR = REPO_ROOT / "src"
 if SRC_DIR.exists():

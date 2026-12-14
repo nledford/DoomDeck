@@ -7,7 +7,9 @@ import logging
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import BinaryIO, IO, Optional, Protocol, cast
+from typing import IO, BinaryIO, Protocol, cast
+
+from typing_extensions import Self
 
 from doomdeck.domain.downloads import DownloadPolicy, DownloadVerification
 from doomdeck.domain.models import DoomDeckError
@@ -25,7 +27,7 @@ class DownloadResponse(ReadableStream, Protocol):
 
     def geturl(self) -> str: ...
 
-    def __enter__(self) -> "DownloadResponse": ...
+    def __enter__(self) -> Self: ...
 
     def __exit__(self, *exc: object) -> None: ...
 
@@ -112,12 +114,12 @@ def download_url(
     dry_run: bool,
     logger: logging.Logger,
     force: bool = False,
-    headers: Optional[dict[str, str]] = None,
-    allowed_hosts: Optional[set[str]] = None,
-    expected_size: Optional[int] = None,
-    expected_sha256: Optional[str] = None,
-    expected_md5: Optional[str] = None,
-    max_bytes: Optional[int] = None,
+    headers: dict[str, str] | None = None,
+    allowed_hosts: set[str] | None = None,
+    expected_size: int | None = None,
+    expected_sha256: str | None = None,
+    expected_md5: str | None = None,
+    max_bytes: int | None = None,
     user_agent: str = DEFAULT_USER_AGENT,
 ) -> Path:
     policy = DownloadPolicy.for_hosts(allowed_hosts)

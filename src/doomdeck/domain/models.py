@@ -4,7 +4,6 @@ from __future__ import annotations
 import dataclasses
 import enum
 from pathlib import Path
-from typing import Optional
 
 
 class DoomDeckError(RuntimeError):
@@ -40,21 +39,21 @@ class Dirs:
 
 @dataclasses.dataclass
 class SteamInfo:
-    steam_root: Optional[Path]
-    user_id: Optional[str]
-    shortcuts_vdf: Optional[Path]
+    steam_root: Path | None
+    user_id: str | None
+    shortcuts_vdf: Path | None
     library_folders: list[Path]
-    app_install_dir: Optional[Path]
-    localconfig_vdf: Optional[Path] = None
+    app_install_dir: Path | None
+    localconfig_vdf: Path | None = None
 
 
 @dataclasses.dataclass
 class GitHubAsset:
     name: str
     url: str
-    size: Optional[int]
+    size: int | None
     tag_name: str
-    sha256: Optional[str] = None
+    sha256: str | None = None
 
 
 @dataclasses.dataclass
@@ -76,7 +75,7 @@ class ValidationLevel(str, enum.Enum):
         return self.value
 
     @classmethod
-    def from_value(cls, value: "ValidationLevel | str") -> "ValidationLevel":
+    def from_value(cls, value: ValidationLevel | str) -> ValidationLevel:
         if isinstance(value, cls):
             return value
         return cls(value)

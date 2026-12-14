@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import dataclasses
 import urllib.parse
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 from doomdeck.domain.models import DoomDeckError
 
@@ -15,7 +15,7 @@ class DownloadPolicy:
     require_https: bool = True
 
     @classmethod
-    def for_hosts(cls, hosts: Iterable[str] | None) -> "DownloadPolicy":
+    def for_hosts(cls, hosts: Iterable[str] | None) -> DownloadPolicy:
         return cls(frozenset(host.lower() for host in hosts or ()))
 
     def validate_url(self, url: str) -> None:

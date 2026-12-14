@@ -9,7 +9,12 @@ from typing import cast
 from doomdeck.application.control_mapping import build_default_control_scheme
 from doomdeck.domain.models import Dirs, SteamInfo
 from doomdeck.infrastructure.files import atomic_write_text, backup_path
-from doomdeck.infrastructure.steam_compat import TextVDFObject, compat_mapping_key, dumps_text_vdf, load_text_vdf
+from doomdeck.infrastructure.steam_compat import (
+    TextVDFObject,
+    compat_mapping_key,
+    dumps_text_vdf,
+    load_text_vdf,
+)
 from doomdeck.infrastructure.steam_input_vdf import render_steam_input_layout
 
 DOOMRUNNER_STEAM_INPUT_KEY = "doom runner"

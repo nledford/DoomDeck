@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import cast
 
 from doomdeck.domain.models import DoomDeckError
-from doomdeck.infrastructure.binary_vdf import BKV_INT32, BKV_OBJECT, BKV_STRING, BKVValue, BinaryVDF
+from doomdeck.infrastructure.binary_vdf import (
+    BKV_INT32,
+    BKV_OBJECT,
+    BKV_STRING,
+    BinaryVDF,
+    BKVValue,
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -24,7 +30,7 @@ def steam_quote_path(path: Path) -> str:
 
 def generate_shortcut_appid(exe_value: str, appname: str) -> int:
     # Stable non-Steam shortcut appid. Steam stores this as int32 in shortcuts.vdf.
-    unsigned = (zlib.crc32(f"{exe_value}{appname}".encode("utf-8")) | 0x80000000) & 0xFFFFFFFF
+    unsigned = (zlib.crc32(f"{exe_value}{appname}".encode()) | 0x80000000) & 0xFFFFFFFF
     return unsigned - 0x100000000 if unsigned >= 0x80000000 else unsigned
 
 
@@ -51,7 +57,7 @@ def load_shortcuts(path: Path) -> OrderedDict[str, BKVValue]:
 
 
 def get_bkv_str(obj: OrderedDict[str, BKVValue], *names: str) -> str:
-    lower_map = {key.lower(): key for key in obj.keys()}
+    lower_map = {key.lower(): key for key in obj}
     for name in names:
         key = name if name in obj else lower_map.get(name.lower())
         if key and obj[key].type_code == BKV_STRING:
@@ -116,7 +122,7 @@ def upsert_shortcut(
         shortcuts[existing_key] = entry_value
         return ShortcutUpsertResult(existing_key, created=False, appid=appid)
 
-    used = {int(key) for key in shortcuts.keys() if key.isdigit()}
+    used = {int(key) for key in shortcuts if key.isdigit()}
     index = 0
     while index in used:
         index += 1
