@@ -37,6 +37,7 @@ def test_installed_mod_metadata_keeps_source_provenance_explicit(tmp_path) -> No
         installed_sha256="installed-sha",
         payload_member="BrutalDoom.pk3",
         source={"source_type": "moddb", "source_page_url": "https://www.moddb.com/mods/brutal-doom"},
+        generated_at="2026-06-12T12:00:00",
     ).as_json_object()
 
     assert metadata["name"] == "Brutal Doom"
@@ -45,7 +46,7 @@ def test_installed_mod_metadata_keeps_source_provenance_explicit(tmp_path) -> No
     assert metadata["installed_sha256"] == "installed-sha"
     assert metadata["payload_member"] == "BrutalDoom.pk3"
     assert metadata["source_type"] == "moddb"
-    assert "generated_at" in metadata
+    assert metadata["generated_at"] == "2026-06-12T12:00:00"
 
 
 def test_download_policy_uses_https_and_host_allowlists() -> None:

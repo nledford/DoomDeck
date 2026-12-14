@@ -228,14 +228,14 @@ def run_install(
 
     import_game_sources(steam, list(request.game_dirs), dirs, workspace, logger)
 
-    brutal_path = resolve_managed_mod(BRUTAL_DOOM_MOD, request.brutal_doom, dirs, workspace, logger, user_agent=user_agent)
+    brutal_path = resolve_managed_mod(BRUTAL_DOOM_MOD, request.brutal_doom, dirs, workspace, logger, clock=clock, user_agent=user_agent)
     if brutal_path:
         logger.info("Brutal Doom alias: %s", brutal_path)
     else:
         logger.warning("Brutal Doom is not installed. Rerun without --skip-downloads/--skip-brutal-doom or use --brutal-doom-file.")
 
     project_brutality_path = resolve_managed_mod(
-        PROJECT_BRUTALITY_MOD, request.project_brutality, dirs, workspace, logger, user_agent=user_agent
+        PROJECT_BRUTALITY_MOD, request.project_brutality, dirs, workspace, logger, clock=clock, user_agent=user_agent
     )
     if project_brutality_path:
         logger.info("Project Brutality alias: %s", project_brutality_path)

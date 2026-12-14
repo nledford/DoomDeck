@@ -8,7 +8,7 @@ import zipfile
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from doomdeck.application.ports import Workspace
+from doomdeck.application.ports import Clock, Workspace
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.mods import (
     BRUTAL_DOOM_MOD,
@@ -86,6 +86,7 @@ def install_project_brutality_archive(
     source: SourceMetadata,
     force: bool = False,
     *,
+    clock: Clock,
     dry_run: bool = False,
 ) -> Path:
     """Install Project Brutality from a downloaded or supplied archive.
@@ -121,6 +122,7 @@ def install_project_brutality_archive(
             installed_sha256=sha256_file(dest),
             source_sha256=source_sha,
             source=source,
+            generated_at=clock.now().isoformat(timespec="seconds"),
         ).as_json_object()
         workspace.write_text(metadata_path, json.dumps(metadata, indent=2) + "\n")
 
@@ -165,6 +167,7 @@ def install_brutal_doom_archive(
     source: SourceMetadata,
     force: bool = False,
     *,
+    clock: Clock,
     dry_run: bool = False,
 ) -> Path:
     """Install Brutal Doom from a downloaded or supplied archive.
@@ -198,6 +201,7 @@ def install_brutal_doom_archive(
             payload_member=payload_member,
             source_sha256=source_sha,
             source=source,
+            generated_at=clock.now().isoformat(timespec="seconds"),
         ).as_json_object()
         workspace.write_text(metadata_path, json.dumps(metadata, indent=2) + "\n")
 

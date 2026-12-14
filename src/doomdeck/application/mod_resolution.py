@@ -17,7 +17,7 @@ from doomdeck.application.managed_mods import (
     installed_payload_matches,
     metadata_matches,
 )
-from doomdeck.application.ports import Workspace
+from doomdeck.application.ports import Clock, Workspace
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.mods import (
     BRUTAL_DOOM_MOD,
@@ -70,6 +70,7 @@ class ModArchiveInstaller(Protocol):
         source: SourceMetadata,
         force: bool = False,
         *,
+        clock: Clock,
         dry_run: bool = False,
     ) -> Path: ...
 
@@ -80,6 +81,7 @@ class _ModContext:
     request: ModRequest
     dirs: Dirs
     workspace: Workspace
+    clock: Clock
     logger: logging.Logger
     user_agent: str
 
@@ -104,6 +106,7 @@ class _ModContext:
             self.logger,
             source,
             force,
+            clock=self.clock,
             dry_run=self.request.dry_run,
         )
 
@@ -154,10 +157,11 @@ def resolve_managed_mod(
     workspace: Workspace,
     logger: logging.Logger,
     *,
+    clock: Clock,
     user_agent: str,
 ) -> Path | None:
     flow = _FLOWS[mod]
-    context = _ModContext(flow, request, dirs, workspace, logger, user_agent)
+    context = _ModContext(flow, request, dirs, workspace, clock, logger, user_agent)
     canonical = context.canonical
     name = mod.name
 

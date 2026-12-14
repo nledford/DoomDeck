@@ -12,7 +12,7 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
-from fakes import file_workspace
+from fakes import FakeClock, file_workspace
 
 from doomdeck.application.mod_resolution import (
     ModRequest,
@@ -64,7 +64,7 @@ class CLIBehaviorTests(unittest.TestCase):
             request = ModRequest(url="https://example.test/brutal.pk3", skip_downloads=True)
 
             with patch("doomdeck.application.mod_resolution.download_url", return_value=downloaded) as download:
-                result = resolve_managed_mod(BRUTAL_DOOM_MOD, request, dirs, file_workspace(dirs.backups), logging.getLogger("test"), user_agent="test-agent")
+                result = resolve_managed_mod(BRUTAL_DOOM_MOD, request, dirs, file_workspace(dirs.backups), logging.getLogger("test"), clock=FakeClock(), user_agent="test-agent")
 
             self.assertEqual(download.call_args.args[:2], ("https://example.test/brutal.pk3", dirs.downloads / "brutal.pk3"))
             self.assertEqual(result, dirs.brutal / "brutal-doom.pk3")
