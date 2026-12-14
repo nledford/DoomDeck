@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from doomdeck.application.content_groups import (
     build_content_groups,
@@ -8,7 +9,7 @@ from doomdeck.application.content_groups import (
     serialize_content_groups,
 )
 from doomdeck.application.presets import build_preset_manifest
-from doomdeck.domain.content import ContentItem
+from doomdeck.domain.content import ContentGroup, ContentItem
 from doomdeck.domain.paths import build_dirs
 
 
@@ -218,3 +219,41 @@ def test_preset_manifest_keeps_existing_presets_and_adds_separate_groups(tmp_pat
     assert presets["Brutal Doom"]["files"] == [str(dirs.brutal / "brutal-doom.pk3")]
     assert manifest["content_groups"]["presets"][0]["id"] == "brutal-doom-forks"
     assert all("content_groups" not in preset for preset in manifest["presets"])
+
+
+def test_content_group_serializes_items_with_sorted_metadata() -> None:
+    group = ContentGroup(
+        id="map-packs",
+        display_name="Map Packs",
+        sort_order=20,
+        items=(
+            ContentItem(
+                id="sigil",
+                display_name="SIGIL",
+                kind="wad",
+                path=Path("/doom/pwads/SIGIL.WAD"),
+                metadata={"title": "SIGIL", "author": "John Romero"},
+            ),
+            ContentItem(id="map-packs-header", display_name="Map Packs", kind="group", selectable=False),
+        ),
+    )
+
+    serialized = group.as_json_object()
+
+    assert serialized == {
+        "id": "map-packs",
+        "display_name": "Map Packs",
+        "sort_order": 20,
+        "items": [
+            {
+                "id": "sigil",
+                "display_name": "SIGIL",
+                "kind": "wad",
+                "path": "/doom/pwads/SIGIL.WAD",
+                "selectable": True,
+                "metadata": {"author": "John Romero", "title": "SIGIL"},
+            },
+            {"id": "map-packs-header", "display_name": "Map Packs", "kind": "group", "selectable": False},
+        ],
+    }
+    assert json.dumps(serialized).index('"author"') < json.dumps(serialized).index('"title"')
