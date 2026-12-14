@@ -202,5 +202,17 @@ source_modules = [
 ]
 forbidden_modules = ["argparse"]
 
+[[tool.importlinter.contracts]]
+name = "Application reaches Steam VDF files only through the SteamLibrary port"
+type = "forbidden"
+source_modules = ["doomdeck.application"]
+forbidden_modules = [
+    "doomdeck.infrastructure.binary_vdf",
+    "doomdeck.infrastructure.steam_compat",
+    "doomdeck.infrastructure.steam_input_vdf",
+    "doomdeck.infrastructure.steam_library",
+    "doomdeck.infrastructure.steam_shortcuts",
+]
+
 [tool.ty.environment]
 extra-paths = ["tests"]

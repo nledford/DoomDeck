@@ -29,6 +29,7 @@ from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
 from doomdeck.domain.presets import PresetManifest
 from doomdeck.infrastructure.binary_vdf import BinaryVDF
+from doomdeck.infrastructure.steam_library import VdfSteamLibrary
 from doomdeck.infrastructure.steam_shortcuts import (
     empty_shortcuts_root,
     make_shortcut_entry,
@@ -62,7 +63,7 @@ def test_wad_validation_accepts_non_doom_game_without_doom_warnings(tmp_path: Pa
     dirs = build_dirs(tmp_path / "Doom")
     dirs.iwads.mkdir(parents=True)
     (dirs.iwads / "Heretic.Wad").write_bytes(b"game")
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "Linux"), shell_syntax_checker=lambda _path: True,
     )
     items = []
@@ -84,7 +85,7 @@ def test_validation_explains_missing_expansion_base(tmp_path: Path, expansion: s
     dirs = build_dirs(tmp_path / "Doom")
     dirs.iwads.mkdir(parents=True)
     (dirs.iwads / expansion).touch()
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "Linux"), shell_syntax_checker=lambda _path: True,
     )
     items = []
@@ -94,7 +95,7 @@ def test_validation_explains_missing_expansion_base(tmp_path: Path, expansion: s
 
 def test_installation_validator_uses_injected_environment_check(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "SteamOS test fixture"),
         shell_syntax_checker=lambda _path: True,
     )
@@ -112,7 +113,7 @@ def test_installation_validator_uses_injected_environment_check(tmp_path: Path) 
 )
 def test_validation_environment_accepts_linux_without_steamos(tmp_path: Path, message: str, level: str) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (False, message), shell_syntax_checker=lambda _path: True,
     )
     report = validator.validate(dirs, SteamInfo(None, None, None, (), None))
@@ -130,7 +131,7 @@ def test_installation_validator_checks_shell_syntax_through_dependency(tmp_path:
         checked_paths.append(path)
         return False
 
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "SteamOS test fixture"),
         shell_syntax_checker=reject_shell_syntax,
     )
@@ -152,7 +153,7 @@ def test_validation_reports_non_object_json_configs_without_crashing(tmp_path: P
     manifest_path.write_text("[]", encoding="utf-8")
     live_options_path.write_text("[]", encoding="utf-8")
 
-    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False)
+    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False, steam_library=VdfSteamLibrary())
 
     messages = {item.message for item in report}
     assert f"Preset manifest JSON must be an object: {manifest_path}" in messages
@@ -180,7 +181,7 @@ def test_validation_reports_malformed_preset_manifest_without_crashing(tmp_path:
         encoding="utf-8",
     )
 
-    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False)
+    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False, steam_library=VdfSteamLibrary())
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert any("Preset manifest structure is invalid" in failure for failure in failures)
@@ -197,6 +198,7 @@ def test_validation_reports_directory_valued_json_path_without_crashing(tmp_path
         SteamInfo(None, None, None, (), None),
         logging.getLogger("test"),
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
     )
 
     assert any(
@@ -216,6 +218,7 @@ def test_validation_reports_invalid_utf8_json_without_crashing(tmp_path: Path) -
         SteamInfo(None, None, None, (), None),
         logging.getLogger("test"),
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
     )
 
     assert any(
@@ -338,7 +341,7 @@ def test_graphics_dry_run_does_not_modify_or_back_up(tmp_path: Path) -> None:
 def test_deck_validation_accepts_user_video_settings(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     write_uzdoom_configs(dirs, file_workspace(dirs.backups), logging.getLogger("test"), graphics=GraphicsSettings("custom", 1920, 1080, 144, 2))
-    validator = InstallationValidator(steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=True)
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=True)
     items = []
     validator._validate_uzdoom_configs(items, dirs)
     assert not any(item.level == "FAIL" for item in items)
@@ -372,7 +375,7 @@ def test_non_deck_validation_accepts_user_display_settings_and_skips_steam_input
         dirs, build_preset_manifest(dirs, None, None, FakeClock()), DoomRunnerLiveConfigSettings(deck=False),
         file_workspace(dirs.backups), logger, process_detector=lambda _patterns: False,
     )
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=False,
     )
     steam = SteamInfo(None, None, None, (), None)
@@ -413,7 +416,7 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path) -> None:
     (dirs.backups / "existing-backup").write_text("", encoding="utf-8")
 
     write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger)
-    write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), logger)
+    write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), VdfSteamLibrary())
     manifest = write_launchers_and_manifest(
         dirs,
         dirs.brutal / "brutal-doom.pk3",
@@ -435,6 +438,7 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path) -> None:
         SteamInfo(None, None, None, (), None),
         logger,
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
         steamos_detector=lambda: (True, "SteamOS test fixture"),
     )
 
@@ -455,7 +459,7 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
     (dirs.uzdoom / "uzdoom.exe").write_bytes(b"exe")
     (dirs.iwads / "DOOM2.WAD").write_bytes(b"iwad")
     write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger)
-    write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), logger)
+    write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), VdfSteamLibrary())
     manifest_data = {
         "schema": "doom-deck-setup/preset-manifest/v1",
         "generated_at": "2026-06-12T12:00:00",
@@ -493,7 +497,7 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
         process_detector=lambda _patterns: False,
     )
 
-    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False)
+    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False, steam_library=VdfSteamLibrary())
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert any(f"Preset Brutal Doom mod file reference: {dirs.brutal / 'brutal-doom.pk3'}" == failure for failure in failures)
@@ -515,7 +519,7 @@ def test_validation_reports_extra_doomdeck_steam_shortcuts(tmp_path: Path) -> No
         launch_options="-iwad DOOM2.WAD",
     )
     shortcuts_path.write_bytes(BinaryVDF.dumps(root))
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "SteamOS test fixture"),
         shell_syntax_checker=lambda _path: True,
     )
@@ -530,7 +534,7 @@ def test_validation_reports_extra_doomdeck_steam_shortcuts(tmp_path: Path) -> No
 def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    profile = write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), logger)
+    profile = write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), VdfSteamLibrary())
     text = profile.read_text(encoding="utf-8").replace('"Long_Press"', '"Full_Press"', 1)
     profile.write_text(
         text + '\n"decoy" { "Long_Press" "long_press_time" "1500" "binding" "key_press F9" }\n',
@@ -542,6 +546,7 @@ def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path
         SteamInfo(None, None, None, (), None),
         logger,
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
     )
 
     quickload_items = [item for item in report if "quick load requires long press" in item.message]
@@ -552,7 +557,7 @@ def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path
 def test_validation_rejects_duplicate_quickload_block_outside_switches_group(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    profile = write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), logger)
+    profile = write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), VdfSteamLibrary())
     text = profile.read_text(encoding="utf-8")
     marker_start = text.index('"button_back_right"')
     block_start = text.index("{", marker_start)
@@ -571,6 +576,7 @@ def test_validation_rejects_duplicate_quickload_block_outside_switches_group(tmp
         SteamInfo(None, None, None, (), None),
         logger,
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
     )
 
     quickload_items = [item for item in report if "quick load requires long press" in item.message]

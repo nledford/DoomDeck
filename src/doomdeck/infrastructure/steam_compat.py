@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TypeAlias, cast
 
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.steam import compat_mapping_key
 
 TextVDFObject: TypeAlias = OrderedDict[str, object]
 
@@ -20,10 +21,6 @@ class _Brace(Enum):
 
 
 _Token: TypeAlias = str | _Brace
-
-
-def compat_mapping_key(appid: int) -> str:
-    return str(appid & 0xFFFFFFFF)
 
 
 def loads_text_vdf(text: str) -> TextVDFObject:

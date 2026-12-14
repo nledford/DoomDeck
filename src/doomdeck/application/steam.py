@@ -6,27 +6,13 @@ import logging
 import shutil
 import subprocess
 import time
-from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
-from typing import cast
 
-from doomdeck.application.ports import Workspace
+from doomdeck.application.ports import SteamLibrary, Workspace
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo
-from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF, BKVValue
+from doomdeck.domain.steam import compat_mapping_key
 from doomdeck.infrastructure.processes import is_process_running
-from doomdeck.infrastructure.steam_compat import (
-    compat_mapping_key,
-    dumps_text_vdf,
-    load_text_vdf,
-    set_compat_tool_mapping,
-)
-from doomdeck.infrastructure.steam_shortcuts import (
-    get_bkv_str,
-    load_shortcuts,
-    shortcut_entries,
-    upsert_shortcut,
-)
 
 ProcessDetector = Callable[[list[str]], bool]
 SteamShutdown = Callable[[logging.Logger, bool], None]
@@ -80,6 +66,7 @@ def add_or_update_doomrunner_shortcut(
     dirs: Dirs,
     settings: SteamShortcutSettings,
     workspace: Workspace,
+    steam_library: SteamLibrary,
     logger: logging.Logger,
     *,
     process_detector: ProcessDetector = is_process_running,
@@ -92,6 +79,7 @@ def add_or_update_doomrunner_shortcut(
         dirs.doomrunner,
         settings,
         workspace,
+        steam_library,
         logger,
         process_detector=process_detector,
         steam_shutdown=steam_shutdown,
@@ -106,6 +94,7 @@ def add_or_update_steam_shortcut(
     start_dir: Path,
     settings: SteamShortcutSettings,
     workspace: Workspace,
+    steam_library: SteamLibrary,
     logger: logging.Logger,
     launch_options: str = "",
     match_exe: bool = True,
@@ -127,34 +116,37 @@ def add_or_update_steam_shortcut(
 
     if shortcuts_path.exists():
         workspace.backup(shortcuts_path, label="shortcuts.vdf")
-    root = load_shortcuts(shortcuts_path)
-    result = upsert_shortcut(root, appname, exe, start_dir, tags=["Doom", "Tools"], launch_options=launch_options, match_exe=match_exe)
-    if result.created:
-        logger.info("Add Steam shortcut %s at index %s in %s", appname, result.key, shortcuts_path)
+    update = steam_library.upsert_shortcut(
+        shortcuts_path,
+        appname,
+        exe,
+        start_dir,
+        tags=["Doom", "Tools"],
+        launch_options=launch_options,
+        match_exe=match_exe,
+        remove_other=is_doomdeck_managed_shortcut if remove_extra_doomdeck_shortcuts else None,
+    )
+    if update.created:
+        logger.info("Add Steam shortcut %s at index %s in %s", appname, update.key, shortcuts_path)
     else:
         logger.info("Update existing Steam shortcut %s in %s", appname, shortcuts_path)
-    if remove_extra_doomdeck_shortcuts:
-        removed = _remove_extra_doomdeck_shortcuts(root, keep_key=result.key)
-        if removed:
-            logger.info("Remove extra DoomDeck-managed Steam shortcuts: %s", ", ".join(removed))
-    workspace.write_bytes(shortcuts_path, BinaryVDF.dumps(root))
+    if update.removed:
+        logger.info("Remove extra DoomDeck-managed Steam shortcuts: %s", ", ".join(update.removed))
+    workspace.write_bytes(shortcuts_path, update.content)
     if settings.proton_compat_tool:
-        add_or_update_steam_compat_mapping(shortcuts_path.parent / "localconfig.vdf", result.appid, settings.proton_compat_tool, workspace, logger)
-    return result.appid
+        add_or_update_steam_compat_mapping(
+            shortcuts_path.parent / "localconfig.vdf",
+            update.appid,
+            settings.proton_compat_tool,
+            workspace,
+            steam_library,
+            logger,
+        )
+    return update.appid
 
 
-def _remove_extra_doomdeck_shortcuts(root: OrderedDict[str, BKVValue], *, keep_key: str) -> tuple[str, ...]:
-    shortcuts = shortcut_entries(root)
-    removed: list[str] = []
-    for key, value in list(shortcuts.items()):
-        if key == keep_key or value.type_code != BKV_OBJECT:
-            continue
-        entry = cast(OrderedDict[str, BKVValue], value.value)
-        appname = get_bkv_str(entry, "appname", "AppName")
-        if appname == DOOMRUNNER_SHORTCUT_NAME or appname.startswith(DOOMDECK_PRESET_SHORTCUT_PREFIX):
-            del shortcuts[key]
-            removed.append(appname or key)
-    return tuple(removed)
+def is_doomdeck_managed_shortcut(appname: str) -> bool:
+    return appname == DOOMRUNNER_SHORTCUT_NAME or appname.startswith(DOOMDECK_PRESET_SHORTCUT_PREFIX)
 
 
 def add_or_update_steam_compat_mapping(
@@ -162,11 +154,10 @@ def add_or_update_steam_compat_mapping(
     appid: int,
     compat_tool: str,
     workspace: Workspace,
+    steam_library: SteamLibrary,
     logger: logging.Logger,
 ) -> None:
     if localconfig_path.exists():
         workspace.backup(localconfig_path, label="localconfig.vdf")
     logger.info("Set Steam compatibility tool for appid %s to %s in %s", appid, compat_tool, localconfig_path)
-    root = load_text_vdf(localconfig_path)
-    set_compat_tool_mapping(root, appid, compat_tool)
-    workspace.write_text(localconfig_path, dumps_text_vdf(root))
+    workspace.write_text(localconfig_path, steam_library.set_compat_tool(localconfig_path, appid, compat_tool))

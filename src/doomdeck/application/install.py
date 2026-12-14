@@ -32,7 +32,7 @@ from doomdeck.application.mod_resolution import (
     resolve_managed_mod,
 )
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
-from doomdeck.application.ports import Clock, Workspace
+from doomdeck.application.ports import Clock, SteamLibrary, Workspace
 from doomdeck.application.steam import (
     SteamShortcutSettings,
     add_or_update_doomrunner_shortcut,
@@ -185,6 +185,7 @@ def run_install(
     steamos_detector: SteamOSDetector,
     workspace: Workspace,
     clock: Clock,
+    steam_library: SteamLibrary,
 ) -> list[ValidationItem]:
     dirs = environment.dirs
     steam = environment.steam
@@ -223,7 +224,7 @@ def run_install(
         apply_graphics=environment.apply_graphics, graphics_fields=engine_fields,
     )
     if device.deck:
-        write_managed_steam_input_profile(dirs, workspace, logger)
+        write_managed_steam_input_profile(dirs, workspace, steam_library)
 
     import_game_sources(steam, list(request.game_dirs), dirs, workspace, logger)
 
@@ -272,13 +273,14 @@ def run_install(
             dirs,
             shortcut_settings,
             workspace,
+            steam_library,
             logger,
         )
         proton_options = doomrunner_proton_options_path(steam, doomrunner_appid)
         if proton_options:
             extra_doomrunner_options_paths.append(proton_options)
         if device.deck:
-            deploy_steam_input_profile(dirs, steam, doomrunner_appid, workspace, logger)
+            deploy_steam_input_profile(steam, doomrunner_appid, workspace, steam_library, logger)
         logger.info("Restart Steam before expecting the non-Steam shortcut to appear in Gaming Mode")
 
     write_doomrunner_live_config(
@@ -296,7 +298,15 @@ def run_install(
         logger,
     )
 
-    return validate_installation(dirs, steam, logger, dry_run=dry_run, device=device, steamos_detector=steamos_detector)
+    return validate_installation(
+        dirs,
+        steam,
+        logger,
+        dry_run=dry_run,
+        steam_library=steam_library,
+        device=device,
+        steamos_detector=steamos_detector,
+    )
 
 
 def run_install_wads(

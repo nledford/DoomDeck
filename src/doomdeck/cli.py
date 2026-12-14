@@ -70,6 +70,7 @@ from doomdeck.domain.timestamps import unique_stamp
 from doomdeck.infrastructure.clock import SystemClock
 from doomdeck.infrastructure.device import detect_device
 from doomdeck.infrastructure.files import DryRunWorkspace, FileWorkspace
+from doomdeck.infrastructure.steam_library import VdfSteamLibrary
 
 DEFAULT_ROOT = Path.home() / "Games" / "Doom"
 SCRIPT_VERSION = "2026.05.31"
@@ -224,6 +225,7 @@ def install(args: argparse.Namespace) -> int:
         steamos_detector=detect_steamos,
         workspace=build_workspace(dirs, logger, args.dry_run, clock),
         clock=clock,
+        steam_library=VdfSteamLibrary(),
     )
     print_validation_report(report)
     return 1 if validation_has_failures(report) else 0
@@ -255,7 +257,14 @@ def validate(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
     logger = configure_logging(dirs, args.verbose, args.dry_run)
     steam = discover_steam(SteamDiscoverySettings(args.steam_root, args.steam_user_id), logger)
-    report = validate_installation(dirs, steam, logger, dry_run=args.dry_run, steamos_detector=detect_steamos)
+    report = validate_installation(
+        dirs,
+        steam,
+        logger,
+        dry_run=args.dry_run,
+        steam_library=VdfSteamLibrary(),
+        steamos_detector=detect_steamos,
+    )
     print_validation_report(report)
     return 1 if validation_has_failures(report) else 0
 

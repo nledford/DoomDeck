@@ -6,12 +6,13 @@ import json
 import logging
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from doomdeck.application.control_mapping import build_default_control_scheme
 from doomdeck.application.doomrunner import doomrunner_options_paths
 from doomdeck.application.doomrunner_validation import inspect_doomrunner_options
 from doomdeck.application.graphics import graphics_plan, load_graphics_state
+from doomdeck.application.ports import SteamLibrary
 from doomdeck.application.presets import choose_default_preset_iwad
 from doomdeck.application.steam import doomrunner_proton_options_path
 from doomdeck.application.steam_discovery import detect_steamos
@@ -30,15 +31,7 @@ from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
 from doomdeck.domain.presets import PresetManifest
 from doomdeck.domain.wads import IWAD_CANONICAL_NAMES
 from doomdeck.infrastructure.archives import zip_contains_markers
-from doomdeck.infrastructure.binary_vdf import BKV_OBJECT
 from doomdeck.infrastructure.processes import run_command
-from doomdeck.infrastructure.steam_compat import compat_mapping_key, load_text_vdf
-from doomdeck.infrastructure.steam_input_vdf import render_steam_input_layout
-from doomdeck.infrastructure.steam_shortcuts import (
-    get_bkv_str,
-    load_shortcuts,
-    shortcut_entries,
-)
 
 SteamOSDetector = Callable[[], tuple[bool, str]]
 ShellSyntaxChecker = Callable[[Path], bool]
@@ -106,6 +99,7 @@ class InstallationValidator:
 
     steamos_detector: SteamOSDetector
     shell_syntax_checker: ShellSyntaxChecker
+    steam_library: SteamLibrary
     steam_appid: str = APPID_DOOM_PLUS_DOOM_II
     deck: bool = True
 
@@ -351,7 +345,7 @@ class InstallationValidator:
             (binding for binding in layout.bindings if binding.action == ControlAction.QUICK_LOAD),
             None,
         )
-        expected_profile = render_steam_input_layout(layout)
+        expected_profile = self.steam_library.render_input_layout(layout)
         expected_switches_group = _vdf_group_block(expected_profile, "6")
         installed_switches_group = _vdf_group_block(text, "6")
         quickload_safe = (
@@ -429,21 +423,13 @@ class InstallationValidator:
 
         if steam.shortcuts_vdf and steam.shortcuts_vdf.exists():
             try:
-                root = load_shortcuts(steam.shortcuts_vdf)
-                shortcuts_obj = shortcut_entries(root)
                 doomrunner_shortcuts: list[tuple[int | None, str]] = []
                 extra_preset_shortcuts: list[str] = []
-                for value in shortcuts_obj.values():
-                    if value.type_code != BKV_OBJECT:
-                        continue
-                    appname = get_bkv_str(value.value, "appname", "AppName")
-                    if appname == "Doom Runner":
-                        exe = get_bkv_str(value.value, "exe", "Exe")
-                        appid_value = value.value.get("appid")
-                        appid = int(appid_value.value) if appid_value is not None else None
-                        doomrunner_shortcuts.append((appid, exe))
-                    elif appname.startswith("DoomDeck - "):
-                        extra_preset_shortcuts.append(appname)
+                for shortcut in self.steam_library.read_shortcuts(steam.shortcuts_vdf):
+                    if shortcut.appname == "Doom Runner":
+                        doomrunner_shortcuts.append((shortcut.appid, shortcut.exe))
+                    elif shortcut.appname.startswith("DoomDeck - "):
+                        extra_preset_shortcuts.append(shortcut.appname)
                 expected_doomrunner_shortcuts = [
                     (appid, exe) for appid, exe in doomrunner_shortcuts if str(doomrunner_exe) in exe
                 ]
@@ -497,18 +483,10 @@ class InstallationValidator:
         if not localconfig or not localconfig.exists():
             add_validation_item(items, "WARN", "Steam localconfig.vdf does not exist yet; Proton compatibility mapping cannot be confirmed")
             return
-        root = load_text_vdf(localconfig)
-        mapping: object = root
-        for key in ["UserLocalConfigStore", "Software", "Valve", "Steam", "CompatToolMapping"]:
-            if not isinstance(mapping, dict):
-                mapping = {}
-                break
-            mapping = cast(dict[str, object], mapping).get(key, {})
-        if not isinstance(mapping, dict):
+        mapped = self.steam_library.compat_tool_appids(localconfig, appids)
+        if mapped is None:
             add_validation_item(items, "WARN", f"Steam Proton compatibility mapping is missing or malformed: {localconfig}")
             return
-        mapping_dict = cast(dict[str, object], mapping)
-        mapped = [appid for appid in appids if isinstance(mapping_dict.get(compat_mapping_key(appid)), dict)]
         add_validation_item(
             items,
             "PASS" if mapped else "WARN",
@@ -528,9 +506,11 @@ def validate_installation(
     logger: logging.Logger,
     *,
     dry_run: bool,
+    steam_library: SteamLibrary,
     device: DeviceProfile | None = None,
     steamos_detector: SteamOSDetector = detect_steamos,
 ) -> list[ValidationItem]:
+    """Validate the managed setup; a dry run skips running `bash -n` on launchers and treats them as valid."""
     def shell_syntax_checker(script: Path) -> bool:
         return run_command(["bash", "-n", str(script)], logger, dry_run=dry_run, timeout=10).returncode == 0
 
@@ -541,6 +521,7 @@ def validate_installation(
         deck=device.deck,
         steamos_detector=steamos_detector,
         shell_syntax_checker=shell_syntax_checker,
+        steam_library=steam_library,
     )
     items = validator.validate(dirs, steam)
     items.insert(0, ValidationItem(ValidationLevel.PASS, f"Device profile: {device.mode} ({device.evidence})"))

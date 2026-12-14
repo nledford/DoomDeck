@@ -6,9 +6,12 @@ module. The CLI composition root builds the adapters and passes them to use case
 from __future__ import annotations
 
 import datetime
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Protocol
+
+from doomdeck.domain.control_mapping import ControlScheme
+from doomdeck.domain.steam import ShortcutUpdate, SteamShortcut
 
 
 class Clock(Protocol):
@@ -41,3 +44,42 @@ class Workspace(Protocol):
     def apply_change(self, change: Callable[[], None]) -> None:
         """Run a multi-step change such as extracting an archive; dry-run workspaces skip it."""
         ...
+
+
+class SteamLibrary(Protocol):
+    """Steam's on-disk configuration formats.
+
+    Methods read existing files and return rendered contents; callers write them
+    through a Workspace so backups and dry runs apply.
+    """
+
+    def read_shortcuts(self, shortcuts_path: Path) -> tuple[SteamShortcut, ...]: ...
+
+    def upsert_shortcut(
+        self,
+        shortcuts_path: Path,
+        appname: str,
+        exe: Path,
+        start_dir: Path,
+        *,
+        tags: list[str],
+        launch_options: str = "",
+        match_exe: bool = True,
+        remove_other: Callable[[str], bool] | None = None,
+    ) -> ShortcutUpdate:
+        """Add or update one shortcut and drop other shortcuts whose app name `remove_other` accepts."""
+        ...
+
+    def set_compat_tool(self, localconfig_path: Path, appid: int, compat_tool: str) -> str:
+        """Return localconfig.vdf text with the compatibility tool set for `appid`."""
+        ...
+
+    def compat_tool_appids(self, localconfig_path: Path, appids: Iterable[int]) -> list[int] | None:
+        """Return the appids that have a compatibility tool mapping, or None when the mapping is malformed."""
+        ...
+
+    def register_autosave_profile(self, configset_path: Path, profile_key: str) -> str:
+        """Return Steam Input configset text that autosaves the profile stored under `profile_key`."""
+        ...
+
+    def render_input_layout(self, layout: ControlScheme, url: str | None = None) -> str: ...
