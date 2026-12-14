@@ -91,7 +91,9 @@ Use:
 
 ## Releases
 
-Do not publish manually. Releases are created by GitHub Actions after tests pass on `master`.
+Do not publish manually. Releases are created by GitHub Actions after tests pass on `master`. Package versions follow Semantic Versioning; Python Semantic Release picks the next version from the Conventional Commits above and tags it as `v<version>`. The current version is in `pyproject.toml` and on the GitHub Releases page.
+
+Python Semantic Release calculates from Git release tags, not only from the version written in `pyproject.toml`. The workflow detects detached release tags and recovers by forcing the next patch release on `master`; it refuses to reuse an existing recovery tag.
 
 Local release previews:
 
