@@ -8,6 +8,7 @@ import tarfile
 import tempfile
 import unittest
 import urllib.error
+import zipfile
 from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
@@ -27,6 +28,7 @@ from doomdeck.application.mod_resolution import (
     resolve_managed_mod,
 )
 from doomdeck.cli import build_arg_parser, install_request_from_args, main, restore
+from doomdeck.domain.downloads import ModDBDownload
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD
 from doomdeck.domain.paths import build_dirs, expand_path
@@ -123,38 +125,29 @@ class CLIBehaviorTests(unittest.TestCase):
 
     def test_install_wads_command_runs_wad_installer_without_full_install_discovery(self) -> None:
         urls = ["https://www.moddb.com/games/doom/addons/doom-the-way-id-did-v11"]
+        mirror_url = "https://www.moddb.com/downloads/mirror/1/dtwid.zip"
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as payload:
+            payload.writestr("dtwid/dtwid.wad", b"wad bytes")
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir).resolve() / "Doom"
             expected = root / "pwads" / "DTWID.WAD"
-
-            def fake_install_moddb_wad_urls(
-                page_urls,
-                downloads_dir,
-                pwads_dir,
-                workspace,
-                logger,
-                *,
-                moddb,
-                downloader,
-                dry_run,
-                force_download=False,
-            ):
-                self.assertEqual(page_urls, urls)
-                self.assertEqual(downloads_dir, root / "downloads")
-                self.assertEqual(pwads_dir, root / "pwads")
-                self.assertEqual(workspace.backups_dir, root / "backups")
-                self.assertFalse(dry_run)
-                self.assertFalse(force_download)
-                self.assertEqual(downloader.user_agent, moddb.user_agent)
-                self.assertTrue(downloader.user_agent)
-                return [expected]
+            downloader = FakeDownloader({mirror_url: archive.getvalue()})
+            sources = UpstreamSources(
+                downloader=downloader,
+                releases=FakeReleaseSource(),
+                moddb=FakeModDBSource(wads={urls[0]: ModDBDownload("DTWID", urls[0], "dtwid.zip", mirror_url, "", "")}),
+            )
 
             with (
-                patch("doomdeck.application.install.install_moddb_wad_urls", side_effect=fake_install_moddb_wad_urls),
+                patch("doomdeck.cli.build_upstream_sources", return_value=sources) as build_sources,
                 patch("doomdeck.cli.discover_steam") as discover_steam,
             ):
                 result = main(["install-wads", "--root", str(root), urls[0]])
 
+            self.assertFalse(build_sources.call_args.args[1])
+            self.assertEqual(downloader.calls, [(mirror_url, root / "downloads" / "dtwid.zip")])
+            self.assertEqual(expected.read_bytes(), b"wad bytes")
             self.assertEqual(result, 0)
             discover_steam.assert_not_called()
             self.assertTrue((root / "downloads").is_dir())

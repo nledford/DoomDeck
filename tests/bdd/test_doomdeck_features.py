@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import logging
 import shlex
@@ -8,7 +9,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fakes import FakeClock, file_workspace
+from fakes import (
+    FakeClock,
+    FakeDownloader,
+    FakeModDBSource,
+    FakeReleaseSource,
+    file_workspace,
+)
 from pytest_bdd import given, scenarios, then, when
 
 from doomdeck import cli
@@ -17,10 +24,10 @@ from doomdeck.application.doomrunner import (
     doomrunner_options_paths,
 )
 from doomdeck.application.launchers import write_launchers_and_manifest
-from doomdeck.application.moddb_wads import install_moddb_wad_archive
-from doomdeck.application.ports import Downloader, ModDBSource, Workspace
+from doomdeck.application.mod_resolution import UpstreamSources
 from doomdeck.application.steam_input import steam_input_profile_path
 from doomdeck.application.uzdoom import write_uzdoom_configs
+from doomdeck.domain.downloads import ModDBDownload
 from doomdeck.domain.graphics import HardwareInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
 from doomdeck.domain.proton import proton_linux_path
@@ -450,27 +457,27 @@ def user_only_wants_to_add_pwad_content(bdd_context: dict[str, Any]) -> None:
     bdd_context["steam_shortcut_called"] = False
 
 
+DTWID_PAGE_URL = "https://www.moddb.com/games/doom/addons/dtwid"
+DTWID_MIRROR_URL = "https://www.moddb.com/downloads/mirror/1/dtwid.zip"
+
+
+def _use_fake_moddb_sources(bdd_context: dict[str, Any], archive_bytes: bytes) -> None:
+    selected = ModDBDownload("DTWID", DTWID_PAGE_URL, "dtwid.zip", DTWID_MIRROR_URL, "", "")
+
+    def fake_upstream_sources(_logger: logging.Logger, _dry_run: bool) -> UpstreamSources:
+        return UpstreamSources(
+            downloader=FakeDownloader({DTWID_MIRROR_URL: archive_bytes}),
+            releases=FakeReleaseSource(),
+            moddb=FakeModDBSource(wads={DTWID_PAGE_URL: selected}),
+        )
+
+    bdd_context["monkeypatch"].setattr(cli, "build_upstream_sources", fake_upstream_sources)
+
+
 @when("the user runs DoomDeck install-wads for that archive")
 def user_runs_install_wads_for_archive(bdd_context: dict[str, Any]) -> None:
-    archive_path = bdd_context["moddb_archive"]
-
-    def fake_install_moddb_wad_urls(
-        _page_urls: list[str],
-        _downloads_dir: Path,
-        pwads_dir: Path,
-        workspace: Workspace,
-        logger: logging.Logger,
-        *,
-        moddb: ModDBSource,
-        downloader: Downloader,
-        dry_run: bool,
-        force_download: bool = False,
-    ) -> list[Path]:
-        assert not force_download
-        return install_moddb_wad_archive(archive_path, pwads_dir, workspace, logger, dry_run=dry_run)
-
-    bdd_context["monkeypatch"].setattr("doomdeck.application.install.install_moddb_wad_urls", fake_install_moddb_wad_urls)
-    result = cli.main(["install-wads", "--root", str(bdd_context["root"]), "https://www.moddb.com/games/doom/addons/dtwid"])
+    _use_fake_moddb_sources(bdd_context, bdd_context["moddb_archive"].read_bytes())
+    result = cli.main(["install-wads", "--root", str(bdd_context["root"]), DTWID_PAGE_URL])
     bdd_context["install_wads_result"] = result
     assert result == 0
 
@@ -484,13 +491,13 @@ def user_runs_install_wads(bdd_context: dict[str, Any]) -> None:
         bdd_context["steam_shortcut_called"] = True
         return 0
 
-    def fake_install_moddb_wad_urls(*_args: object, **_kwargs: object) -> list[Path]:
-        return []
-
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as payload:
+        payload.writestr("dtwid/dtwid.wad", b"wad bytes")
+    _use_fake_moddb_sources(bdd_context, archive.getvalue())
     bdd_context["monkeypatch"].setattr(cli, "discover_steam", fake_discover_steam)
     bdd_context["monkeypatch"].setattr("doomdeck.application.install.add_or_update_doomrunner_shortcut", fake_shortcut_update)
-    bdd_context["monkeypatch"].setattr("doomdeck.application.install.install_moddb_wad_urls", fake_install_moddb_wad_urls)
-    result = cli.main(["install-wads", "--root", str(bdd_context["root"]), "https://www.moddb.com/games/doom/addons/dtwid"])
+    result = cli.main(["install-wads", "--root", str(bdd_context["root"]), DTWID_PAGE_URL])
     bdd_context["install_wads_result"] = result
     assert result == 0
 
