@@ -29,6 +29,7 @@ from doomdeck.application.launchers import (
 from doomdeck.application.mod_resolution import (
     PROJECT_BRUTALITY_REPO,
     ModRequest,
+    UpstreamSources,
     resolve_managed_mod,
 )
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
@@ -49,9 +50,12 @@ from doomdeck.application.wads import import_game_sources
 from doomdeck.application.windows_apps import install_windows_app_from_github
 from doomdeck.domain.device import DeviceProfile
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo, ValidationItem
-from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
+from doomdeck.domain.mods import (
+    BRUTAL_DOOM_MOD,
+    BRUTAL_DOOM_MODDB_URL,
+    PROJECT_BRUTALITY_MOD,
+)
 from doomdeck.domain.paths import all_managed_dirs
-from doomdeck.infrastructure.moddb import BRUTAL_DOOM_MODDB_URL
 
 
 @dataclasses.dataclass(frozen=True)
@@ -181,7 +185,7 @@ def run_install(
     environment: InstallEnvironment,
     logger: logging.Logger,
     *,
-    user_agent: str,
+    sources: UpstreamSources,
     steamos_detector: SteamOSDetector,
     workspace: Workspace,
     clock: Clock,
@@ -210,8 +214,8 @@ def run_install(
             downloads_dir=dirs.downloads,
             skip_downloads=request.skip_downloads,
             force_download=request.force_download,
-            dry_run=dry_run,
-            user_agent=user_agent,
+            releases=sources.releases,
+            downloader=sources.downloader,
             workspace=workspace,
             logger=logger,
             clock=clock,
@@ -228,14 +232,14 @@ def run_install(
 
     import_game_sources(steam, list(request.game_dirs), dirs, workspace, logger)
 
-    brutal_path = resolve_managed_mod(BRUTAL_DOOM_MOD, request.brutal_doom, dirs, workspace, logger, clock=clock, user_agent=user_agent)
+    brutal_path = resolve_managed_mod(BRUTAL_DOOM_MOD, request.brutal_doom, dirs, workspace, logger, clock=clock, sources=sources)
     if brutal_path:
         logger.info("Brutal Doom alias: %s", brutal_path)
     else:
         logger.warning("Brutal Doom is not installed. Rerun without --skip-downloads/--skip-brutal-doom or use --brutal-doom-file.")
 
     project_brutality_path = resolve_managed_mod(
-        PROJECT_BRUTALITY_MOD, request.project_brutality, dirs, workspace, logger, clock=clock, user_agent=user_agent
+        PROJECT_BRUTALITY_MOD, request.project_brutality, dirs, workspace, logger, clock=clock, sources=sources
     )
     if project_brutality_path:
         logger.info("Project Brutality alias: %s", project_brutality_path)
@@ -315,9 +319,9 @@ def run_install_wads(
     workspace: Workspace,
     logger: logging.Logger,
     *,
+    sources: UpstreamSources,
     dry_run: bool,
     force_download: bool,
-    user_agent: str,
 ) -> None:
     for directory in [dirs.root, dirs.configs, dirs.doomrunner_config, dirs.downloads, dirs.pwads, dirs.backups, dirs.logs]:
         workspace.ensure_dir(directory)
@@ -328,9 +332,10 @@ def run_install_wads(
         dirs.pwads,
         workspace,
         logger,
+        moddb=sources.moddb,
+        downloader=sources.downloader,
         dry_run=dry_run,
         force_download=force_download,
-        user_agent=user_agent,
     )
     if moddb_wads:
         logger.info("Installed ModDB WAD payloads: %s", ", ".join(str(path) for path in moddb_wads))

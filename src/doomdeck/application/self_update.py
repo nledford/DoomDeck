@@ -12,14 +12,10 @@ import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 
+from doomdeck.application.ports import Downloader, ReleaseSource
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.paths import expand_path
 from doomdeck.infrastructure.archives import safe_extract_tar
-from doomdeck.infrastructure.downloads import download_url
-from doomdeck.infrastructure.github_api import (
-    request_github_json,
-    validate_github_commit_payload,
-)
 
 DEFAULT_SELF_UPDATE_REPO_URL = "https://github.com/nledford/DoomDeck"
 DEFAULT_SELF_UPDATE_REF = "master"
@@ -55,13 +51,6 @@ def build_self_update_archive_url(
         return f"{normalized_repo_url}/archive/{ref}.tar.gz"
     encoded_ref = urllib.parse.quote(ref, safe="/")
     return f"{normalized_repo_url}/archive/refs/heads/{encoded_ref}.tar.gz"
-
-
-def build_github_commit_api_url(repo_url: str, ref: str) -> str:
-    _normalized_repo_url, repo_slug = _normalized_github_repo(repo_url)
-    if not ref.strip():
-        raise DoomDeckError("Self-update ref must not be empty")
-    return f"https://api.github.com/repos/{repo_slug}/commits/{urllib.parse.quote(ref, safe='')}"
 
 
 def _normalized_github_repo(repo_url: str) -> tuple[str, str]:
@@ -217,18 +206,13 @@ def resolve_self_update_install_dir(explicit_install_dir: str | None, module_fil
     return infer_source_install_dir(module_file)
 
 
-def resolve_self_update_plan(request: SelfUpdateRequest, *, module_file: Path, user_agent: str) -> SelfUpdatePlan:
+def resolve_self_update_plan(request: SelfUpdateRequest, *, module_file: Path, releases: ReleaseSource) -> SelfUpdatePlan:
     install_dir = resolve_self_update_install_dir(request.install_dir, module_file)
     archive_url = build_self_update_archive_url(request.repo_url, request.ref, request.archive_url)
     if not request.archive_url:
-        commit = validate_github_commit_payload(
-            request_github_json(
-                build_github_commit_api_url(request.repo_url, request.ref),
-                user_agent,
-            ),
-            request.repo_url,
-        )
-        archive_url = build_self_update_archive_url(request.repo_url, commit.sha)
+        _normalized_repo_url, repo_slug = _normalized_github_repo(request.repo_url)
+        commit_sha = releases.commit_sha(repo_slug, request.ref, label=request.repo_url)
+        archive_url = build_self_update_archive_url(request.repo_url, commit_sha)
     plan = build_self_update_plan(install_dir, archive_url)
     validate_self_update_source_dir(install_dir)
     return plan
@@ -271,7 +255,7 @@ def apply_self_update(
     logger: logging.Logger,
     *,
     explicit_archive_url: str | None,
-    user_agent: str,
+    downloader: Downloader,
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="doomdeck-self-update.") as temp_dir:
         temp_root = Path(temp_dir)
@@ -280,14 +264,11 @@ def apply_self_update(
         staged_install_dir = temp_root / "source"
         extract_dir.mkdir(parents=True, exist_ok=True)
 
-        download_url(
+        downloader.download(
             plan.archive_url,
             archive_path,
-            False,
-            logger,
             force=True,
             allowed_hosts=self_update_archive_allowed_hosts(plan.archive_url, explicit_archive_url),
-            user_agent=user_agent,
         )
         with tarfile.open(archive_path, "r:gz") as archive:
             safe_extract_tar(archive, extract_dir)

@@ -46,7 +46,7 @@ from doomdeck.application.maintenance import (
     plan_clean,
     plan_restore,
 )
-from doomdeck.application.mod_resolution import ModRequest
+from doomdeck.application.mod_resolution import ModRequest, UpstreamSources
 from doomdeck.application.self_update import (
     DEFAULT_SELF_UPDATE_REF,
     DEFAULT_SELF_UPDATE_REPO_URL,
@@ -69,7 +69,10 @@ from doomdeck.domain.paths import build_dirs, expand_path
 from doomdeck.domain.timestamps import unique_stamp
 from doomdeck.infrastructure.clock import SystemClock
 from doomdeck.infrastructure.device import detect_device
+from doomdeck.infrastructure.downloads import HttpDownloader
 from doomdeck.infrastructure.files import DryRunWorkspace, FileWorkspace
+from doomdeck.infrastructure.github_releases import GitHubReleaseSource
+from doomdeck.infrastructure.moddb import ModDBPageSource
 from doomdeck.infrastructure.steam_library import VdfSteamLibrary
 
 DEFAULT_ROOT = Path.home() / "Games" / "Doom"
@@ -116,6 +119,14 @@ def configure_console_logging(verbose: bool) -> logging.Logger:
 def build_workspace(dirs: Dirs, logger: logging.Logger, dry_run: bool, clock: SystemClock) -> FileWorkspace:
     workspace_type = DryRunWorkspace if dry_run else FileWorkspace
     return workspace_type(dirs.backups, logger, clock.now)
+
+
+def build_upstream_sources(logger: logging.Logger, dry_run: bool) -> UpstreamSources:
+    return UpstreamSources(
+        downloader=HttpDownloader(logger, GITHUB_USER_AGENT, dry_run=dry_run),
+        releases=GitHubReleaseSource(logger, GITHUB_USER_AGENT),
+        moddb=ModDBPageSource(logger, GITHUB_USER_AGENT),
+    )
 
 
 def print_plan(title: str, actions: Iterable[str]) -> None:
@@ -221,7 +232,7 @@ def install(args: argparse.Namespace) -> int:
         request,
         environment,
         logger,
-        user_agent=GITHUB_USER_AGENT,
+        sources=build_upstream_sources(logger, args.dry_run),
         steamos_detector=detect_steamos,
         workspace=build_workspace(dirs, logger, args.dry_run, clock),
         clock=clock,
@@ -246,9 +257,9 @@ def install_wads(args: argparse.Namespace) -> int:
         args.moddb_wad_urls,
         build_workspace(dirs, logger, args.dry_run, SystemClock()),
         logger,
+        sources=build_upstream_sources(logger, args.dry_run),
         dry_run=args.dry_run,
         force_download=args.force_download,
-        user_agent=GITHUB_USER_AGENT,
     )
     return 0
 
@@ -312,7 +323,7 @@ def self_update(args: argparse.Namespace) -> int:
         archive_url=args.archive_url,
         install_dir=args.install_dir,
     )
-    plan = resolve_self_update_plan(request, module_file=Path(__file__), user_agent=GITHUB_USER_AGENT)
+    plan = resolve_self_update_plan(request, module_file=Path(__file__), releases=GitHubReleaseSource(logger, GITHUB_USER_AGENT))
 
     if args.check:
         print_plan(
@@ -330,7 +341,12 @@ def self_update(args: argparse.Namespace) -> int:
     if args.dry_run:
         return 0
 
-    apply_self_update(plan, logger, explicit_archive_url=args.archive_url, user_agent=GITHUB_USER_AGENT)
+    apply_self_update(
+        plan,
+        logger,
+        explicit_archive_url=args.archive_url,
+        downloader=HttpDownloader(logger, GITHUB_USER_AGENT),
+    )
     logger.info("Updated DoomDeck source install at %s", plan.install_dir)
     return 0
 

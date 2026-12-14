@@ -96,6 +96,8 @@ class InstalledModMetadata:
         return metadata
 
 
+BRUTAL_DOOM_MODDB_URL = "https://www.moddb.com/mods/brutal-doom"
+
 BRUTAL_DOOM_MOD = ManagedMod(
     name="Brutal Doom",
     alias="brutal-doom.pk3",

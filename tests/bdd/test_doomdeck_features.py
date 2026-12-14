@@ -18,7 +18,7 @@ from doomdeck.application.doomrunner import (
 )
 from doomdeck.application.launchers import write_launchers_and_manifest
 from doomdeck.application.moddb_wads import install_moddb_wad_archive
-from doomdeck.application.ports import Workspace
+from doomdeck.application.ports import Downloader, ModDBSource, Workspace
 from doomdeck.application.steam_input import steam_input_profile_path
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.domain.graphics import HardwareInfo
@@ -461,12 +461,12 @@ def user_runs_install_wads_for_archive(bdd_context: dict[str, Any]) -> None:
         workspace: Workspace,
         logger: logging.Logger,
         *,
+        moddb: ModDBSource,
+        downloader: Downloader,
         dry_run: bool,
         force_download: bool = False,
-        user_agent: str = "",
     ) -> list[Path]:
         assert not force_download
-        assert user_agent
         return install_moddb_wad_archive(archive_path, pwads_dir, workspace, logger, dry_run=dry_run)
 
     bdd_context["monkeypatch"].setattr("doomdeck.application.install.install_moddb_wad_urls", fake_install_moddb_wad_urls)

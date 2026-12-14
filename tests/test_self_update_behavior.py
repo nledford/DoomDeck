@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -9,20 +8,23 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from fakes import FakeDownloader, FakeReleaseSource
 
 from doomdeck.application.self_update import (
     DEFAULT_SELF_UPDATE_REF,
     DEFAULT_SELF_UPDATE_REPO_URL,
     RUNTIME_REQUIREMENTS_FILENAME,
-    build_github_commit_api_url,
+    SelfUpdateRequest,
+    apply_self_update,
     build_self_update_archive_url,
     infer_source_install_dir,
     prepare_self_update_runtime,
+    resolve_self_update_plan,
     runtime_venv_python,
     validate_self_update_source_dir,
 )
-from doomdeck.cli import main
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.infrastructure.github_releases import GitHubReleaseSource
 
 
 def test_default_self_update_archive_url_points_at_github_branch_archive() -> None:
@@ -35,9 +37,9 @@ def test_default_self_update_archive_url_points_at_github_branch_archive() -> No
 def test_self_update_builds_immutable_commit_archive_url() -> None:
     commit = "a" * 40
 
-    assert build_github_commit_api_url(DEFAULT_SELF_UPDATE_REPO_URL, "master") == (
-        "https://api.github.com/repos/nledford/DoomDeck/commits/master"
-    )
+    with patch("doomdeck.infrastructure.github_releases.request_github_json", return_value={"sha": commit}) as request:
+        GitHubReleaseSource(logging.getLogger("test"), "test-agent").commit_sha("nledford/DoomDeck", "master")
+    assert request.call_args.args[0] == "https://api.github.com/repos/nledford/DoomDeck/commits/master"
     assert build_self_update_archive_url(DEFAULT_SELF_UPDATE_REPO_URL, commit) == (
         f"https://github.com/nledford/DoomDeck/archive/{commit}.tar.gz"
     )
@@ -145,35 +147,33 @@ def test_self_update_replaces_managed_source_from_downloaded_archive(tmp_path: P
     with tarfile.open(archive_path, "w:gz") as archive:
         archive.add(archive_source, arcname="DoomDeck-main")
 
-    def fake_download(url, dest, dry_run, logger, **kwargs):
-        shutil.copy2(archive_path, dest)
-        return dest
+    archive_url = "https://example.test/doomdeck.tar.gz"
+    request = SelfUpdateRequest(DEFAULT_SELF_UPDATE_REPO_URL, DEFAULT_SELF_UPDATE_REF, archive_url, str(install_dir))
+    plan = resolve_self_update_plan(request, module_file=Path(__file__), releases=FakeReleaseSource())
 
-    with patch("doomdeck.application.self_update.download_url", side_effect=fake_download):
-        result = main(
-            [
-                "self-update",
-                "--install-dir",
-                str(install_dir),
-                "--archive-url",
-                "https://example.test/doomdeck.tar.gz",
-            ]
-        )
+    apply_self_update(
+        plan,
+        logging.getLogger("test"),
+        explicit_archive_url=archive_url,
+        downloader=FakeDownloader({archive_url: archive_path.read_bytes()}),
+    )
 
-    assert result == 0
     assert (install_dir / "new.txt").read_text(encoding="utf-8") == "new\n"
     assert not (install_dir / "old.txt").exists()
     assert not Path(f"{install_dir}.previous").exists()
 
 
-def test_self_update_check_resolves_branch_to_commit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_self_update_check_resolves_branch_to_commit(tmp_path: Path) -> None:
     install_dir = tmp_path / "source"
     (install_dir / "src" / "doomdeck").mkdir(parents=True)
     (install_dir / "pyproject.toml").write_text("[project]\nname = 'doomdeck'\n", encoding="utf-8")
     commit = "b" * 40
+    releases = FakeReleaseSource(commits={("nledford/DoomDeck", DEFAULT_SELF_UPDATE_REF): commit})
 
-    with patch("doomdeck.application.self_update.request_github_json", return_value={"sha": commit}):
-        result = main(["self-update", "--install-dir", str(install_dir), "--check"])
+    plan = resolve_self_update_plan(
+        SelfUpdateRequest(DEFAULT_SELF_UPDATE_REPO_URL, DEFAULT_SELF_UPDATE_REF, None, str(install_dir)),
+        module_file=Path(__file__),
+        releases=releases,
+    )
 
-    assert result == 0
-    assert f"archive/{commit}.tar.gz" in capsys.readouterr().out
+    assert f"archive/{commit}.tar.gz" in plan.archive_url

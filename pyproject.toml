@@ -214,5 +214,16 @@ forbidden_modules = [
     "doomdeck.infrastructure.steam_shortcuts",
 ]
 
+[[tool.importlinter.contracts]]
+name = "Application reaches GitHub, ModDB, and downloads only through source ports"
+type = "forbidden"
+source_modules = ["doomdeck.application"]
+forbidden_modules = [
+    "doomdeck.infrastructure.downloads",
+    "doomdeck.infrastructure.github_api",
+    "doomdeck.infrastructure.github_releases",
+    "doomdeck.infrastructure.moddb",
+]
+
 [tool.ty.environment]
 extra-paths = ["tests"]

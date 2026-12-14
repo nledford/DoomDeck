@@ -3,9 +3,6 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-import re
-import urllib.error
-import urllib.parse
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Protocol
@@ -17,28 +14,24 @@ from doomdeck.application.managed_mods import (
     installed_payload_matches,
     metadata_matches,
 )
-from doomdeck.application.ports import Clock, Workspace
+from doomdeck.application.ports import (
+    Clock,
+    Downloader,
+    ModDBSource,
+    ReleaseSource,
+    Workspace,
+)
+from doomdeck.domain.downloads import (
+    GITHUB_RELEASE_OR_ZIPBALL_HOSTS,
+    MODDB_DOWNLOAD_HOSTS,
+    safe_download_name,
+)
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.mods import (
     BRUTAL_DOOM_MOD,
     PROJECT_BRUTALITY_MOD,
     ManagedMod,
     ModSource,
-)
-from doomdeck.infrastructure.downloads import download_url
-from doomdeck.infrastructure.github_api import (
-    GITHUB_RELEASE_OR_ZIPBALL_HOSTS,
-    GitHubAsset,
-    GitHubReleaseAssetPayload,
-    request_github_json,
-    validate_github_commit_payload,
-    validate_github_release_payload,
-    validate_github_repository_payload,
-)
-from doomdeck.infrastructure.moddb import (
-    MODDB_DOWNLOAD_HOSTS,
-    safe_download_name,
-    select_brutal_doom_download,
 )
 
 PROJECT_BRUTALITY_REPO = "pa1nki113r/Project_Brutality"
@@ -57,6 +50,15 @@ class ModRequest:
     # A dry run skips downloads, so installers accept a missing download; writes go through the Workspace.
     dry_run: bool = False
     channel: str = "latest"
+
+
+@dataclasses.dataclass(frozen=True)
+class UpstreamSources:
+    """Upstream ports that installs download tools, mods, and WADs from."""
+
+    downloader: Downloader
+    releases: ReleaseSource
+    moddb: ModDBSource
 
 
 class ModArchiveInstaller(Protocol):
@@ -83,7 +85,7 @@ class _ModContext:
     workspace: Workspace
     clock: Clock
     logger: logging.Logger
-    user_agent: str
+    sources: UpstreamSources
 
     @property
     def directory(self) -> Path:
@@ -122,18 +124,15 @@ class _ModContext:
         expected_sha256: str | None = None,
         expected_md5: str | None = None,
     ) -> Path:
-        return download_url(
+        return self.sources.downloader.download(
             url,
             self.dirs.downloads / filename,
-            self.request.dry_run,
-            self.logger,
             force=force,
             headers=headers,
             allowed_hosts=allowed_hosts,
             expected_size=expected_size,
             expected_sha256=expected_sha256,
             expected_md5=expected_md5,
-            user_agent=self.user_agent,
         )
 
 
@@ -158,10 +157,10 @@ def resolve_managed_mod(
     logger: logging.Logger,
     *,
     clock: Clock,
-    user_agent: str,
+    sources: UpstreamSources,
 ) -> Path | None:
     flow = _FLOWS[mod]
-    context = _ModContext(flow, request, dirs, workspace, clock, logger, user_agent)
+    context = _ModContext(flow, request, dirs, workspace, clock, logger, sources)
     canonical = context.canonical
     name = mod.name
 
@@ -224,7 +223,7 @@ def _brutal_doom_from_moddb(context: _ModContext) -> Path | None:
     canonical = context.canonical
     metadata_path = context.metadata_path
     try:
-        selected = select_brutal_doom_download(request.channel, logger, user_agent=context.user_agent)
+        selected = context.sources.moddb.brutal_doom_download(request.channel)
     except DoomDeckError as exc:
         if canonical.exists():
             logger.warning("Could not check Brutal Doom updates automatically; using existing alias: %s", exc)
@@ -275,7 +274,7 @@ def _brutal_doom_from_moddb(context: _ModContext) -> Path | None:
 
 def _project_brutality_from_github(context: _ModContext) -> Path | None:
     request = context.request
-    asset = select_project_brutality_download(context.logger, context.user_agent)
+    asset = context.sources.releases.project_brutality_asset(PROJECT_BRUTALITY_REPO)
     downloaded = context.download(
         asset.url,
         safe_download_name(asset.name, "Project_Brutality.zip"),
@@ -285,74 +284,6 @@ def _project_brutality_from_github(context: _ModContext) -> Path | None:
         expected_sha256=asset.sha256,
     )
     return context.install(downloaded, ModSource.github(url=asset.url, tag=asset.tag_name), force=request.force_download)
-
-
-def select_project_brutality_download(logger: logging.Logger, user_agent: str) -> GitHubAsset:
-    try:
-        release_payload = request_github_json(
-            f"https://api.github.com/repos/{PROJECT_BRUTALITY_REPO}/releases/latest",
-            user_agent,
-        )
-    except urllib.error.HTTPError as exc:
-        if exc.code != 404:
-            raise DoomDeckError(f"Could not read Project Brutality release metadata: {exc}") from exc
-        release_payload = {}
-    release = validate_github_release_payload(release_payload, PROJECT_BRUTALITY_REPO)
-    tag_name = release.label
-
-    ranked = sorted(release.assets, key=_project_brutality_asset_score, reverse=True)
-    if ranked and _project_brutality_asset_score(ranked[0]) > 0 and ranked[0].digest:
-        chosen = ranked[0]
-        logger.info("Selected Project Brutality release asset: %s", chosen.name)
-        return GitHubAsset(
-            name=chosen.name,
-            url=chosen.browser_download_url,
-            size=chosen.size,
-            tag_name=tag_name,
-            sha256=chosen.digest.removeprefix("sha256:") if chosen.digest else None,
-        )
-
-    ref = release.label if release_payload else ""
-    if not ref:
-        repo_meta = validate_github_repository_payload(
-            request_github_json(
-                f"https://api.github.com/repos/{PROJECT_BRUTALITY_REPO}",
-                user_agent,
-            ),
-            PROJECT_BRUTALITY_REPO,
-        )
-        ref = repo_meta.default_branch or "master"
-        tag_name = ref
-    commit = validate_github_commit_payload(
-        request_github_json(
-            f"https://api.github.com/repos/{PROJECT_BRUTALITY_REPO}/commits/{urllib.parse.quote(ref, safe='')}",
-            user_agent,
-        ),
-        PROJECT_BRUTALITY_REPO,
-    )
-    zipball_url = f"https://api.github.com/repos/{PROJECT_BRUTALITY_REPO}/zipball/{commit.sha}"
-    fallback_name = f"Project_Brutality-{safe_download_name(tag_name, 'latest')}-{commit.sha}.zip"
-    logger.info("Using Project Brutality source zipball: %s", tag_name)
-    return GitHubAsset(name=fallback_name, url=str(zipball_url), size=None, tag_name=tag_name)
-
-
-def _project_brutality_asset_score(asset: GitHubReleaseAssetPayload) -> int:
-    lower = asset.name.lower()
-    value = 0
-    if lower.endswith(".pk3"):
-        value += 120
-    if lower.endswith(".zip"):
-        value += 80
-    if lower.endswith(".wad"):
-        value += 60
-    compact = lower.replace("_", "").replace("-", "")
-    if "projectbrutality" in compact:
-        value += 50
-    if re.search(r"\bpb\b", lower):
-        value += 20
-    if any(token in lower for token in ["source", "src", "windows", ".exe", ".txt"]):
-        value -= 50
-    return value
 
 
 _FLOWS: dict[ManagedMod, _ManagedModFlow] = {

@@ -12,21 +12,25 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
-from fakes import FakeClock, file_workspace
+from fakes import (
+    FakeClock,
+    FakeDownloader,
+    FakeModDBSource,
+    FakeReleaseSource,
+    file_workspace,
+)
 
 from doomdeck.application.mod_resolution import (
+    PROJECT_BRUTALITY_REPO,
     ModRequest,
+    UpstreamSources,
     resolve_managed_mod,
-    select_project_brutality_download,
-)
-from doomdeck.application.release_assets import (
-    fetch_linux_release_asset,
-    fetch_windows_release_asset,
 )
 from doomdeck.cli import build_arg_parser, install_request_from_args, main, restore
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD
 from doomdeck.domain.paths import build_dirs, expand_path
+from doomdeck.infrastructure.github_releases import GitHubReleaseSource
 
 
 class CLIBehaviorTests(unittest.TestCase):
@@ -63,10 +67,14 @@ class CLIBehaviorTests(unittest.TestCase):
             downloaded.write_bytes(b"brutal payload")
             request = ModRequest(url="https://example.test/brutal.pk3", skip_downloads=True)
 
-            with patch("doomdeck.application.mod_resolution.download_url", return_value=downloaded) as download:
-                result = resolve_managed_mod(BRUTAL_DOOM_MOD, request, dirs, file_workspace(dirs.backups), logging.getLogger("test"), clock=FakeClock(), user_agent="test-agent")
+            downloader = FakeDownloader({"https://example.test/brutal.pk3": downloaded.read_bytes()})
+            sources = UpstreamSources(downloader=downloader, releases=FakeReleaseSource(), moddb=FakeModDBSource())
+            result = resolve_managed_mod(
+                BRUTAL_DOOM_MOD, request, dirs, file_workspace(dirs.backups), logging.getLogger("test"),
+                clock=FakeClock(), sources=sources,
+            )
 
-            self.assertEqual(download.call_args.args[:2], ("https://example.test/brutal.pk3", dirs.downloads / "brutal.pk3"))
+            self.assertEqual(downloader.calls, [("https://example.test/brutal.pk3", dirs.downloads / "brutal.pk3")])
             self.assertEqual(result, dirs.brutal / "brutal-doom.pk3")
             self.assertEqual((dirs.brutal / "brutal-doom.pk3").read_bytes(), b"brutal payload")
 
@@ -125,9 +133,11 @@ class CLIBehaviorTests(unittest.TestCase):
                 pwads_dir,
                 workspace,
                 logger,
+                *,
+                moddb,
+                downloader,
                 dry_run,
                 force_download=False,
-                user_agent="",
             ):
                 self.assertEqual(page_urls, urls)
                 self.assertEqual(downloads_dir, root / "downloads")
@@ -135,7 +145,8 @@ class CLIBehaviorTests(unittest.TestCase):
                 self.assertEqual(workspace.backups_dir, root / "backups")
                 self.assertFalse(dry_run)
                 self.assertFalse(force_download)
-                self.assertTrue(user_agent)
+                self.assertEqual(downloader.user_agent, moddb.user_agent)
+                self.assertTrue(downloader.user_agent)
                 return [expected]
 
             with (
@@ -214,7 +225,7 @@ class CLIBehaviorTests(unittest.TestCase):
             (install_dir / "src" / "doomdeck").mkdir(parents=True)
             (install_dir / "pyproject.toml").write_text("[project]\nname = 'doomdeck'\n", encoding="utf-8")
 
-            with patch("doomdeck.application.self_update.download_url") as download:
+            with patch("doomdeck.infrastructure.downloads._open_url") as open_url:
                 result = main(
                     [
                         "self-update",
@@ -227,7 +238,7 @@ class CLIBehaviorTests(unittest.TestCase):
                 )
 
             self.assertEqual(result, 0)
-            download.assert_not_called()
+            open_url.assert_not_called()
 
     def test_release_asset_selection_rejects_assets_missing_download_urls(self) -> None:
         release = {
@@ -241,10 +252,10 @@ class CLIBehaviorTests(unittest.TestCase):
         }
 
         with (
-            patch("doomdeck.application.release_assets.request_github_json", return_value=release),
+            patch("doomdeck.infrastructure.github_releases.request_github_json", return_value=release),
             self.assertRaisesRegex(DoomDeckError, "assets\\.0\\.browser_download_url"),
         ):
-            fetch_linux_release_asset("ZDoom/UZDoom", False, logging.getLogger("test"), "test-agent")
+            GitHubReleaseSource(logging.getLogger("test"), "test-agent").linux_appimage_asset("ZDoom/UZDoom", prefer_legacy_appimage=False)
 
     def test_release_asset_selection_rejects_non_list_assets(self) -> None:
         release = {
@@ -256,10 +267,10 @@ class CLIBehaviorTests(unittest.TestCase):
         }
 
         with (
-            patch("doomdeck.application.release_assets.request_github_json", return_value=release),
+            patch("doomdeck.infrastructure.github_releases.request_github_json", return_value=release),
             self.assertRaisesRegex(DoomDeckError, "assets"),
         ):
-            fetch_linux_release_asset("ZDoom/UZDoom", False, logging.getLogger("test"), "test-agent")
+            GitHubReleaseSource(logging.getLogger("test"), "test-agent").linux_appimage_asset("ZDoom/UZDoom", prefer_legacy_appimage=False)
 
     def test_windows_release_asset_selection_prefers_x86_64_zip_over_appimage_and_legacy(self) -> None:
         release = {
@@ -283,8 +294,8 @@ class CLIBehaviorTests(unittest.TestCase):
             ],
         }
 
-        with patch("doomdeck.application.release_assets.request_github_json", return_value=release):
-            asset = fetch_windows_release_asset("Youda008/DoomRunner", logging.getLogger("test"), "test-agent")
+        with patch("doomdeck.infrastructure.github_releases.request_github_json", return_value=release):
+            asset = GitHubReleaseSource(logging.getLogger("test"), "test-agent").windows_zip_asset("Youda008/DoomRunner")
 
         self.assertEqual(asset.name, "DoomRunner-1.9.2-Windows-recent_x86_64-static_exe.zip")
 
@@ -305,8 +316,8 @@ class CLIBehaviorTests(unittest.TestCase):
             ],
         }
 
-        with patch("doomdeck.application.release_assets.request_github_json", return_value=release):
-            asset = fetch_windows_release_asset("UZDoom/UZDoom", logging.getLogger("test"), "test-agent")
+        with patch("doomdeck.infrastructure.github_releases.request_github_json", return_value=release):
+            asset = GitHubReleaseSource(logging.getLogger("test"), "test-agent").windows_zip_asset("UZDoom/UZDoom")
 
         self.assertEqual(asset.name, "Windows-UZDoom-4.14.3.zip")
 
@@ -321,10 +332,10 @@ class CLIBehaviorTests(unittest.TestCase):
         commit = "a" * 40
 
         with patch(
-            "doomdeck.application.mod_resolution.request_github_json",
+            "doomdeck.infrastructure.github_releases.request_github_json",
             side_effect=[not_found, {"default_branch": "main"}, {"sha": commit}],
         ):
-            asset = select_project_brutality_download(logging.getLogger("test"), "test-agent")
+            asset = GitHubReleaseSource(logging.getLogger("test"), "test-agent").project_brutality_asset(PROJECT_BRUTALITY_REPO)
 
         self.assertEqual(
             asset.url,
@@ -345,10 +356,10 @@ class CLIBehaviorTests(unittest.TestCase):
                 io.BytesIO(),
             )
             with patch(
-                "doomdeck.application.mod_resolution.request_github_json",
+                "doomdeck.infrastructure.github_releases.request_github_json",
                 side_effect=[not_found, {"default_branch": "main"}, {"sha": commit}],
             ):
-                names.append(select_project_brutality_download(logging.getLogger("test"), "test-agent").name)
+                names.append(GitHubReleaseSource(logging.getLogger("test"), "test-agent").project_brutality_asset(PROJECT_BRUTALITY_REPO).name)
 
         self.assertNotEqual(names[0], names[1])
         self.assertIn(commits[0], names[0])

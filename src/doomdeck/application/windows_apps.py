@@ -5,14 +5,11 @@ import logging
 import shutil
 from pathlib import Path
 
-from doomdeck.application.ports import Clock, Workspace
-from doomdeck.application.release_assets import fetch_windows_release_asset
+from doomdeck.application.ports import Clock, Downloader, ReleaseSource, Workspace
+from doomdeck.domain.downloads import GITHUB_RELEASE_ASSET_HOSTS, safe_download_name
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.timestamps import unique_stamp
 from doomdeck.infrastructure.archives import safe_extract_zip
-from doomdeck.infrastructure.downloads import download_url
-from doomdeck.infrastructure.github_api import GITHUB_RELEASE_ASSET_HOSTS
-from doomdeck.infrastructure.moddb import safe_download_name
 
 
 def install_windows_app_from_github(
@@ -24,8 +21,8 @@ def install_windows_app_from_github(
     downloads_dir: Path,
     skip_downloads: bool,
     force_download: bool,
-    dry_run: bool,
-    user_agent: str,
+    releases: ReleaseSource,
+    downloader: Downloader,
     workspace: Workspace,
     logger: logging.Logger,
     clock: Clock,
@@ -44,7 +41,7 @@ def install_windows_app_from_github(
         expected_sha256 = None
         allowed_hosts = None
     else:
-        asset = fetch_windows_release_asset(repo, logger, user_agent)
+        asset = releases.windows_zip_asset(repo)
         if not asset.sha256:
             raise DoomDeckError(f"GitHub release asset for {repo} did not include a SHA-256 digest: {asset.name}")
         asset_name = safe_download_name(asset.name, f"{repo.split('/')[-1]}.zip")
@@ -52,16 +49,13 @@ def install_windows_app_from_github(
         expected_size = asset.size
         expected_sha256 = asset.sha256
         allowed_hosts = GITHUB_RELEASE_ASSET_HOSTS
-    downloaded = download_url(
+    downloaded = downloader.download(
         url,
         downloads_dir / asset_name,
-        dry_run,
-        logger,
         force=force_download,
         allowed_hosts=allowed_hosts,
         expected_size=expected_size,
         expected_sha256=expected_sha256,
-        user_agent=user_agent,
     )
     workspace.apply_change(lambda: install_windows_app_archive(downloaded, target_dir, expected_exe, workspace, logger, clock))
     return exe_path

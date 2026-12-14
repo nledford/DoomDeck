@@ -12,18 +12,26 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from fakes import FakeClock, file_workspace
+from fakes import FakeClock, FakeModDBSource, FakeReleaseSource, file_workspace
 from typing_extensions import Self
 
-from doomdeck.application.mod_resolution import ModRequest, resolve_managed_mod
+from doomdeck.application.mod_resolution import (
+    ModRequest,
+    UpstreamSources,
+    resolve_managed_mod,
+)
 from doomdeck.application.moddb_wads import install_moddb_wad_urls
-from doomdeck.domain.downloads import DownloadPolicy
+from doomdeck.domain.downloads import DownloadPolicy, ModDBDownload
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD
 from doomdeck.domain.paths import build_dirs
-from doomdeck.infrastructure.downloads import ValidatingRedirectHandler, download_url
+from doomdeck.infrastructure.downloads import (
+    HttpDownloader,
+    ValidatingRedirectHandler,
+    download_url,
+)
 from doomdeck.infrastructure.github_api import request_github_json
-from doomdeck.infrastructure.moddb import ModDBDownload, fetch_text_url
+from doomdeck.infrastructure.moddb import fetch_text_url
 
 
 @dataclass
@@ -168,14 +176,20 @@ def test_moddb_workflows_validate_mirror_redirects(tmp_path: Path, workflow: str
         return FakeResponse(archive.getvalue(), target)
 
     dirs = build_dirs(tmp_path)
-    selection = "doomdeck.application.mod_resolution.select_brutal_doom_download" if workflow == "brutal" else "doomdeck.application.moddb_wads.select_moddb_wad_download"
+    logger = logging.getLogger("test")
+    moddb = FakeModDBSource(brutal_doom={"latest": selected}, wads={selected.page_url: selected})
+    downloader = HttpDownloader(logger, "test-agent")
 
     def install():
         if workflow == "brutal":
-            return resolve_managed_mod(BRUTAL_DOOM_MOD, ModRequest(), dirs, file_workspace(dirs.backups), logging.getLogger("test"), clock=FakeClock(), user_agent="test-agent")
-        return install_moddb_wad_urls([selected.page_url], dirs.downloads, dirs.pwads, file_workspace(dirs.backups), logging.getLogger("test"), dry_run=False)
+            sources = UpstreamSources(downloader=downloader, releases=FakeReleaseSource(), moddb=moddb)
+            return resolve_managed_mod(BRUTAL_DOOM_MOD, ModRequest(), dirs, file_workspace(dirs.backups), logger, clock=FakeClock(), sources=sources)
+        return install_moddb_wad_urls(
+            [selected.page_url], dirs.downloads, dirs.pwads, file_workspace(dirs.backups), logger,
+            moddb=moddb, downloader=downloader, dry_run=False,
+        )
 
-    with patch(selection, return_value=selected), patch("doomdeck.infrastructure.downloads._open_url", side_effect=open_mirror):
+    with patch("doomdeck.infrastructure.downloads._open_url", side_effect=open_mirror):
         if allowed:
             result = install()
             installed = result if workflow == "brutal" else result[0]

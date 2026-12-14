@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Protocol
 
 from doomdeck.domain.control_mapping import ControlScheme
+from doomdeck.domain.downloads import ModDBDownload, ReleaseAsset
 from doomdeck.domain.steam import ShortcutUpdate, SteamShortcut
 
 
@@ -83,3 +84,48 @@ class SteamLibrary(Protocol):
         ...
 
     def render_input_layout(self, layout: ControlScheme, url: str | None = None) -> str: ...
+
+
+class Downloader(Protocol):
+    """Fetch a URL into a local file.
+
+    Adapters enforce HTTPS, the allowed hosts, and the expected size and digests,
+    and reuse an existing file unless `force` is set.
+    """
+
+    def download(
+        self,
+        url: str,
+        dest: Path,
+        *,
+        force: bool = False,
+        headers: dict[str, str] | None = None,
+        allowed_hosts: Iterable[str] | None = None,
+        expected_size: int | None = None,
+        expected_sha256: str | None = None,
+        expected_md5: str | None = None,
+    ) -> Path: ...
+
+
+class ReleaseSource(Protocol):
+    """Upstream release metadata for tools and mods published on GitHub."""
+
+    def windows_zip_asset(self, repo: str) -> ReleaseAsset: ...
+
+    def linux_appimage_asset(self, repo: str, *, prefer_legacy_appimage: bool) -> ReleaseAsset: ...
+
+    def project_brutality_asset(self, repo: str) -> ReleaseAsset:
+        """Return the newest Project Brutality release asset, or a source zipball for the newest commit."""
+        ...
+
+    def commit_sha(self, repo: str, ref: str, *, label: str | None = None) -> str:
+        """Resolve `ref` to a full commit SHA; `label` names the repository in error messages."""
+        ...
+
+
+class ModDBSource(Protocol):
+    """Download selection from ModDB pages."""
+
+    def brutal_doom_download(self, channel: str) -> ModDBDownload: ...
+
+    def wad_download(self, page_url: str) -> ModDBDownload: ...

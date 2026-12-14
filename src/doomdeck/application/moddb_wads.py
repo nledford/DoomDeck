@@ -8,18 +8,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
 
-from doomdeck.application.ports import Workspace
+from doomdeck.application.ports import Downloader, ModDBSource, Workspace
+from doomdeck.domain.downloads import MODDB_DOWNLOAD_HOSTS
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure.archives import (
     common_zip_toplevel,
     normalized_zip_member_name,
 )
-from doomdeck.infrastructure.downloads import DEFAULT_USER_AGENT, download_url
 from doomdeck.infrastructure.files import files_equal
-from doomdeck.infrastructure.moddb import (
-    MODDB_DOWNLOAD_HOSTS,
-    select_moddb_wad_download,
-)
 
 MODDB_WAD_PAYLOAD_SUFFIXES = {".wad", ".pk3"}
 
@@ -135,24 +131,21 @@ def install_moddb_wad_urls(
     workspace: Workspace,
     logger: logging.Logger,
     *,
+    moddb: ModDBSource,
+    downloader: Downloader,
     dry_run: bool,
     force_download: bool = False,
-    user_agent: str = DEFAULT_USER_AGENT,
 ) -> list[Path]:
     installed: list[Path] = []
     for page_url in page_urls:
-        selected = select_moddb_wad_download(page_url, logger, user_agent=user_agent)
-        download_dest = downloads_dir / selected.filename
-        downloaded = download_url(
+        selected = moddb.wad_download(page_url)
+        downloaded = downloader.download(
             selected.download_url,
-            download_dest,
-            dry_run,
-            logger,
+            downloads_dir / selected.filename,
             force=force_download,
             headers={"Referer": selected.page_url},
             allowed_hosts=MODDB_DOWNLOAD_HOSTS,
             expected_md5=selected.md5 or None,
-            user_agent=user_agent,
         )
         installed.extend(install_moddb_wad_archive(downloaded, pwads_dir, workspace, logger, dry_run=dry_run))
     return installed
