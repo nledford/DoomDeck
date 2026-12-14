@@ -3,12 +3,23 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Iterator
+from enum import Enum
 from pathlib import Path
 from typing import TypeAlias, cast
 
 from doomdeck.domain.models import DoomDeckError
 
 TextVDFObject: TypeAlias = OrderedDict[str, object]
+
+
+class _Brace(Enum):
+    """A structural brace, kept apart from a quoted string whose text is a brace."""
+
+    OPEN = "{"
+    CLOSE = "}"
+
+
+_Token: TypeAlias = str | _Brace
 
 
 def compat_mapping_key(appid: int) -> str:
@@ -33,9 +44,12 @@ def dumps_text_vdf(root: TextVDFObject) -> str:
 
 
 def load_text_vdf(path: Path) -> TextVDFObject:
-    if not path.exists() or not path.read_text(encoding="utf-8", errors="ignore").strip():
+    # Decode the bytes rather than use read_text: its universal-newline mode turns a carriage
+    # return inside a quoted value into a line feed, and the parser treats all whitespace alike.
+    data = path.read_bytes() if path.exists() else b""
+    if not data.decode("utf-8", errors="ignore").strip():
         return OrderedDict({"UserLocalConfigStore": OrderedDict()})
-    return loads_text_vdf(path.read_text(encoding="utf-8", errors="strict"))
+    return loads_text_vdf(data.decode("utf-8", errors="strict"))
 
 
 def set_compat_tool_mapping(root: TextVDFObject, appid: int, compat_tool: str) -> None:
@@ -64,7 +78,7 @@ def _ensure_object(root: TextVDFObject, key: str) -> TextVDFObject:
     return child
 
 
-def _tokenize_text_vdf(text: str) -> Iterator[str]:
+def _tokenize_text_vdf(text: str) -> Iterator[_Token]:
     index = 0
     while index < len(text):
         char = text[index]
@@ -72,7 +86,7 @@ def _tokenize_text_vdf(text: str) -> Iterator[str]:
             index += 1
             continue
         if char in "{}":
-            yield char
+            yield _Brace(char)
             index += 1
             continue
         if char != '"':
@@ -97,24 +111,24 @@ def _tokenize_text_vdf(text: str) -> Iterator[str]:
             raise ValueError("unterminated quoted string")
 
 
-def _parse_object(tokens: list[str], index: int, *, top_level: bool = False) -> tuple[int, TextVDFObject]:
+def _parse_object(tokens: list[_Token], index: int, *, top_level: bool = False) -> tuple[int, TextVDFObject]:
     root: TextVDFObject = OrderedDict()
     while index < len(tokens):
-        if tokens[index] == "}":
+        key = tokens[index]
+        if key is _Brace.CLOSE:
             if top_level:
                 raise ValueError("unexpected closing brace")
             return index + 1, root
-        key = tokens[index]
-        if key == "{":
+        if key is _Brace.OPEN:
             raise ValueError("unexpected opening brace")
         index += 1
         if index >= len(tokens):
             raise ValueError(f"missing value for key {key!r}")
         value = tokens[index]
-        if value == "{":
+        if value is _Brace.OPEN:
             index, child = _parse_object(tokens, index + 1)
             root[key] = child
-        elif value == "}":
+        elif value is _Brace.CLOSE:
             raise ValueError(f"missing value for key {key!r}")
         else:
             root[key] = value
