@@ -18,6 +18,7 @@ just check
 just coverage
 just analysis
 just quality
+just mutation
 just package-check
 ```
 
@@ -73,6 +74,15 @@ just analysis
 `just coverage` measures branch coverage as well as line coverage. Before opening a pull request, run `just diff-coverage` to see coverage of the lines your branch changes against `origin/master` (use `just diff-coverage <ref>` for another base). Neither command enforces a threshold. Use uncovered changed lines and branches to find test cases you missed.
 
 Property-based tests use [Hypothesis](https://hypothesis.readthedocs.io/) and live in `tests/test_*_properties.py`. Use them for invariants over broad input spaces, such as parser round-trips, path mappings, and archive path safety; use parametrized examples for finite cases. `tests/conftest.py` loads a derandomized `ci` profile, so every run checks the same examples. Set `HYPOTHESIS_PROFILE=explore` for a longer randomized search, and turn any failure it finds into an explicit regression example.
+
+Mutation testing with [mutmut](https://github.com/boxed/mutmut) covers the domain rules in `src/doomdeck/domain/`. A run takes a few minutes, so it is not part of `just check` or CI. Run it and list the surviving mutants with:
+
+```bash
+just mutation
+just mutation-results
+```
+
+`uv run mutmut show <name>` prints the diff of one mutant, and `uv run mutmut browse` opens an interactive view. Kill a surviving mutant with a behavior test that asserts an observable result, such as a return value, a parsed value, or a `DoomDeckError` message. Leave a mutant only when it is equivalent to the original code, and list each one with its reason in the PR. mutmut keeps its cache in `mutants/` and reruns only mutants affected by changes; delete that directory to force a full run. The `[tool.mutmut]` section in `pyproject.toml` sets the mutated paths and the repository files copied next to the tests.
 
 For GitHub Actions workflow changes, run:
 

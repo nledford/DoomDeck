@@ -58,6 +58,7 @@ dev = [
     "diff-cover>=10.6.0",
     "freezegun>=1.5.5",
     "hypothesis>=6.168.5",
+    "mutmut>=3.10.0",
     "pip-audit>=2.10.0",
     "pytest>=9.0.3",
     "pytest-bdd>=8.1.0",
@@ -86,6 +87,27 @@ source = ["doomdeck"]
 
 [tool.coverage.report]
 show_missing = true
+
+[tool.mutmut]
+source_paths = ["src/"]
+only_mutate = ["src/doomdeck/domain/*"]
+pytest_add_cli_args_test_selection = ["tests/"]
+# Each mutant runs a pytest session; without this, every session keeps its tmp_path
+# directories and a full run exhausts /tmp inodes, which mutmut reports as "suspicious".
+pytest_add_cli_args = ["-o", "tmp_path_retention_policy=none"]
+# Files the suite reads relative to the project root; mutmut runs the tests from a copy in mutants/.
+also_copy = [
+    ".github/",
+    "features/",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "Justfile",
+    "README.md",
+    "doom_deck_setup.py",
+    "install.sh",
+    "requirements-runtime.lock",
+]
 
 [tool.ruff.lint]
 # Ruff 0.17 widened its default rule set (import sorting, pyupgrade, refurb, and more).

@@ -6,7 +6,7 @@ import pytest
 
 from doomdeck.application.control_mapping import build_default_control_scheme, build_uzdoom_control_profile, build_uzdoom_control_profiles
 from doomdeck.application.uzdoom import write_uzdoom_configs
-from doomdeck.domain.control_mapping import ControlAction, ControlProfile, PhysicalInput
+from doomdeck.domain.control_mapping import ControlAction, ControlProfile, KeyboardMouseOutput, OutputKind, PhysicalInput
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.paths import build_dirs
 from doomdeck.infrastructure.steam_input_vdf import render_steam_input_layout
@@ -125,3 +125,18 @@ def test_scheme_documents_three_alternatives_and_evidence() -> None:
     assert any("GZDoom" in source for source in scheme.evidence)
     assert any("Brutal Doom" in source for source in scheme.evidence)
     assert "no gyro" in scheme.description.lower()
+
+
+@pytest.mark.parametrize(
+    ("kind", "value", "label", "binding"),
+    [
+        ("key", "SPACE", "Jump", "key_press SPACE, Jump, , "),
+        ("mouse_button", "LEFT", "Fire", "mouse_button LEFT, Fire, , "),
+        ("mouse_wheel", "SCROLL_UP", "Next weapon", "mouse_wheel SCROLL_UP, Next weapon, , "),
+        ("disabled", "", "Unused", "controller_action empty_binding, , "),
+        ("mouse", "mouse_joystick", "Aim", "mouse_joystick"),
+        ("radial_menu", "weapon_radial", "Weapons", "weapon_radial"),
+    ],
+)
+def test_keyboard_mouse_outputs_render_steam_input_bindings(kind: OutputKind, value: str, label: str, binding: str) -> None:
+    assert KeyboardMouseOutput(kind=kind, value=value, label=label).steam_input_binding() == binding

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -10,7 +11,7 @@ from doomdeck.cli import build_arg_parser
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import build_dirs
-from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES, IWAD_CANONICAL_NAMES, iwad_dest_name
+from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES, IWAD_CANONICAL_NAMES, is_iwad_name, iwad_dest_name, pwad_display_name
 
 
 def test_iwad_destination_names_match_doom_file_conventions() -> None:
@@ -241,3 +242,59 @@ def test_strife_conflicting_expansion_does_not_supply_voices(tmp_path) -> None:
 def test_install_accepts_multiple_game_directories() -> None:
     args = build_arg_parser().parse_args(["install", "--game-dir", "/first", "--game-dir", "/second"])
     assert args.game_dir == ["/first", "/second"]
+
+
+@pytest.mark.parametrize(
+    ("name", "is_iwad"),
+    [("DOOM2.WAD", True), ("doom2.wad", True), ("Doom2.Wad", True), ("SIGIL.WAD", False)],
+)
+def test_iwad_names_are_recognized_case_insensitively(name: str, is_iwad: bool) -> None:
+    assert is_iwad_name(name) is is_iwad
+
+
+@pytest.mark.parametrize(
+    ("filename", "display_name"),
+    [
+        ("ABCDE_maps.wad", "ABCDE Maps"),
+        ("ABCDEF_maps.wad", "Abcdef Maps"),
+        ("my_ \tmap.wad", "My Map"),
+    ],
+)
+def test_pwad_filenames_become_title_case_labels(filename: str, display_name: str) -> None:
+    assert pwad_display_name(Path("/doom/pwads") / filename) == display_name
+
+
+PWAD_ROOT = Path("/doom")
+PWAD_DIR = PWAD_ROOT / "pwads"
+EPISODE_WAD = PWAD_DIR / "episodes" / "e1_maps.wad"
+
+
+@pytest.mark.parametrize(
+    ("overrides", "root", "pwads_dir", "display_name"),
+    [
+        ({"PWADS\\Episodes\\E1_MAPS.WAD": "Root Relative"}, PWAD_ROOT, None, "Root Relative"),
+        ({"episodes/e1_maps.wad": "PWAD Relative"}, None, PWAD_DIR, "PWAD Relative"),
+        ({"episodes/e1_maps.wad": "PWAD Relative"}, Path("/elsewhere"), PWAD_DIR, "PWAD Relative"),
+        ({"e1_maps.wad": "Named", "E1_MAPS.WAD": "  "}, None, None, "Named"),
+        ({"other.wad": "Other"}, PWAD_ROOT, PWAD_DIR, "E1 Maps"),
+    ],
+    ids=["root-relative", "pwads-relative", "outside-root", "blank-override", "no-match"],
+)
+def test_pwad_display_name_overrides_match_relative_paths(
+    overrides: dict[str, str], root: Path | None, pwads_dir: Path | None, display_name: str
+) -> None:
+    assert pwad_display_name(EPISODE_WAD, overrides=overrides, root=root, pwads_dir=pwads_dir) == display_name
+
+
+@pytest.mark.parametrize(
+    ("metadata", "display_name"),
+    [
+        ({"display_name": "Display", "title": "Title", "source_title": "Source", "name": "Name"}, "Display"),
+        ({"display_name": " ", "title": "Title", "source_title": "Source", "name": "Name"}, "Title"),
+        ({"source_title": "Source", "name": "Name"}, "Source"),
+        ({"name": "Name"}, "Name"),
+        ({"name": "  "}, "E1 Maps"),
+    ],
+)
+def test_pwad_display_name_prefers_metadata_titles_in_order(metadata: dict[str, str], display_name: str) -> None:
+    assert pwad_display_name(EPISODE_WAD, metadata=metadata) == display_name

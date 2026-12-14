@@ -110,6 +110,16 @@ maintainability-gate:
 diff-coverage base="origin/master":
     @tmp="$(mktemp --suffix=.xml)"; trap 'rm -f "$tmp"' EXIT; {{ uv }} run pytest -q --cov=doomdeck --cov-report="xml:$tmp" >/dev/null; {{ uv }} run diff-cover "$tmp" --compare-branch="{{ base }}"
 
+# Run mutmut mutation testing on the modules selected by `[tool.mutmut]` in pyproject.toml; results are cached in mutants/.
+[group("analysis")]
+mutation:
+    {{ uv }} run mutmut run
+
+# List surviving and untested mutants from the last run; inspect one with `uv run mutmut show <name>`.
+[group("analysis")]
+mutation-results:
+    {{ uv }} run mutmut results
+
 # Run non-gating local analysis reports.
 [group("analysis")]
 analysis: coverage diff-coverage complexity maintainability audit deps
@@ -188,6 +198,6 @@ release-dry-run:
 # Remove generated local artifacts.
 [group("maintenance")]
 clean:
-    rm -rf build dist .pytest_cache .coverage htmlcov
+    rm -rf build dist .pytest_cache .coverage htmlcov mutants
     find . -type d -name __pycache__ -prune -exec rm -rf {} +
     find . -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
