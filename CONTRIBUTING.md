@@ -49,7 +49,7 @@ Make focused, atomic Conventional Commits and open a pull request against `maste
 
 Keep domain code independent from CLI, filesystem, network, and external service details where practical.
 
-`just architecture-check` (part of `just check` and CI) enforces this with import-linter contracts in `pyproject.toml`: imports must point inward (`cli` → `application` → `infrastructure` → `domain`), and `domain` must not import process, network, archive, or filesystem-mutation modules. Fix a broken contract by moving the code to the right layer; do not add an ignore.
+`just architecture-check` (part of `just check` and CI) enforces this with import-linter contracts in `pyproject.toml`: imports must point inward (`cli` → `application` → `infrastructure` → `domain`), `domain` must not import process, network, archive, or filesystem-mutation modules, and only `cli` may import `argparse`. Fix a broken contract by moving the code to the right layer; do not add an ignore.
 
 ## Testing
 

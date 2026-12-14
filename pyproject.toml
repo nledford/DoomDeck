@@ -190,3 +190,13 @@ forbidden_modules = [
     "tempfile",
     "zipfile",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Only the CLI adapter parses command-line arguments"
+type = "forbidden"
+source_modules = [
+    "doomdeck.application",
+    "doomdeck.domain",
+    "doomdeck.infrastructure",
+]
+forbidden_modules = ["argparse"]
