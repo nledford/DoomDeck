@@ -2,20 +2,22 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import cast
 
 from doomdeck.application.doomrunner import doomrunner_options_paths
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.mods import PROJECT_BRUTALITY_MOD
+from doomdeck.domain.presets import PresetManifest
 from doomdeck.domain.proton import proton_windows_path
 from doomdeck.infrastructure.files import atomic_write_text
 
 
-def render_content_group_guide(manifest: dict[str, Any]) -> str:
-    content_groups = manifest.get("content_groups", {})
-    if not isinstance(content_groups, dict):
+def render_content_group_guide(manifest: PresetManifest) -> str:
+    content_groups = manifest.content_groups
+    if content_groups is None:
         return ""
     section_titles = {
         "presets": "Preset Groups",
@@ -33,13 +35,15 @@ def render_content_group_guide(manifest: dict[str, Any]) -> str:
         for group in groups:
             if not isinstance(group, dict):
                 continue
-            output += f"\n#### {group.get('display_name', group.get('id', 'Group'))}\n"
-            items = group.get("items", [])
+            group_data = cast(Mapping[str, object], group)
+            output += f"\n#### {group_data.get('display_name', group_data.get('id', 'Group'))}\n"
+            items = group_data.get("items", [])
             if not isinstance(items, list):
                 continue
-            for item in items:
-                if not isinstance(item, dict):
+            for raw_item in items:
+                if not isinstance(raw_item, dict):
                     continue
+                item = cast(Mapping[str, object], raw_item)
                 path = f" - `{item['path']}`" if item.get("path") else ""
                 output += f"- `{item.get('display_name', item.get('id', 'item'))}`{path}\n"
     return output if wrote_any else ""
@@ -47,7 +51,7 @@ def render_content_group_guide(manifest: dict[str, Any]) -> str:
 
 def write_docs(
     dirs: Dirs,
-    manifest: dict[str, Any],
+    manifest: PresetManifest,
     brutal_path: Path | None,
     project_brutality_path: Path | None,
     dry_run: bool,
@@ -186,9 +190,9 @@ Doom Runner should open through Steam/Proton with the generated UZDoom engine, I
 5. Confirm these presets are listed:
 
 """
-    for preset in manifest.get("presets", []):
-        files = ", ".join(preset.get("files") or []) or "none"
-        doomrunner_guide += f"- `{preset['name']}`\n  - IWAD: `{preset['iwad']}`\n  - Config: `{preset['config']}`\n  - Autoexec: `{preset['autoexec']}`\n  - Files/mods: `{files}`\n"
+    for preset in manifest.presets:
+        files = ", ".join(str(file_path) for file_path in preset.files) or "none"
+        doomrunner_guide += f"- `{preset.name}`\n  - IWAD: `{preset.iwad}`\n  - Config: `{preset.config}`\n  - Autoexec: `{preset.autoexec}`\n  - Files/mods: `{files}`\n"
     doomrunner_guide += render_content_group_guide(manifest)
     doomrunner_guide += """
 ## Preset launchers

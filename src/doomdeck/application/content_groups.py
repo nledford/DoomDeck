@@ -12,6 +12,7 @@ from typing import cast
 from doomdeck.domain.content import ContentGroup, ContentItem
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
+from doomdeck.domain.presets import PresetManifest
 from doomdeck.domain.wads import PWAD_DISPLAY_NAME_OVERRIDES_FILE, pwad_display_name
 
 CONTENT_GROUP_SCHEMA = "doom-deck-setup/content-groups/v1"
@@ -71,16 +72,12 @@ def serialize_content_group_sections(sections: Mapping[str, Iterable[ContentGrou
     return {section: serialize_content_groups(groups) for section, groups in sections.items()}
 
 
-def content_group_document(dirs: Dirs, sections: Mapping[str, Iterable[ContentGroup]]) -> dict[str, object]:
+def content_group_document(dirs: Dirs, content_groups: Mapping[str, list[dict[str, object]]]) -> dict[str, object]:
     return {
         "schema": CONTENT_GROUP_SCHEMA,
         "root": str(dirs.root),
-        "content_groups": serialize_content_group_sections(sections),
+        "content_groups": content_groups,
     }
-
-
-def build_content_group_document(dirs: Dirs, manifest: Mapping[str, object]) -> dict[str, object]:
-    return content_group_document(dirs, build_installed_content_groups(dirs, manifest))
 
 
 def build_content_groups(items: Iterable[ContentItem]) -> list[ContentGroup]:
@@ -123,7 +120,7 @@ def infer_group_id(item: ContentItem) -> str:
     return _match_rules(item.kind, name_values) or "other"
 
 
-def build_installed_content_groups(dirs: Dirs, manifest: Mapping[str, object]) -> dict[str, list[ContentGroup]]:
+def build_installed_content_groups(dirs: Dirs, manifest: PresetManifest | None) -> dict[str, list[ContentGroup]]:
     pwad_display_name_overrides = _pwad_display_name_overrides(dirs, manifest)
     return {
         "presets": build_content_groups(_preset_items(manifest)),
@@ -140,34 +137,25 @@ def build_installed_content_groups(dirs: Dirs, manifest: Mapping[str, object]) -
     }
 
 
-def content_groups_from_manifest(dirs: Dirs, manifest: Mapping[str, object]) -> dict[str, list[dict[str, object]]]:
+def content_groups_from_manifest(dirs: Dirs, manifest: PresetManifest | None) -> dict[str, list[dict[str, object]]]:
     return serialize_content_group_sections(build_installed_content_groups(dirs, manifest))
 
 
-def _preset_items(manifest: Mapping[str, object]) -> list[ContentItem]:
-    presets = manifest.get("presets", [])
-    if not isinstance(presets, list):
+def _preset_items(manifest: PresetManifest | None) -> list[ContentItem]:
+    if manifest is None:
         return []
     items: list[ContentItem] = []
-    for preset in presets:
-        if not isinstance(preset, dict):
-            continue
-        preset_data = cast(Mapping[str, object], preset)
-        name = str(preset_data.get("name", "")).strip()
-        if not name:
-            continue
-        launcher_raw = preset_data.get("launcher")
-        launcher = Path(str(launcher_raw)) if launcher_raw else None
+    for preset in manifest.presets:
         metadata = {
-            "category": str(preset_data.get("category", "")),
-            "engine": str(preset_data.get("engine", "")),
+            "category": preset.category,
+            "engine": preset.engine,
         }
         items.append(
             ContentItem(
-                id=f"preset:{_slug_id(name)}",
-                display_name=name,
+                id=f"preset:{_slug_id(preset.name)}",
+                display_name=preset.name,
                 kind="preset",
-                path=launcher,
+                path=preset.launcher,
                 metadata={key: value for key, value in metadata.items() if value},
             )
         )
@@ -235,10 +223,11 @@ def _managed_mod_metadata_by_path(dirs: Dirs) -> dict[Path, dict[str, str]]:
     return metadata
 
 
-def _pwad_display_name_overrides(dirs: Dirs, manifest: Mapping[str, object]) -> dict[str, str]:
+def _pwad_display_name_overrides(dirs: Dirs, manifest: PresetManifest | None) -> dict[str, str]:
     overrides: dict[str, str] = {}
-    overrides.update(_display_name_mapping(manifest.get("pwad_display_names", {})))
-    overrides.update(_display_name_mapping(manifest.get("wad_display_names", {})))
+    if manifest is not None:
+        overrides.update(_display_name_mapping(manifest.pwad_display_names))
+        overrides.update(_display_name_mapping(manifest.wad_display_names))
     overrides.update(_display_name_mapping(_read_json_object(dirs.doomrunner_config / PWAD_DISPLAY_NAME_OVERRIDES_FILE)))
     return overrides
 

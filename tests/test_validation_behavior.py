@@ -14,6 +14,7 @@ from doomdeck.application.doomrunner import (
     write_doomrunner_live_config,
 )
 from doomdeck.application.launchers import write_launchers_and_manifest
+from doomdeck.application.presets import build_preset_manifest
 from doomdeck.application.steam_input import write_managed_steam_input_profile
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.application.validation import (
@@ -26,6 +27,7 @@ from doomdeck.cli import validate_internal
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
+from doomdeck.domain.presets import PresetManifest
 from doomdeck.infrastructure.binary_vdf import BinaryVDF
 from doomdeck.infrastructure.steam_shortcuts import (
     empty_shortcuts_root,
@@ -369,7 +371,7 @@ def test_non_deck_validation_accepts_user_display_settings_and_skips_steam_input
     logger = logging.getLogger("test")
     write_uzdoom_configs(dirs, dry_run=False, logger=logger, deck=False)
     write_doomrunner_live_config(
-        dirs, {"presets": []}, DoomRunnerLiveConfigSettings(dry_run=False, deck=False),
+        dirs, build_preset_manifest(dirs, None, None), DoomRunnerLiveConfigSettings(dry_run=False, deck=False),
         logger, process_detector=lambda _patterns: False,
     )
     validator = InstallationValidator(
@@ -452,7 +454,7 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
     (dirs.iwads / "DOOM2.WAD").write_bytes(b"iwad")
     write_uzdoom_configs(dirs, dry_run=False, logger=logger)
     write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
-    manifest = {
+    manifest_data = {
         "schema": "doom-deck-setup/preset-manifest/v1",
         "generated_at": "2026-06-12T12:00:00",
         "warning": "Generated",
@@ -480,10 +482,10 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
             }
         ],
     }
-    (dirs.doomrunner_config / "preset-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (dirs.doomrunner_config / "preset-manifest.json").write_text(json.dumps(manifest_data), encoding="utf-8")
     write_doomrunner_live_config(
         dirs,
-        manifest,
+        PresetManifest.from_json_object(manifest_data),
         DoomRunnerLiveConfigSettings(dry_run=False),
         logger,
         process_detector=lambda _patterns: False,
