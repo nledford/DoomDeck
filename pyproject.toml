@@ -93,9 +93,12 @@ show_missing = true
 source_paths = ["src/"]
 only_mutate = ["src/doomdeck/domain/*"]
 pytest_add_cli_args_test_selection = ["tests/"]
-# Each mutant runs a pytest session; without this, every session keeps its tmp_path
+# Each mutant runs a pytest session; by default every session keeps its tmp_path
 # directories and a full run exhausts /tmp inodes, which mutmut reports as "suspicious".
-pytest_add_cli_args = ["-o", "tmp_path_retention_policy=none"]
+# "failed" deletes the directories of passing tests. Do not use "none": it skips the
+# basetemp lock, so each finishing worker deletes the tmp_path of workers still running
+# and mutants get killed or marked suspicious at random.
+pytest_add_cli_args = ["-o", "tmp_path_retention_policy=failed"]
 # Files the suite reads relative to the project root; mutmut runs the tests from a copy in mutants/.
 also_copy = [
     ".github/",
