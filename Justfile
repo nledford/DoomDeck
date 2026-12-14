@@ -95,9 +95,14 @@ complexity-gate:
 maintainability-gate:
     @tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT; {{ uv }} run radon mi src tests -n C > "$tmp"; diff -u maintainability-baseline.txt "$tmp"
 
+# Report coverage of lines changed since `base`, e.g. `just diff-coverage origin/master`.
+[group("analysis")]
+diff-coverage base="origin/master":
+    @tmp="$(mktemp --suffix=.xml)"; trap 'rm -f "$tmp"' EXIT; {{ uv }} run pytest -q --cov=doomdeck --cov-report="xml:$tmp" >/dev/null; {{ uv }} run diff-cover "$tmp" --compare-branch="{{ base }}"
+
 # Run non-gating local analysis reports.
 [group("analysis")]
-analysis: coverage complexity maintainability audit deps
+analysis: coverage diff-coverage complexity maintainability audit deps
 
 # Run stricter local quality gates.
 [group("analysis")]

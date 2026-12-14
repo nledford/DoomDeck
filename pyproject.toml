@@ -55,6 +55,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "deptry>=0.25.1",
+    "diff-cover>=10.6.0",
     "freezegun>=1.5.5",
     "pip-audit>=2.10.0",
     "pytest>=9.0.3",
@@ -77,6 +78,13 @@ addopts = [
     "--strict-config",
     "--strict-markers",
 ]
+
+[tool.coverage.run]
+branch = true
+source = ["doomdeck"]
+
+[tool.coverage.report]
+show_missing = true
 
 [tool.ruff.lint]
 extend-select = ["C901"]

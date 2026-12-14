@@ -70,6 +70,8 @@ just analysis
 
 `just quality` runs the same coverage and dependency checks with calibrated complexity and maintainability gates.
 
+`just coverage` measures branch coverage as well as line coverage. Before opening a pull request, run `just diff-coverage` to see coverage of the lines your branch changes against `origin/master` (use `just diff-coverage <ref>` for another base). Neither command enforces a threshold. Use uncovered changed lines and branches to find test cases you missed.
+
 For GitHub Actions workflow changes, run:
 
 ```bash
