@@ -51,6 +51,9 @@ jobs:
       - name: Type check Python files
         run: just ty-check
 
+      - name: Check architecture contracts
+        run: just architecture-check
+
       - name: Check installer syntax
         run: just installer-check
 

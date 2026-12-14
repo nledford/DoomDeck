@@ -51,6 +51,11 @@ ruff-check:
 ty-check:
     {{ uv }} run ty check
 
+# Check the import-linter layer and domain-purity contracts in pyproject.toml.
+[group("check")]
+architecture-check:
+    {{ uv }} run lint-imports
+
 # Check the installer shell script parses.
 [group("check")]
 installer-check:
@@ -73,7 +78,7 @@ runtime-lock-check:
 
 # Run the standard local verification set.
 [group("check")]
-check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check test cli-help module-help legacy-help
+check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check architecture-check test cli-help module-help legacy-help
 
 # Report cyclomatic complexity.
 [group("analysis")]
