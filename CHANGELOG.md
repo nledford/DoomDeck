@@ -6,6 +6,124 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.1 (2026-12-14)
+
+### Bug Fixes
+
+- Keep quoted braces and carriage returns intact in text VDF files
+  ([#31](https://github.com/nledford/DoomDeck/pull/31),
+  [`f870000`](https://github.com/nledford/DoomDeck/commit/f8700003f353328ab9000a737aae0eca98f8e171))
+
+### Build System
+
+- Add Hypothesis for property-based tests ([#20](https://github.com/nledford/DoomDeck/pull/20),
+  [`f59ed96`](https://github.com/nledford/DoomDeck/commit/f59ed968058fbfae5f32634960ba2b9ecf99d2a4))
+
+- Add mutmut mutation testing ([#25](https://github.com/nledford/DoomDeck/pull/25),
+  [`a1a4128`](https://github.com/nledford/DoomDeck/commit/a1a4128474e4d2a8f824257143bcc8bcbaf218b0))
+
+- Add mutmut mutation testing for domain rules ([#25](https://github.com/nledford/DoomDeck/pull/25),
+  [`a1a4128`](https://github.com/nledford/DoomDeck/commit/a1a4128474e4d2a8f824257143bcc8bcbaf218b0))
+
+- Adopt ruff 0.17 default rules ([#30](https://github.com/nledford/DoomDeck/pull/30),
+  [`f13ecf8`](https://github.com/nledford/DoomDeck/commit/f13ecf8212ea5f0efda86b49dda059e94108dcb1))
+
+- Bump pytest-bdd from 8.1.0 to 9.0.1 ([#27](https://github.com/nledford/DoomDeck/pull/27),
+  [`86cbeee`](https://github.com/nledford/DoomDeck/commit/86cbeee9f0252f214a52445abbdfb27f19e3b846))
+
+- Bump the uv group with 6 updates ([#24](https://github.com/nledford/DoomDeck/pull/24),
+  [`7c4ea96`](https://github.com/nledford/DoomDeck/commit/7c4ea960e59db09c8db4cd9f628ace00d2285af1))
+
+- Bump ty from 0.0.42 to 1.4.0 ([#28](https://github.com/nledford/DoomDeck/pull/28),
+  [`aeef635`](https://github.com/nledford/DoomDeck/commit/aeef6358e27dadae6723df1508839a0fc8be3135))
+
+- Keep mutmut runs from exhausting /tmp inodes ([#25](https://github.com/nledford/DoomDeck/pull/25),
+  [`a1a4128`](https://github.com/nledford/DoomDeck/commit/a1a4128474e4d2a8f824257143bcc8bcbaf218b0))
+
+- Keep ruff's previous rule set and fix ty 1.4 findings
+  ([#29](https://github.com/nledford/DoomDeck/pull/29),
+  [`2b0caa9`](https://github.com/nledford/DoomDeck/commit/2b0caa98f4e64f8040645e6a8d45e46830ffc843))
+
+- Report branch and diff coverage ([#18](https://github.com/nledford/DoomDeck/pull/18),
+  [`cc5af0d`](https://github.com/nledford/DoomDeck/commit/cc5af0d71ab766734977ef6a96987597dbdb20ff))
+
+- Update uv-build requirement ([#26](https://github.com/nledford/DoomDeck/pull/26),
+  [`a929910`](https://github.com/nledford/DoomDeck/commit/a929910469af1164fdab98c97fc4b2bc03ca1b2b))
+
+### Continuous Integration
+
+- Add dependabot and PR title lint ([#21](https://github.com/nledford/DoomDeck/pull/21),
+  [`259c3e8`](https://github.com/nledford/DoomDeck/commit/259c3e8bc2e624732cd3d284b0b080bdd92ec357))
+
+- Bump actions/checkout from 6 to 7 ([#23](https://github.com/nledford/DoomDeck/pull/23),
+  [`ac82977`](https://github.com/nledford/DoomDeck/commit/ac82977ff833449e1ae7dd7a79519b059a2cbccf))
+
+- Push release commits with a deploy key ([#21](https://github.com/nledford/DoomDeck/pull/21),
+  [`259c3e8`](https://github.com/nledford/DoomDeck/commit/259c3e8bc2e624732cd3d284b0b080bdd92ec357))
+
+- Run checks once through a reusable workflow and the just recipes
+  ([#21](https://github.com/nledford/DoomDeck/pull/21),
+  [`259c3e8`](https://github.com/nledford/DoomDeck/commit/259c3e8bc2e624732cd3d284b0b080bdd92ec357))
+
+- Scope the release key to an environment and keep runtime deps out of Dependabot
+  ([#21](https://github.com/nledford/DoomDeck/pull/21),
+  [`259c3e8`](https://github.com/nledford/DoomDeck/commit/259c3e8bc2e624732cd3d284b0b080bdd92ec357))
+
+### Documentation
+
+- Add agent guidance on traps, check integrity, review, and parallel work
+  ([#16](https://github.com/nledford/DoomDeck/pull/16),
+  [`cf4ca4c`](https://github.com/nledford/DoomDeck/commit/cf4ca4ccf092fa5c93889db48260894c5978bb07))
+
+- Create worktrees under ignored .worktrees directory
+  ([#15](https://github.com/nledford/DoomDeck/pull/15),
+  [`396e156`](https://github.com/nledford/DoomDeck/commit/396e15636cd921fd6334a512325100297a2c1e09))
+
+- Refresh README install flow and move development docs to CONTRIBUTING
+  ([#22](https://github.com/nledford/DoomDeck/pull/22),
+  [`e991eb7`](https://github.com/nledford/DoomDeck/commit/e991eb724e73faad1830bddfb8fdc4f70f57e25a))
+
+### Testing
+
+- Add property-based tests for parsers, paths and archives
+  ([#20](https://github.com/nledford/DoomDeck/pull/20),
+  [`f59ed96`](https://github.com/nledford/DoomDeck/commit/f59ed968058fbfae5f32634960ba2b9ecf99d2a4))
+
+- Add property-based tests with Hypothesis ([#20](https://github.com/nledford/DoomDeck/pull/20),
+  [`f59ed96`](https://github.com/nledford/DoomDeck/commit/f59ed968058fbfae5f32634960ba2b9ecf99d2a4))
+
+- Assert dry-run writes nothing and reinstall is idempotent
+  ([#17](https://github.com/nledford/DoomDeck/pull/17),
+  [`ef45008`](https://github.com/nledford/DoomDeck/commit/ef450085d755352082cf25927338401716924ee3))
+
+- Cover content group and Steam Input binding output
+  ([#25](https://github.com/nledford/DoomDeck/pull/25),
+  [`a1a4128`](https://github.com/nledford/DoomDeck/commit/a1a4128474e4d2a8f824257143bcc8bcbaf218b0))
+
+- Cover managed layout, mod sources, and download checks
+  ([#25](https://github.com/nledford/DoomDeck/pull/25),
+  [`a1a4128`](https://github.com/nledford/DoomDeck/commit/a1a4128474e4d2a8f824257143bcc8bcbaf218b0))
+
+- Cover preset manifest parsing errors ([#25](https://github.com/nledford/DoomDeck/pull/25),
+  [`a1a4128`](https://github.com/nledford/DoomDeck/commit/a1a4128474e4d2a8f824257143bcc8bcbaf218b0))
+
+- Cover the python -m entry point ([#18](https://github.com/nledford/DoomDeck/pull/18),
+  [`cc5af0d`](https://github.com/nledford/DoomDeck/commit/cc5af0d71ab766734977ef6a96987597dbdb20ff))
+
+- Cover WAD naming and display name rules ([#25](https://github.com/nledford/DoomDeck/pull/25),
+  [`a1a4128`](https://github.com/nledford/DoomDeck/commit/a1a4128474e4d2a8f824257143bcc8bcbaf218b0))
+
+- Expect quoted braces and carriage returns to survive text VDF round trips
+  ([#31](https://github.com/nledford/DoomDeck/pull/31),
+  [`f870000`](https://github.com/nledford/DoomDeck/commit/f8700003f353328ab9000a737aae0eca98f8e171))
+
+- Freeze the clock across idempotence reruns ([#19](https://github.com/nledford/DoomDeck/pull/19),
+  [`74d8d7b`](https://github.com/nledford/DoomDeck/commit/74d8d7b37ed024dbd0f44040fce21f9e08106dfe))
+
+- Pin the Doom Runner options contract ([#25](https://github.com/nledford/DoomDeck/pull/25),
+  [`a1a4128`](https://github.com/nledford/DoomDeck/commit/a1a4128474e4d2a8f824257143bcc8bcbaf218b0))
+
+
 ## v1.4.0 (2026-12-13)
 
 ### Features
