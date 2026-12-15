@@ -70,6 +70,7 @@ def user_runs_doomdeck_install_again(bdd_context: dict[str, Any]) -> None:
     run_install(bdd_context)
 
 
+@given("the user changes their UZDoom and Doom Runner graphics settings")
 @when("the user changes their UZDoom and Doom Runner graphics settings")
 def user_changes_graphics(bdd_context: dict[str, Any]) -> None:
     dirs = managed_dirs(bdd_context)

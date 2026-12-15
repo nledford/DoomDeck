@@ -107,6 +107,21 @@ def doomrunner_options(context: dict[str, Any]) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def uzdoom_settings(context: dict[str, Any], profile: str = "modern") -> dict[str, str]:
+    """Return the [GlobalSettings] values of a UZDoom profile's config."""
+    ini = managed_dirs(context).uzdoom_config / profile / "uzdoom.ini"
+    settings: dict[str, str] = {}
+    in_global = False
+    for line in ini.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            in_global = stripped[1:-1].strip().lower() == "globalsettings"
+        elif in_global and "=" in stripped and not stripped.startswith((";", "#")):
+            key, value = stripped.split("=", 1)
+            settings[key.strip().lower()] = value.strip()
+    return settings
+
+
 def file_snapshot(*roots: Path, exclude: Sequence[Path] = ()) -> dict[Path, bytes]:
     """Return the bytes of every file under the roots, skipping excluded files and directories."""
     return {
