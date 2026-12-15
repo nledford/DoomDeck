@@ -51,6 +51,25 @@ Keep domain code independent from CLI, filesystem, network, and external service
 
 `just architecture-check` (part of `just check` and CI) enforces this with import-linter contracts in `pyproject.toml`: imports must point inward (`cli` → `application` → `infrastructure` → `domain`), and `domain` must not import process, network, archive, or filesystem-mutation modules. Fix a broken contract by moving the code to the right layer; do not add an ignore.
 
+## Glossary
+
+Use these terms in code, tests, scenarios, and docs.
+
+| Term | Meaning |
+| --- | --- |
+| Managed folder | The DoomDeck root (default `~/Games/Doom`) holding tools, game files, mods, configs, launchers, logs, and backups. Code: `Dirs`. |
+| IWAD | A base game data file the user owns, such as `DOOM2.WAD`. DoomDeck copies IWADs into `iwads/` and never downloads them. |
+| PWAD | Add-on content (maps, mods) loaded on top of an IWAD, kept in `pwads/`. |
+| Managed mod | A gameplay mod DoomDeck installs and updates itself (Brutal Doom, Project Brutality). Code: `ManagedMod`. |
+| Mod alias | The stable file name a managed mod is installed under (for example `brutal-doom.pk3`), whatever the downloaded file was called. |
+| Mod source | Where a managed mod came from: a local file, an explicit URL, a GitHub release, or ModDB. Code: `ModSource`. |
+| Preset | A named Doom Runner launch setup: engine, IWAD, mod files, config, and autoexec. Code: `Preset`. |
+| Preset manifest | DoomDeck's generated `preset-manifest.json` listing every preset. Code: `PresetManifest`. |
+| Content group | A labeled group of selectable presets, map packs, or mods, written to `content-groups.json` and the setup docs. The group heading is a label only; its items stay individually selectable. Code: `ContentGroup`. |
+| Steam shortcut | The single non-Steam game entry that launches Doom Runner through Proton. |
+| Device profile | Deck, handheld, or desktop; selects Steam Input and graphics defaults. Code: `DeviceProfile`. |
+| Graphics preset | `deck`, `balanced`, `high`, or `custom` graphics defaults. |
+
 ## Testing
 
 Run the full local suite before submitting changes:
