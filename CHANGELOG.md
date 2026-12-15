@@ -6,6 +6,31 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.3 (2026-12-15)
+
+### Bug Fixes
+
+- Map Linux paths under a ':' directory to the Z: drive
+  ([#60](https://github.com/nledford/DoomDeck/pull/60),
+  [`a4671cd`](https://github.com/nledford/DoomDeck/commit/a4671cd01e8e47240423fbfdb06cf1cc71f0ba4a))
+
+### Refactoring
+
+- Add ports for clock, files, Steam and upstream sources
+  ([#35](https://github.com/nledford/DoomDeck/pull/35),
+  [`b9dde4c`](https://github.com/nledford/DoomDeck/commit/b9dde4c0337841d5dacf466630924c0bfc0edac0))
+
+- Inject a Clock port instead of reading ambient time
+  ([#35](https://github.com/nledford/DoomDeck/pull/35),
+  [`b9dde4c`](https://github.com/nledford/DoomDeck/commit/b9dde4c0337841d5dacf466630924c0bfc0edac0))
+
+### Testing
+
+- Expect Z: drive for Linux paths under a ':' directory
+  ([#60](https://github.com/nledford/DoomDeck/pull/60),
+  [`a4671cd`](https://github.com/nledford/DoomDeck/commit/a4671cd01e8e47240423fbfdb06cf1cc71f0ba4a))
+
+
 ## v1.4.2 (2026-12-15)
 
 ### Bug Fixes
