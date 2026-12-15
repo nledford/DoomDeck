@@ -22,6 +22,16 @@ class _Brace(Enum):
 
 _Token: TypeAlias = str | _Brace
 
+# Steam writes config.vdf, libraryfolders.vdf and app manifests in KeyValues escape mode: it doubles
+# backslashes in the paths it writes. No public sample settles the mode for localconfig.vdf or Steam
+# Input configsets. Valve's tier1 reader in escape mode translates the C escapes below (CUtlBuffer's
+# GetCStringCharConversion in source-sdk-2013 src/tier1/utlbuffer.cpp). An escaped backslash, quote,
+# question mark or apostrophe loads as that character. Valve's reader turns any other escape into a
+# NUL that truncates the string; this parser keeps the escaped character instead, as SteamKit2 does.
+# The writer escapes only backslash and quote and leaves newlines and tabs raw, like Valve's
+# KeyValues::WriteConvertedString; the reader takes those raw characters as they are.
+_TEXT_VDF_ESCAPES = {"n": "\n", "t": "\t", "v": "\v", "b": "\b", "r": "\r", "f": "\f", "a": "\a"}
+
 
 def loads_text_vdf(text: str) -> TextVDFObject:
     try:
@@ -95,7 +105,8 @@ def _tokenize_text_vdf(text: str) -> Iterator[_Token]:
             if char == "\\":
                 if index + 1 >= len(text):
                     raise ValueError("unterminated escape")
-                value.append(text[index + 1])
+                escaped = text[index + 1]
+                value.append(_TEXT_VDF_ESCAPES.get(escaped, escaped))
                 index += 2
                 continue
             if char == '"':
