@@ -289,8 +289,13 @@ def test_a_failed_terminal_log_write_is_reported_and_does_not_stop_the_run(monke
     report = io.StringIO()
     monkeypatch.setattr(sys, "stderr", report)
 
-    logger.warning("first")
-    logger.warning("second")
+    try:
+        logger.warning("first")
+        logger.warning("second")
+    finally:
+        # The handlers write to the closed terminal; don't leave them for later tests.
+        for handler in list(logger.handlers):
+            logger.removeHandler(handler)
 
     assert report.getvalue().count("--- Logging error ---") == 2
 
