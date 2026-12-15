@@ -14,8 +14,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from conftest import Goldens
 from fakes import FIXED_NOW, TEST_LOGGER, FakeClock, file_workspace
+from golden_support import Goldens
 
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
