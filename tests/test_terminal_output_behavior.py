@@ -284,6 +284,24 @@ def test_terminal_download_shows_a_progress_bar(tmp_path: Path, monkeypatch: pyt
     assert dest.read_bytes() == b"x" * 5000
 
 
+def test_terminal_progress_shows_bracketed_names_as_written_and_keeps_working(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    terminal = use_terminal(monkeypatch)
+    downloader = cli.build_downloader(cli.configure_console_logging(verbose=False))
+    names = ["[bold]x.zip", "[link=mailto:a@b.example]y.zip", "after.zip"]
+
+    for name in names:
+        with serving(b"x" * 5000, {"Content-Length": "5000"}):
+            downloader.download(DOWNLOAD_URL, tmp_path / name, allowed_hosts={"example.test"})
+
+    shown = terminal.stderr.getvalue()
+    for name in names:
+        assert (tmp_path / name).read_bytes() == b"x" * 5000
+        assert name in strip_styles(shown).split(f"-> {tmp_path / name}", 1)[1]
+    assert "\x1b]8;" not in shown
+
+
 def test_download_progress_counts_every_byte_and_leaves_the_file_unchanged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
