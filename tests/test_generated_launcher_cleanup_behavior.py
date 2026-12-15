@@ -128,3 +128,36 @@ def test_existing_manifest_with_non_ascii_text_is_read_as_utf8_under_any_locale(
 
     assert manifest is not None
     assert manifest.presets[0].notes == "Café"
+
+
+def test_rewriting_an_unchanged_manifest_leaves_it_alone_and_says_so(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    (dirs.iwads / "DOOM2.WAD").write_bytes(b"iwad")
+    workspace = file_workspace(dirs.backups, WORKSPACE_LOGGER)
+    write_launchers_and_manifest(dirs, None, None, workspace, LOGGER, clock=FakeClock())
+
+    with caplog.at_level(logging.INFO):
+        write_launchers_and_manifest(dirs, None, None, workspace, LOGGER, clock=FakeClock())
+
+    manifest_path = dirs.doomrunner_config / "preset-manifest.json"
+    assert f"Preset manifest already current: {manifest_path}" in use_case_messages(caplog)
+
+
+@pytest.mark.usefixtures("ascii_locale")
+def test_manifest_with_non_ascii_text_is_rewritten_under_any_locale(tmp_path: Path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.iwads.mkdir(parents=True)
+    (dirs.iwads / "DOOM2.WAD").write_bytes(b"iwad")
+    workspace = file_workspace(dirs.backups, WORKSPACE_LOGGER)
+    write_launchers_and_manifest(dirs, None, None, workspace, LOGGER, clock=FakeClock())
+    manifest_path = dirs.doomrunner_config / "preset-manifest.json"
+    document = json.loads(manifest_path.read_text(encoding="utf-8"))
+    document["presets"][0]["notes"] = "Café"
+    manifest_path.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+
+    write_launchers_and_manifest(dirs, None, None, workspace, LOGGER, clock=FakeClock())
+
+    assert "Café" not in manifest_path.read_text(encoding="utf-8")

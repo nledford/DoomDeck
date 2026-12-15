@@ -42,6 +42,7 @@ doomdeck.application.managed_mods.x_read_managed_mod_metadata__mutmut_5
 doomdeck.application.doomrunner.x_write_doomrunner_live_config__mutmut_23
 doomdeck.application.launchers.x_read_existing_preset_manifest__mutmut_10
 doomdeck.application.launchers.x_refresh_existing_doomrunner_content_groups__mutmut_9
+doomdeck.application.launchers.x_write_preset_manifest__mutmut_15
 doomdeck.application.launchers.x_is_generated_preset_launcher__mutmut_7
 
 # Changes the label of a validation error that read_managed_mod_metadata catches and turns into None.
@@ -112,13 +113,12 @@ doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_18
 doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_19
 doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_20
 
-# write_content_group_metadata and write_preset_manifest take a logger they never use.
+# write_content_group_metadata takes a logger it never uses.
 doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_61
-doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_69
 
 # Pydantic serializes in JSON mode for every mode string other than "python".
-doomdeck.application.launchers.x_write_preset_manifest__mutmut_15
-doomdeck.application.launchers.x_write_preset_manifest__mutmut_16
+doomdeck.application.launchers.x__preset_manifest_text__mutmut_7
+doomdeck.application.launchers.x__preset_manifest_text__mutmut_8
 
 # build_uzdoom_autoexec never reads its deck parameter.
 doomdeck.application.uzdoom.x_build_uzdoom_autoexec__mutmut_1
@@ -168,12 +168,11 @@ doomdeck.application.install.x_run_install__mutmut_173
 doomdeck.application.install.x_run_install__mutmut_174
 doomdeck.application.install.x_run_install__mutmut_187
 
-# write_docs, _write_doomrunner_options_policy_note, write_content_group_metadata, and
-# write_preset_manifest take a logger they never use.
+# write_docs, _write_doomrunner_options_policy_note, and write_content_group_metadata take a
+# logger they never use.
 doomdeck.application.install.x_run_install__mutmut_189
 doomdeck.application.install.x_run_install__mutmut_209
 doomdeck.application.install.x_run_install_wads__mutmut_51
-doomdeck.application.install.x_run_install_wads__mutmut_62
 
 # DownloadPolicy.for_hosts treats "" and None alike: both allow any host.
 doomdeck.application.windows_apps.x_install_windows_app_from_github__mutmut_31
