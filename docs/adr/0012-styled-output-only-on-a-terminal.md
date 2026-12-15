@@ -31,3 +31,4 @@ Options considered:
 - `tests/test_terminal_output_behavior.py` holds the piped output of `install --dry-run`, `validate --dry-run`, and a download, captured before this change, as exact text. Terminal tests replace stdout and stderr with streams whose `isatty()` is true, and compare the output with its styles removed against the piped output.
 - A terminal that reports `isatty()` but cannot show ANSI styles, and does not set `TERM=dumb`, shows escape codes. Setting `NO_COLOR` removes the colors but keeps bold and dim styles; piping the output through `cat` removes all styling.
 - Errors that `main` prints (`ERROR:` and `UNEXPECTED ERROR:`) stay plain.
+- A write to a closed terminal fails as it does with plain output. DoomDeck's console raises `BrokenPipeError` instead of rich's default, which redirects stdout to `/dev/null` and exits with status 1, and `ConsoleLogHandler` passes any formatting or write error to `logging`'s `handleError`, as `StreamHandler` does.

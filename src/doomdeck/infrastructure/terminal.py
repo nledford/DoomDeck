@@ -8,6 +8,8 @@ rich is imported only after `terminal_console` finds a terminal, so a piped run 
 """
 from __future__ import annotations
 
+import errno
+import functools
 import logging
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, TextIO
@@ -43,12 +45,26 @@ def terminal_console(stream: TextIO) -> Console | None:
     """
     if not stream.isatty():
         return None
-    from rich.console import Console
-
-    console = Console(file=stream, markup=False, emoji=False, highlight=False, soft_wrap=True)
+    console = _console_type()(file=stream, markup=False, emoji=False, highlight=False, soft_wrap=True)
     if not console.is_terminal or console.is_dumb_terminal:
         return None
     return console
+
+
+@functools.cache
+def _console_type() -> type[Console]:
+    """Return rich's Console, changed so that a closed terminal raises BrokenPipeError as plain output does.
+
+    rich's default answer to a broken pipe points stdout at /dev/null and raises SystemExit(1),
+    which would end an install midway instead of letting the caller report the failed write.
+    """
+    from rich.console import Console
+
+    class TerminalConsole(Console):
+        def on_broken_pipe(self) -> None:
+            raise BrokenPipeError(errno.EPIPE, "terminal output closed")
+
+    return TerminalConsole
 
 
 def _styled(*parts: str | tuple[str, str]) -> Text:
@@ -87,8 +103,11 @@ class ConsoleLogHandler(logging.Handler):
         self.console = console
 
     def emit(self, record: logging.LogRecord) -> None:
-        label = (f"{record.levelname}:", LOG_LEVEL_STYLES.get(record.levelno, ""))
-        self.console.print(_styled(label, " ", self.format(record)))
+        try:
+            label = (f"{record.levelname}:", LOG_LEVEL_STYLES.get(record.levelno, ""))
+            self.console.print(_styled(label, " ", self.format(record)))
+        except Exception:  # noqa: BLE001 - the logging.Handler.emit contract, as in StreamHandler.emit: handleError reports any formatting or write error and logging never stops the caller.
+            self.handleError(record)
 
 
 class TerminalDownloadProgress:
