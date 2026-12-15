@@ -174,3 +174,20 @@ doomdeck.application.install.x_run_install__mutmut_189
 doomdeck.application.install.x_run_install__mutmut_209
 doomdeck.application.install.x_run_install_wads__mutmut_51
 doomdeck.application.install.x_run_install_wads__mutmut_62
+
+# DownloadPolicy.for_hosts treats "" and None alike: both allow any host.
+doomdeck.application.windows_apps.x_install_windows_app_from_github__mutmut_31
+
+# GitHub repository names are "owner/name", so index 1 and index -1 pick the same part.
+doomdeck.application.windows_apps.x_install_windows_app_from_github__mutmut_26
+doomdeck.application.windows_apps.x_install_windows_app_from_github__mutmut_43
+
+# The workspace backup label defaults to the path's name, which is the label passed here.
+doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_24
+doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_26
+
+# The archive was just extracted into a folder beside the target, so the target's parent exists
+# and mkdir never needs parents=True.
+doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_28
+doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_30
+doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_32
