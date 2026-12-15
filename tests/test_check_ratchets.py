@@ -12,6 +12,12 @@ LOOSENING = (
 )
 
 MAX_COMPLEXITY = 15
+# Ruff's default rule set plus complexity; `select`, if present, must still cover each of these.
+REQUIRED_RUFF_RULES = ("E4", "E7", "E9", "F", "C901")
+RUFF_DEFAULT_SELECT = ["E4", "E7", "E9", "F"]
+RUFF_IGNORE_KEYS = ("ignore", "extend-ignore", "per-file-ignores", "extend-per-file-ignores")
+# Every Ruff ignore the maintainer has approved, as `code` or `glob:code`. Adding one is a loosening.
+APPROVED_RUFF_IGNORES: set[str] = set()
 MUTATION_SCOPE = {"src/doomdeck/domain/*"}
 # Each contract's minimum: its type and, per module list, the entries it must still contain.
 IMPORT_CONTRACTS: dict[str, dict[str, Any]] = {
@@ -65,14 +71,44 @@ def test_ruff_max_complexity_is_at_most_the_recorded_limit() -> None:
     assert ruff_lint()["mccabe"]["max-complexity"] <= MAX_COMPLEXITY, LOOSENING
 
 
-def test_ruff_checks_complexity_on_top_of_its_default_rules() -> None:
+def ruff_tables() -> list[dict[str, Any]]:
+    # Ruff still reads lint settings placed directly under [tool.ruff].
     ruff = pyproject()["tool"]["ruff"]
+    return [ruff, ruff.get("lint", {})]
 
-    assert "C901" in ruff["lint"]["extend-select"], LOOSENING
-    # `select` would replace Ruff's default rule set; the ignore settings drop rules from it.
-    for table, settings_table in (("tool.ruff", ruff), ("tool.ruff.lint", ruff["lint"])):
-        for key in ("select", "ignore", "extend-ignore", "per-file-ignores", "extend-per-file-ignores"):
-            assert key not in settings_table, f"[{table}] {key} narrows the rules Ruff checks. {LOOSENING}"
+
+def uncovered_ruff_rules(tables: list[dict[str, Any]]) -> list[str]:
+    """Return the required rules the selection misses; a selector covers every code it prefixes."""
+    select = next((table["select"] for table in reversed(tables) if "select" in table), RUFF_DEFAULT_SELECT)
+    selectors = [*select, *(code for table in tables for code in table.get("extend-select", []))]
+    return [rule for rule in REQUIRED_RUFF_RULES if not any(s == "ALL" or rule.startswith(s) for s in selectors)]
+
+
+def unapproved_ruff_ignores(tables: list[dict[str, Any]]) -> list[str]:
+    ignores = set()
+    for table in tables:
+        for key in RUFF_IGNORE_KEYS:
+            value = table.get(key, [])
+            if isinstance(value, dict):
+                ignores |= {f"{glob}:{code}" for glob, codes in value.items() for code in codes}
+            else:
+                ignores |= set(value)
+    return sorted(ignores - APPROVED_RUFF_IGNORES)
+
+
+def test_ruff_selection_still_covers_the_default_rules_and_complexity() -> None:
+    missing = uncovered_ruff_rules(ruff_tables())
+
+    assert missing == [], f"Ruff no longer checks {missing}. {LOOSENING}"
+
+
+def test_ruff_ignores_only_rules_the_maintainer_approved() -> None:
+    unapproved = unapproved_ruff_ignores(ruff_tables())
+
+    assert unapproved == [], f"Ruff ignores {unapproved}, which APPROVED_RUFF_IGNORES does not list. {LOOSENING}"
+
+
+def test_no_ruff_config_file_overrides_pyproject() -> None:
     # A ruff.toml or .ruff.toml takes precedence over pyproject.toml and would bypass these settings.
     assert not (PROJECT_ROOT / "ruff.toml").exists(), LOOSENING
     assert not (PROJECT_ROOT / ".ruff.toml").exists(), LOOSENING
