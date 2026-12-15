@@ -1,7 +1,7 @@
 """Domain objects for DoomDeck launch presets and manifests.
 
-`model_validate` reads preset-manifest.json and `model_dump(mode="json")` writes it.
-Validation problems raise DoomDeckError naming the field by its title, such as
+`parse_preset_manifest` reads preset-manifest.json with `model_validate`, and `model_dump(mode="json")`
+writes it. Validation problems raise DoomDeckError naming the field by its title, such as
 "Preset IWAD must not be empty", so both constructed and loaded manifests report them the same way.
 """
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pydantic import (
 )
 
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.schemas import validate_model
 
 PRESET_MANIFEST_SCHEMA = "doom-deck-setup/preset-manifest/v1"
 PRESET_MANIFEST_WARNING = (
@@ -211,3 +212,8 @@ class PresetManifest(_ManifestModel):
 
     def with_content_groups(self, content_groups: Mapping[str, object]) -> PresetManifest:
         return self.model_copy(update={"content_groups": content_groups})
+
+
+def parse_preset_manifest(payload: object) -> PresetManifest:
+    """Read a parsed preset-manifest.json; every problem raises DoomDeckError, never a bare ValidationError."""
+    return validate_model(PresetManifest, payload, "Preset manifest")

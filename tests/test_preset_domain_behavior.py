@@ -13,6 +13,7 @@ from doomdeck.domain.presets import (
     EngineSpec,
     Preset,
     PresetManifest,
+    parse_preset_manifest,
 )
 
 
@@ -432,3 +433,15 @@ def test_preset_manifest_drops_display_names_that_are_not_objects(key: str, valu
 
     assert getattr(manifest, key) is None
     assert key not in manifest.model_dump(mode="json")
+
+
+def test_preset_manifest_problems_outside_the_field_rules_still_raise_doomdeck_errors() -> None:
+    # JSON keys are always text, so a number key reaches pydantic's own checks rather than a DoomDeck rule.
+    error = _parse_error(parse_preset_manifest, {**_manifest_json(), "content_groups": {1: []}})
+
+    assert error.startswith("Preset manifest: content_groups.1.[key]: ")
+
+
+def test_preset_manifest_parser_reports_field_rules_unchanged() -> None:
+    assert parse_preset_manifest(_manifest_json()) == PresetManifest.model_validate(_manifest_json())
+    assert _parse_error(parse_preset_manifest, _without(_manifest_json(), "presets")) == "Preset manifest presets is missing"

@@ -25,6 +25,11 @@ def validate_document(schema: type[Document], payload: object, context: str) -> 
     """Validate a parsed JSON object, raising DoomDeckError("<context>: <problems>") when it does not fit."""
     if not isinstance(payload, Mapping):
         raise DoomDeckError(f"{context}: input should be an object")
+    return validate_model(schema, payload, context)
+
+
+def validate_model(schema: type[Document], payload: object, context: str) -> Document:
+    """Validate `payload` with a schema that reports its own shape problems, formatting any other as DoomDeckError."""
     try:
         return schema.model_validate(payload)
     except ValidationError as exc:

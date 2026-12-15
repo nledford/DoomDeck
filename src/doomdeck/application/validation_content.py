@@ -11,7 +11,7 @@ from doomdeck.application.validation_items import (
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.models import Dirs, DoomDeckError, ValidationItem
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
-from doomdeck.domain.presets import PresetManifest
+from doomdeck.domain.presets import PresetManifest, parse_preset_manifest
 from doomdeck.domain.wads import IWAD_CANONICAL_NAMES
 from doomdeck.infrastructure.archives import zip_contains_markers
 
@@ -88,7 +88,7 @@ def validate_preset_manifest(items: list[ValidationItem], dirs: Dirs) -> PresetM
     if parsed is None:
         return None
     try:
-        return PresetManifest.model_validate(parsed)
+        return parse_preset_manifest(parsed)
     except DoomDeckError as exc:
         add_validation_item(items, "FAIL", f"Preset manifest structure is invalid: {manifest_path}: {exc}")
         return None
