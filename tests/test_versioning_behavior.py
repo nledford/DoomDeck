@@ -228,6 +228,12 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertNotIn("--fail-under", runs)
         self.assertNotIn("needs", job)
 
+    def test_justfile_runs_the_red_first_check_against_a_base(self) -> None:
+        justfile = (PROJECT_ROOT / "Justfile").read_text(encoding="utf-8")
+
+        self.assertIn('red-first base="origin/master":', justfile)
+        self.assertIn('{{ uv }} run python scripts/check_red_first.py "{{ base }}"', justfile)
+
 
 if __name__ == "__main__":
     unittest.main()

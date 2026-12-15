@@ -76,6 +76,11 @@ actionlint:
 runtime-lock-check:
     @tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT; {{ uv }} export --frozen --no-dev --no-emit-project --no-header --format requirements.txt --output-file "$tmp" >/dev/null; diff -u requirements-runtime.lock "$tmp"
 
+# Check that the branch's first commit since `base` is a `test:` commit whose tests fail at `base` and pass at HEAD.
+[group("check")]
+red-first base="origin/master":
+    {{ uv }} run python scripts/check_red_first.py "{{ base }}"
+
 # Run the standard local verification set.
 [group("check")]
 check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check architecture-check test cli-help module-help legacy-help
