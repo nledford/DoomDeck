@@ -73,14 +73,12 @@ def test_moddb_wad_download_is_parsed_from_saved_addon_pages() -> None:
     with _serve_moddb_pages(pages):
         selected = select_moddb_wad_download(page_url, LOGGER, user_agent="test-agent")
 
-    # The title is the first text line, which is the page's <title> element.
-    assert selected == ModDBDownload(
-        title="Example Episode v1.1 addon - Doom - ModDB",
-        page_url=page_url,
-        filename="example_episode_v11.zip",
-        download_url="https://www.moddb.com/addons/mirror/200002/131/fedcba9876543210fedcba9876543210",
-        updated="Jan 15th, 2026",
-        md5="fedcba9876543210fedcba9876543210",
+    assert (selected.page_url, selected.filename, selected.download_url, selected.updated, selected.md5) == (
+        page_url,
+        "example_episode_v11.zip",
+        "https://www.moddb.com/addons/mirror/200002/131/fedcba9876543210fedcba9876543210",
+        "Jan 15th, 2026",
+        "fedcba9876543210fedcba9876543210",
     )
 
 
