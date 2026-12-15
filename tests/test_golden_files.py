@@ -19,9 +19,10 @@ from fakes import FIXED_NOW, TEST_LOGGER, FakeClock, file_workspace
 
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
+    doomrunner_quote_arg,
     write_doomrunner_live_config,
 )
-from doomdeck.application.launchers import write_launchers_and_manifest
+from doomdeck.application.launchers import shell_quote, write_launchers_and_manifest
 from doomdeck.application.steam import (
     SteamShortcutSettings,
     add_or_update_doomrunner_shortcut,
@@ -95,13 +96,30 @@ def _generate_managed_folder(root: Path) -> Dirs:
     return dirs
 
 
+def _json_escaped(text: str) -> str:
+    return json.dumps(text)[1:-1]
+
+
+def _path_forms(path: Path) -> list[str]:
+    """Every spelling of `path` the generated files contain, most escaped first."""
+    linux = str(path)
+    windows = proton_windows_path(path)
+    windows_arg = doomrunner_quote_arg(windows)[1:-1]
+    return [
+        _json_escaped(windows_arg),  # Doom Runner additional_args inside options.json
+        _json_escaped(windows),
+        windows_arg,
+        windows,
+        _json_escaped(linux),
+        shell_quote(linux)[1:-1],  # single-quoted paths in launchers
+        linux,
+    ]
+
+
 def _with_golden_root(text: str, root: Path) -> str:
-    # Replace the JSON-escaped Proton path first: it contains the plain Proton path.
-    for actual, golden in (
-        (json.dumps(proton_windows_path(root))[1:-1], json.dumps(proton_windows_path(GOLDEN_ROOT))[1:-1]),
-        (proton_windows_path(root), proton_windows_path(GOLDEN_ROOT)),
-        (str(root), str(GOLDEN_ROOT)),
-    ):
+    # An escaped form contains the plain form when the path has no special
+    # characters, so the most escaped forms are replaced first.
+    for actual, golden in zip(_path_forms(root), _path_forms(GOLDEN_ROOT)):
         text = text.replace(actual, golden)
     return text
 
@@ -113,7 +131,7 @@ def test_generated_file_matches_golden(tmp_path: Path, goldens: Goldens, golden_
     generated = GENERATED_FILES[golden_name](dirs).read_bytes().decode("utf-8")
     normalized = _with_golden_root(generated, dirs.root)
 
-    assert str(tmp_path) not in normalized
+    assert not [form for form in _path_forms(tmp_path) if form in normalized]
     goldens.check_text(golden_name, normalized)
 
 
