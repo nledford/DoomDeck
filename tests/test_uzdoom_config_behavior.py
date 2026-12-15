@@ -15,6 +15,7 @@ from doomdeck.application.doomrunner import (
 from doomdeck.application.presets import build_preset_manifest
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.application.validation import InstallationValidator
+from doomdeck.application.validation_uzdoom import validate_uzdoom_configs
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import build_dirs
@@ -135,9 +136,8 @@ def test_graphics_dry_run_does_not_modify_or_back_up(tmp_path: Path) -> None:
 def test_deck_validation_accepts_user_video_settings(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     write_uzdoom_configs(dirs, file_workspace(dirs.backups), logging.getLogger("test"), graphics=GraphicsSettings("custom", 1920, 1080, 144, 2))
-    validator = InstallationValidator(steam_library=VdfSteamLibrary(), steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=True)
     items = []
-    validator._validate_uzdoom_configs(items, dirs)
+    validate_uzdoom_configs(items, dirs, deck=True)
     assert not any(item.level == "FAIL" for item in items)
 
 
