@@ -286,6 +286,8 @@ doomdeck install-wads https://www.moddb.com/games/doom/addons/doom-the-way-id-di
 | `moddb_url` | ModDB add-on or file page URL to download and extract `.wad` or `.pk3` map payloads into `pwads/`. Pass multiple URLs to install multiple archives. | Use this when you want to add WADs after the base DoomDeck install. |
 | `--force-download` | Downloads WAD archives again, even if files already exist in `downloads/`. | Use this to refresh a cached archive or force an update from ModDB. |
 
+With `--dry-run`, `install-wads` lists the archives it would download and install without downloading them, so it cannot list the WAD files inside an archive that is not already in `downloads/`.
+
 ## `self-update` options
 
 Basic self-update:
