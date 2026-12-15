@@ -12,7 +12,6 @@ from pathlib import Path
 from doomdeck.application.ports import SteamLibrary, Workspace
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo
 from doomdeck.domain.steam import compat_mapping_key, steam_quote_path
-from doomdeck.infrastructure.processes import is_process_running
 
 ProcessDetector = Callable[[list[str]], bool]
 SteamShutdown = Callable[[logging.Logger, bool], None]
@@ -101,7 +100,7 @@ def add_or_update_doomrunner_shortcut(
     steam_library: SteamLibrary,
     logger: logging.Logger,
     *,
-    process_detector: ProcessDetector = is_process_running,
+    process_detector: ProcessDetector,
     steam_shutdown: SteamShutdown = shutdown_steam,
 ) -> int:
     return add_or_update_steam_shortcut(
@@ -132,7 +131,7 @@ def add_or_update_steam_shortcut(
     match_exe: bool = True,
     *,
     remove_extra_doomdeck_shortcuts: bool = False,
-    process_detector: ProcessDetector = is_process_running,
+    process_detector: ProcessDetector,
     steam_shutdown: SteamShutdown = shutdown_steam,
 ) -> int:
     if process_detector(["steam", "steamwebhelper"]):

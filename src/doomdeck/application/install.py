@@ -59,7 +59,6 @@ from doomdeck.domain.mods import (
     PROJECT_BRUTALITY_MOD,
 )
 from doomdeck.domain.paths import all_managed_dirs
-from doomdeck.infrastructure.processes import is_process_running
 
 
 @dataclasses.dataclass(frozen=True)
@@ -194,6 +193,7 @@ def run_install(
     workspace: Workspace,
     clock: Clock,
     steam_library: SteamLibrary,
+    process_detector: ProcessDetector,
 ) -> list[ValidationItem]:
     dirs = environment.dirs
     steam = environment.steam
@@ -283,6 +283,7 @@ def run_install(
             workspace,
             steam_library,
             logger,
+            process_detector=process_detector,
         )
         proton_options = doomrunner_proton_options_path(steam, doomrunner_appid)
         if proton_options:
@@ -304,6 +305,7 @@ def run_install(
         ),
         workspace,
         logger,
+        process_detector=process_detector,
     )
 
     return validate_installation(
@@ -328,7 +330,7 @@ def run_install_wads(
     steam_library: SteamLibrary,
     dry_run: bool,
     force_download: bool,
-    process_detector: ProcessDetector = is_process_running,
+    process_detector: ProcessDetector,
 ) -> None:
     # The Proton-prefix copy is the live file Doom Runner rewrites on exit, so check before changing anything.
     proton_options = [

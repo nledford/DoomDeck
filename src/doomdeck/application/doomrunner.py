@@ -26,7 +26,6 @@ from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.presets import Preset, PresetManifest
 from doomdeck.domain.proton import proton_windows_path
 from doomdeck.domain.wads import DOOMRUNNER_IWAD_DISPLAY_NAMES
-from doomdeck.infrastructure.processes import is_process_running
 
 DOOMRUNNER_OPTIONS_VERSION = "1.9.2"
 DOOMRUNNER_ENGINE_NAME = "UZDoom"
@@ -182,7 +181,7 @@ def _selected_video_options(
     return video
 
 
-def ensure_doomrunner_not_running(process_detector: ProcessDetector = is_process_running) -> None:
+def ensure_doomrunner_not_running(process_detector: ProcessDetector) -> None:
     """Refuse to rewrite options.json that a running Doom Runner would overwrite on exit."""
     if process_detector(["DoomRunner.exe", "DoomRunner"]):
         raise DoomDeckError("Doom Runner appears to be running. Close it before rewriting options.json.")
@@ -195,7 +194,7 @@ def write_doomrunner_live_config(
     workspace: Workspace,
     logger: logging.Logger,
     *,
-    process_detector: ProcessDetector = is_process_running,
+    process_detector: ProcessDetector,
 ) -> None:
     if settings.skip:
         logger.info("Skipping Doom Runner generated options.json copies")

@@ -74,6 +74,7 @@ from doomdeck.infrastructure.downloads import HttpDownloader
 from doomdeck.infrastructure.files import DryRunWorkspace, FileWorkspace
 from doomdeck.infrastructure.github_releases import GitHubReleaseSource
 from doomdeck.infrastructure.moddb import ModDBPageSource
+from doomdeck.infrastructure.processes import is_process_running
 from doomdeck.infrastructure.steam_library import VdfSteamLibrary
 
 DEFAULT_ROOT = Path.home() / "Games" / "Doom"
@@ -238,6 +239,7 @@ def install(args: argparse.Namespace) -> int:
         workspace=build_workspace(dirs, logger, args.dry_run, clock),
         clock=clock,
         steam_library=VdfSteamLibrary(),
+        process_detector=is_process_running,
     )
     print_validation_report(report)
     return 1 if validation_has_failures(report) else 0
@@ -264,6 +266,7 @@ def install_wads(args: argparse.Namespace) -> int:
         steam_library=VdfSteamLibrary(),
         dry_run=args.dry_run,
         force_download=args.force_download,
+        process_detector=is_process_running,
     )
     return 0
 
