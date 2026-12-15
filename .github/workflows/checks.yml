@@ -68,6 +68,9 @@ jobs:
       - name: Lint workflows
         run: just actionlint
 
+      - name: Validate Dependabot settings
+        run: just dependabot-check
+
       - name: Audit workflow security
         run: just zizmor
 

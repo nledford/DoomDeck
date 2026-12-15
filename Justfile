@@ -76,6 +76,11 @@ installer-lint:
 actionlint:
     {{ uv }} tool run --from actionlint-py==1.7.12.25 actionlint .github/workflows/*.yml
 
+# Validate the Dependabot settings against the schema bundled with check-jsonschema; actionlint checks only workflows.
+[group("check")]
+dependabot-check:
+    {{ uv }} run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml
+
 # Audit GitHub Actions workflows and Dependabot settings for security issues; online audits are off so results depend only on the files. zizmor needs Python 3.11 or newer.
 [group("check")]
 zizmor:

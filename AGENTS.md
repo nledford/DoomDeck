@@ -17,7 +17,7 @@ Use `uv sync --dev` to prepare the development environment. `just --list` lists 
 | Mutation testing of `src/doomdeck/domain/` and its survivors (takes minutes; not in `just check`) | `just mutation`, then `just mutation-check` (or `just mutation-results` to list all) |
 | Mutation testing of only the domain modules changed on a branch | `just mutation-diff` (pass another base ref if needed) |
 | Preview an install without downloads or Steam shortcut changes | `just install-plan` |
-| GitHub Actions workflow or Dependabot changes | `just actionlint` and `just zizmor` |
+| GitHub Actions workflow or Dependabot changes | `just actionlint`, `just dependabot-check` and `just zizmor` |
 
 Choose focused tests while iterating; run the checks required by CONTRIBUTING.md before submitting. Report the commands and results, including any skipped or unavailable checks. Do not weaken checks or tests to make a change pass (see "Checks and evidence").
 

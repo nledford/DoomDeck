@@ -55,6 +55,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "check-jsonschema>=0.38.2",
     "deptry>=0.25.1",
     "diff-cover>=10.6.0",
     "freezegun>=1.5.5",
