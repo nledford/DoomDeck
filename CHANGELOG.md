@@ -6,6 +6,80 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.2 (2026-12-15)
+
+### Bug Fixes
+
+- Keep trailing spaces in preset manifest paths
+  ([#58](https://github.com/nledford/DoomDeck/pull/58),
+  [`68de33d`](https://github.com/nledford/DoomDeck/commit/68de33dcdb481064de441abfac4a1a00c0e99410))
+
+### Build System
+
+- Enforce layer dependencies with import-linter
+  ([#33](https://github.com/nledford/DoomDeck/pull/33),
+  [`aaa14f7`](https://github.com/nledford/DoomDeck/commit/aaa14f76e14cced325ff41057fc43d57bc057b36))
+
+- Forbid argparse outside the CLI adapter ([#34](https://github.com/nledford/DoomDeck/pull/34),
+  [`ed615ff`](https://github.com/nledford/DoomDeck/commit/ed615ff743b7c489038421dfd9f52cb53fb80bda))
+
+- Stop parallel mutmut workers deleting each other's tmp_path
+  ([#32](https://github.com/nledford/DoomDeck/pull/32),
+  [`6a1739b`](https://github.com/nledford/DoomDeck/commit/6a1739b4e2dbfd5bd33f82bf567e05127c8137bd))
+
+### Continuous Integration
+
+- Lint pull request titles on pull_request ([#55](https://github.com/nledford/DoomDeck/pull/55),
+  [`2caad7e`](https://github.com/nledford/DoomDeck/commit/2caad7e9ac95f3cd4f6adbfba28a264735fb509a))
+
+- Run mutation testing weekly and on PRs that change domain rules
+  ([#32](https://github.com/nledford/DoomDeck/pull/32),
+  [`6a1739b`](https://github.com/nledford/DoomDeck/commit/6a1739b4e2dbfd5bd33f82bf567e05127c8137bd))
+
+### Documentation
+
+- Add BDD, DDD, and TDD working rules and a domain glossary
+  ([#36](https://github.com/nledford/DoomDeck/pull/36),
+  [`f1507ad`](https://github.com/nledford/DoomDeck/commit/f1507ad72b8d1d771d231c84d5582d4b3fcecf1b))
+
+### Refactoring
+
+- Enforce layers with import-linter and pass PresetManifest instead of dicts
+  ([#33](https://github.com/nledford/DoomDeck/pull/33),
+  [`aaa14f7`](https://github.com/nledford/DoomDeck/commit/aaa14f76e14cced325ff41057fc43d57bc057b36))
+
+- Move install orchestration into application ([#34](https://github.com/nledford/DoomDeck/pull/34),
+  [`ed615ff`](https://github.com/nledford/DoomDeck/commit/ed615ff743b7c489038421dfd9f52cb53fb80bda))
+
+- Move use cases out of the CLI ([#34](https://github.com/nledford/DoomDeck/pull/34),
+  [`ed615ff`](https://github.com/nledford/DoomDeck/commit/ed615ff743b7c489038421dfd9f52cb53fb80bda))
+
+- Move Windows app installation into application
+  ([#34](https://github.com/nledford/DoomDeck/pull/34),
+  [`ed615ff`](https://github.com/nledford/DoomDeck/commit/ed615ff743b7c489038421dfd9f52cb53fb80bda))
+
+- Pass PresetManifest instead of JSON dicts ([#33](https://github.com/nledford/DoomDeck/pull/33),
+  [`aaa14f7`](https://github.com/nledford/DoomDeck/commit/aaa14f76e14cced325ff41057fc43d57bc057b36))
+
+- Place pure rules in domain and integration DTOs in infrastructure
+  ([#33](https://github.com/nledford/DoomDeck/pull/33),
+  [`aaa14f7`](https://github.com/nledford/DoomDeck/commit/aaa14f76e14cced325ff41057fc43d57bc057b36))
+
+- Resolve managed mods through one application use case
+  ([#34](https://github.com/nledford/DoomDeck/pull/34),
+  [`ed615ff`](https://github.com/nledford/DoomDeck/commit/ed615ff743b7c489038421dfd9f52cb53fb80bda))
+
+### Testing
+
+- Expect manifest paths with trailing spaces to round trip
+  ([#58](https://github.com/nledford/DoomDeck/pull/58),
+  [`68de33d`](https://github.com/nledford/DoomDeck/commit/68de33dcdb481064de441abfac4a1a00c0e99410))
+
+- Kill mutation survivors in Proton paths and preset manifests
+  ([#56](https://github.com/nledford/DoomDeck/pull/56),
+  [`ca1f6b6`](https://github.com/nledford/DoomDeck/commit/ca1f6b6b7c99ae5ef70aa46a87be06364e8ad55a))
+
+
 ## v1.4.1 (2026-12-14)
 
 ### Bug Fixes
