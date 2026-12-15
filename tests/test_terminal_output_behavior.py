@@ -6,6 +6,8 @@ import hashlib
 import io
 import logging
 import re
+import subprocess
+import sys
 from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -199,6 +201,19 @@ def test_piped_download_logs_one_plain_line_and_no_progress(
     download_through_cli(dest, b"x" * 5000)
 
     assert stderr.getvalue() == f"INFO: Download: {DOWNLOAD_URL} -> {dest}\n"
+
+
+def test_a_piped_run_does_not_load_rich(root: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, "-X", "importtime", "-m", "doomdeck", *validate_args(root, "--dry-run")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    imported = {line.rsplit("|", 1)[-1].strip() for line in result.stderr.splitlines() if line.startswith("import time:")}
+    assert "doomdeck.cli" in imported
+    assert sorted(name for name in imported if name == "rich" or name.startswith("rich.")) == []
 
 
 def test_a_dumb_terminal_gets_the_piped_output(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
