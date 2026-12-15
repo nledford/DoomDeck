@@ -6,6 +6,21 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.6 (2026-12-15)
+
+### Bug Fixes
+
+- Group content by the managed folder and whole words
+  ([#68](https://github.com/nledford/DoomDeck/pull/68),
+  [`f4643d7`](https://github.com/nledford/DoomDeck/commit/f4643d7c701b5dbeda8b6eace5ef0381b9820e6b))
+
+### Testing
+
+- Group content the same whatever folders hold the managed folder
+  ([#68](https://github.com/nledford/DoomDeck/pull/68),
+  [`f4643d7`](https://github.com/nledford/DoomDeck/commit/f4643d7c701b5dbeda8b6eace5ef0381b9820e6b))
+
+
 ## v1.4.5 (2026-12-15)
 
 ### Bug Fixes
