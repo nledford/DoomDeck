@@ -33,7 +33,11 @@ Keyed by what you see.
 
 ## Where code goes
 
-[docs/architecture.md](docs/architecture.md) owns the layer rules, the ports with their adapters and test doubles, and the import-linter contracts. Read it before adding a module, a port, or a test double. At a glance:
+[docs/architecture.md](docs/architecture.md) owns the layer rules, the ports with their adapters and test doubles, and the import-linter contracts. Read it before adding a module, a port, or a test double.
+
+Before changing an area that an architecture decision record in [docs/adr/](docs/adr/README.md) covers, read that ADR, and do not reverse its decision without a new ADR. When a change makes a new design decision, add an ADR in the same pull request; the README there says when one is needed and gives the template.
+
+At a glance:
 
 | Location | Responsibility |
 | --- | --- |

@@ -41,7 +41,7 @@ Make focused, atomic Conventional Commits and open a pull request against `maste
 
 ## Project Layout
 
-DoomDeck has four layers: `src/doomdeck/domain/` (rules with no I/O), `src/doomdeck/application/` (use cases and the ports they call), `src/doomdeck/infrastructure/` (file formats, websites, and operating system details), and `src/doomdeck/cli.py` (argument parsing and adapter wiring). Decide where code goes by what it knows about. `just architecture-check` enforces the boundaries; fix a broken contract by moving the code, not by adding an ignore. [docs/architecture.md](docs/architecture.md) describes the layers, the ports and their adapters and test doubles, and the import-linter contracts.
+DoomDeck has four layers: `src/doomdeck/domain/` (rules with no I/O), `src/doomdeck/application/` (use cases and the ports they call), `src/doomdeck/infrastructure/` (file formats, websites, and operating system details), and `src/doomdeck/cli.py` (argument parsing and adapter wiring). Decide where code goes by what it knows about. `just architecture-check` enforces the boundaries; fix a broken contract by moving the code, not by adding an ignore. [docs/architecture.md](docs/architecture.md) describes the layers, the ports and their adapters and test doubles, and the import-linter contracts. The architecture decision records in [docs/adr/](docs/adr/README.md) explain why DoomDeck made its design decisions; add one in the pull request that makes a new decision.
 
 Behavior-focused pytest tests live in `tests/`, and Given/When/Then scenarios live in `features/` with step definitions in `tests/bdd/`.
 

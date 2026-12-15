@@ -1,6 +1,6 @@
 # Architecture
 
-DoomDeck uses ports and adapters. Use cases call `typing.Protocol` ports, infrastructure adapters satisfy those ports, and `cli.py` wires the adapters to the use cases. This page owns the facts about the layers, the ports, and how tests replace them; [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md) link here.
+DoomDeck uses ports and adapters. Use cases call `typing.Protocol` ports, infrastructure adapters satisfy those ports, and `cli.py` wires the adapters to the use cases. This page owns the facts about the layers, the ports, and how tests replace them; [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md) link here. [ADR 0001](adr/0001-ports-and-adapters.md) records why, and the other records in [docs/adr/](adr/README.md) cover later design decisions.
 
 ## Layers
 
