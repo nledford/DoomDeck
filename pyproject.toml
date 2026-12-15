@@ -65,6 +65,7 @@ dev = [
     "pytest>=9.0.3",
     "pytest-bdd>=8.1.0",
     "pytest-cov>=7.1.0",
+    "pytest-socket>=0.8.1",
     "python-semantic-release>=10.5.3",
     "pyyaml>=6.0.3",
     "radon>=6.0.1",
@@ -83,6 +84,11 @@ pythonpath = ["tests"]
 addopts = [
     "--strict-config",
     "--strict-markers",
+    # pytest-socket: tests never reach the network. Unix sockets stay allowed for
+    # asyncio and multiprocessing internals; a test that needs a TCP socket marks
+    # itself `@pytest.mark.enable_socket` and says why.
+    "--disable-socket",
+    "--allow-unix-socket",
 ]
 
 [tool.coverage.run]
