@@ -42,14 +42,14 @@ Make focused, atomic Conventional Commits and open a pull request against `maste
 ## Project Layout
 
 - `src/doomdeck/domain/` contains domain models, Doom/Steam Deck defaults, path layout, WAD naming policy, download policy, and managed mod identity.
-- `src/doomdeck/application/` contains application services, such as preset manifest generation, WAD discovery, and Doom Runner options generation.
+- `src/doomdeck/application/` contains use cases and application services, such as the install and maintenance workflows, managed mod resolution, preset manifest generation, WAD discovery, and Doom Runner options generation.
 - `src/doomdeck/infrastructure/` contains file format and integration helpers, including downloads, archives, GitHub API validation, and Steam shortcuts.
-- `src/doomdeck/cli.py` contains the CLI orchestration and user-facing install/validate flows.
+- `src/doomdeck/cli.py` parses arguments into typed request objects, calls the application use cases, and prints plans, reports, and errors.
 - `tests/` contains behavior-focused pytest tests.
 
 Keep domain code independent from CLI, filesystem, network, and external service details where practical.
 
-`just architecture-check` (part of `just check` and CI) enforces this with import-linter contracts in `pyproject.toml`: imports must point inward (`cli` → `application` → `infrastructure` → `domain`), and `domain` must not import process, network, archive, or filesystem-mutation modules. Fix a broken contract by moving the code to the right layer; do not add an ignore.
+`just architecture-check` (part of `just check` and CI) enforces this with import-linter contracts in `pyproject.toml`: imports must point inward (`cli` → `application` → `infrastructure` → `domain`), `domain` must not import process, network, archive, or filesystem-mutation modules, and only `cli` may import `argparse`. Fix a broken contract by moving the code to the right layer; do not add an ignore.
 
 ## Glossary
 

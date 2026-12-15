@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, cast
@@ -10,10 +11,13 @@ from typing import Any, cast
 from doomdeck.application.control_mapping import build_default_control_scheme
 from doomdeck.application.doomrunner import doomrunner_options_paths
 from doomdeck.application.doomrunner_validation import inspect_doomrunner_options
+from doomdeck.application.graphics import graphics_plan, load_graphics_state
 from doomdeck.application.presets import choose_default_preset_iwad
 from doomdeck.application.steam import doomrunner_proton_options_path
+from doomdeck.application.steam_discovery import detect_steamos
 from doomdeck.application.steam_input import managed_steam_input_profile_path
 from doomdeck.domain.control_mapping import ControlAction
+from doomdeck.domain.device import DeviceProfile
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.models import (
     Dirs,
@@ -27,6 +31,7 @@ from doomdeck.domain.presets import PresetManifest
 from doomdeck.domain.wads import IWAD_CANONICAL_NAMES
 from doomdeck.infrastructure.archives import zip_contains_markers
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT
+from doomdeck.infrastructure.processes import run_command
 from doomdeck.infrastructure.steam_compat import compat_mapping_key, load_text_vdf
 from doomdeck.infrastructure.steam_input_vdf import render_steam_input_layout
 from doomdeck.infrastructure.steam_shortcuts import (
@@ -515,3 +520,46 @@ class InstallationValidator:
             add_validation_item(items, "WARN", f"No backups found yet in {dirs.backups}; this is normal before the first replacement or Steam shortcut update")
         else:
             add_validation_item(items, "PASS", f"Backups directory contains backup files: {dirs.backups}")
+
+
+def validate_installation(
+    dirs: Dirs,
+    steam: SteamInfo,
+    logger: logging.Logger,
+    *,
+    dry_run: bool,
+    device: DeviceProfile | None = None,
+    steamos_detector: SteamOSDetector = detect_steamos,
+) -> list[ValidationItem]:
+    def shell_syntax_checker(script: Path) -> bool:
+        return run_command(["bash", "-n", str(script)], logger, dry_run=dry_run, timeout=10).returncode == 0
+
+    if device is None:
+        device = _load_device_profile(dirs.configs / "device.json")
+
+    validator = InstallationValidator(
+        deck=device.deck,
+        steamos_detector=steamos_detector,
+        shell_syntax_checker=shell_syntax_checker,
+    )
+    items = validator.validate(dirs, steam)
+    items.insert(0, ValidationItem(ValidationLevel.PASS, f"Device profile: {device.mode} ({device.evidence})"))
+    graphics = load_graphics_state(dirs.configs / "graphics.json")
+    if graphics:
+        for entry in graphics_plan(graphics, False):
+            items.append(ValidationItem(ValidationLevel.PASS, f"Saved graphics: {entry}"))
+    return items
+
+
+def _load_device_profile(path: Path) -> DeviceProfile:
+    if not path.exists():
+        return DeviceProfile(mode="deck", evidence="legacy installation")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        mode = data["mode"]
+        evidence = data["evidence"]
+        if mode not in {"deck", "handheld", "desktop", "unknown"} or not isinstance(evidence, str):
+            raise ValueError("invalid device profile")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise DoomDeckError(f"Invalid device profile: {path}: {exc}") from exc
+    return DeviceProfile(mode=mode, evidence=evidence)

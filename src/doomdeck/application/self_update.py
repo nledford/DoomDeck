@@ -5,11 +5,21 @@ import logging
 import os
 import shutil
 import subprocess
+import sys
+import tarfile
+import tempfile
 import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.paths import expand_path
+from doomdeck.infrastructure.archives import safe_extract_tar
+from doomdeck.infrastructure.downloads import download_url
+from doomdeck.infrastructure.github_api import (
+    request_github_json,
+    validate_github_commit_payload,
+)
 
 DEFAULT_SELF_UPDATE_REPO_URL = "https://github.com/nledford/DoomDeck"
 DEFAULT_SELF_UPDATE_REF = "master"
@@ -188,3 +198,101 @@ def replace_self_update_install_dir(staged_install_dir: Path, install_dir: Path)
         raise DoomDeckError(f"Failed to replace DoomDeck source install at {install_dir}") from exc
 
     remove_existing_path(previous_install_dir)
+
+
+@dataclass(frozen=True)
+class SelfUpdateRequest:
+    repo_url: str
+    ref: str
+    archive_url: str | None
+    install_dir: str | None
+
+
+def resolve_self_update_install_dir(explicit_install_dir: str | None, module_file: Path) -> Path:
+    if explicit_install_dir:
+        return expand_path(explicit_install_dir)
+    env_install_dir = os.environ.get("DOOMDECK_INSTALL_DIR")
+    if env_install_dir:
+        return expand_path(env_install_dir)
+    return infer_source_install_dir(module_file)
+
+
+def resolve_self_update_plan(request: SelfUpdateRequest, *, module_file: Path, user_agent: str) -> SelfUpdatePlan:
+    install_dir = resolve_self_update_install_dir(request.install_dir, module_file)
+    archive_url = build_self_update_archive_url(request.repo_url, request.ref, request.archive_url)
+    if not request.archive_url:
+        commit = validate_github_commit_payload(
+            request_github_json(
+                build_github_commit_api_url(request.repo_url, request.ref),
+                user_agent,
+            ),
+            request.repo_url,
+        )
+        archive_url = build_self_update_archive_url(request.repo_url, commit.sha)
+    plan = build_self_update_plan(install_dir, archive_url)
+    validate_self_update_source_dir(install_dir)
+    return plan
+
+
+def self_update_archive_allowed_hosts(archive_url: str, explicit_archive_url: str | None) -> set[str] | None:
+    if explicit_archive_url:
+        return None
+    hostname = (urllib.parse.urlparse(archive_url).hostname or "").lower()
+    return {hostname} if hostname else None
+
+
+def smoke_test_self_update_source(
+    source_dir: Path,
+    logger: logging.Logger,
+    python_executable: Path | None = None,
+) -> None:
+    env = os.environ.copy()
+    src_path = str(source_dir / "src")
+    env["PYTHONPATH"] = f"{src_path}{os.pathsep}{env['PYTHONPATH']}" if env.get("PYTHONPATH") else src_path
+    cmd = [str(python_executable or sys.executable), "-m", "doomdeck", "--help"]
+    logger.debug("Run self-update smoke test: %s", " ".join(cmd))
+    result = subprocess.run(
+        cmd,
+        check=False,
+        text=True,
+        capture_output=True,
+        timeout=30,
+        env=env,
+    )
+    if result.returncode != 0:
+        raise DoomDeckError(
+            "Downloaded DoomDeck source failed its import smoke test "
+            f"({result.returncode}).\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+        )
+
+
+def apply_self_update(
+    plan: SelfUpdatePlan,
+    logger: logging.Logger,
+    *,
+    explicit_archive_url: str | None,
+    user_agent: str,
+) -> None:
+    with tempfile.TemporaryDirectory(prefix="doomdeck-self-update.") as temp_dir:
+        temp_root = Path(temp_dir)
+        archive_path = temp_root / "doomdeck.tar.gz"
+        extract_dir = temp_root / "extract"
+        staged_install_dir = temp_root / "source"
+        extract_dir.mkdir(parents=True, exist_ok=True)
+
+        download_url(
+            plan.archive_url,
+            archive_path,
+            False,
+            logger,
+            force=True,
+            allowed_hosts=self_update_archive_allowed_hosts(plan.archive_url, explicit_archive_url),
+            user_agent=user_agent,
+        )
+        with tarfile.open(archive_path, "r:gz") as archive:
+            safe_extract_tar(archive, extract_dir)
+        source_dir = find_extracted_self_update_source_dir(extract_dir)
+        shutil.copytree(source_dir, staged_install_dir)
+        venv_python = prepare_self_update_runtime(staged_install_dir, Path(sys.executable), logger)
+        smoke_test_self_update_source(staged_install_dir, logger, venv_python)
+        replace_self_update_install_dir(staged_install_dir, plan.install_dir)

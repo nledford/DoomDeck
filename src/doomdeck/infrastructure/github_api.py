@@ -16,6 +16,12 @@ from doomdeck.infrastructure.downloads import ValidatingRedirectHandler
 
 PYDANTIC_MODEL_CONFIG = ConfigDict(frozen=True, extra="ignore")
 
+GITHUB_API_HOSTS = frozenset({"api.github.com"})
+GITHUB_RELEASE_ASSET_HOSTS = frozenset(
+    {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
+)
+GITHUB_RELEASE_OR_ZIPBALL_HOSTS = GITHUB_API_HOSTS | GITHUB_RELEASE_ASSET_HOSTS
+
 
 @dataclasses.dataclass
 class GitHubAsset:
@@ -71,7 +77,7 @@ class GitHubRepositoryPayload(BaseModel):
 
 
 def request_github_json(url: str, user_agent: str) -> Any:
-    policy = DownloadPolicy.for_hosts({"api.github.com"})
+    policy = DownloadPolicy.for_hosts(GITHUB_API_HOSTS)
     policy.validate_url(url)
     request = urllib.request.Request(
         url,

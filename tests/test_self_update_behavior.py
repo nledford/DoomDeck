@@ -149,7 +149,7 @@ def test_self_update_replaces_managed_source_from_downloaded_archive(tmp_path: P
         shutil.copy2(archive_path, dest)
         return dest
 
-    with patch("doomdeck.cli.download_url", side_effect=fake_download):
+    with patch("doomdeck.application.self_update.download_url", side_effect=fake_download):
         result = main(
             [
                 "self-update",
@@ -172,7 +172,7 @@ def test_self_update_check_resolves_branch_to_commit(tmp_path: Path, capsys: pyt
     (install_dir / "pyproject.toml").write_text("[project]\nname = 'doomdeck'\n", encoding="utf-8")
     commit = "b" * 40
 
-    with patch("doomdeck.cli.request_github_json", return_value={"sha": commit}):
+    with patch("doomdeck.application.self_update.request_github_json", return_value={"sha": commit}):
         result = main(["self-update", "--install-dir", str(install_dir), "--check"])
 
     assert result == 0

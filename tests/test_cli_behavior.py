@@ -12,20 +12,62 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
+from doomdeck.application.mod_resolution import (
+    ModRequest,
+    resolve_managed_mod,
+    select_project_brutality_download,
+)
 from doomdeck.application.release_assets import (
     fetch_linux_release_asset,
     fetch_windows_release_asset,
 )
-from doomdeck.cli import (
-    build_arg_parser,
-    main,
-    restore,
-    select_project_brutality_download,
-)
+from doomdeck.cli import build_arg_parser, install_request_from_args, main, restore
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.mods import BRUTAL_DOOM_MOD
+from doomdeck.domain.paths import build_dirs, expand_path
 
 
 class CLIBehaviorTests(unittest.TestCase):
+    def test_install_request_keeps_explicit_mod_sources_when_downloads_are_skipped(self) -> None:
+        args = build_arg_parser().parse_args(
+            [
+                "install",
+                "--skip-downloads",
+                "--force-download",
+                "--brutal-doom-url",
+                "https://example.test/brutal.pk3",
+                "--brutal-doom-channel",
+                "stable",
+                "--project-brutality-file",
+                "~/project-brutality.pk3",
+            ]
+        )
+
+        request = install_request_from_args(args)
+
+        self.assertEqual(
+            request.brutal_doom,
+            ModRequest(url="https://example.test/brutal.pk3", skip_downloads=True, force_download=True, channel="stable"),
+        )
+        self.assertEqual(
+            request.project_brutality,
+            ModRequest(file=expand_path("~/project-brutality.pk3"), skip_downloads=True, force_download=True),
+        )
+
+    def test_explicit_mod_url_is_downloaded_even_when_downloads_are_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            dirs = build_dirs(Path(temp_dir) / "Doom")
+            downloaded = Path(temp_dir) / "brutal.pk3"
+            downloaded.write_bytes(b"brutal payload")
+            request = ModRequest(url="https://example.test/brutal.pk3", skip_downloads=True)
+
+            with patch("doomdeck.application.mod_resolution.download_url", return_value=downloaded) as download:
+                result = resolve_managed_mod(BRUTAL_DOOM_MOD, request, dirs, logging.getLogger("test"), user_agent="test-agent")
+
+            self.assertEqual(download.call_args.args[:2], ("https://example.test/brutal.pk3", dirs.downloads / "brutal.pk3"))
+            self.assertEqual(result, dirs.brutal / "brutal-doom.pk3")
+            self.assertEqual((dirs.brutal / "brutal-doom.pk3").read_bytes(), b"brutal payload")
+
     def test_install_parser_accepts_stable_brutal_doom_channel(self) -> None:
         args = build_arg_parser().parse_args(["install", "--brutal-doom-channel", "stable"])
 
@@ -95,7 +137,7 @@ class CLIBehaviorTests(unittest.TestCase):
                 return [expected]
 
             with (
-                patch("doomdeck.cli.install_moddb_wad_urls", side_effect=fake_install_moddb_wad_urls),
+                patch("doomdeck.application.install.install_moddb_wad_urls", side_effect=fake_install_moddb_wad_urls),
                 patch("doomdeck.cli.discover_steam") as discover_steam,
             ):
                 result = main(["install-wads", "--root", str(root), urls[0]])
@@ -170,7 +212,7 @@ class CLIBehaviorTests(unittest.TestCase):
             (install_dir / "src" / "doomdeck").mkdir(parents=True)
             (install_dir / "pyproject.toml").write_text("[project]\nname = 'doomdeck'\n", encoding="utf-8")
 
-            with patch("doomdeck.cli.download_url") as download:
+            with patch("doomdeck.application.self_update.download_url") as download:
                 result = main(
                     [
                         "self-update",
@@ -277,10 +319,10 @@ class CLIBehaviorTests(unittest.TestCase):
         commit = "a" * 40
 
         with patch(
-            "doomdeck.cli.request_github_json",
+            "doomdeck.application.mod_resolution.request_github_json",
             side_effect=[not_found, {"default_branch": "main"}, {"sha": commit}],
         ):
-            asset = select_project_brutality_download(logging.getLogger("test"))
+            asset = select_project_brutality_download(logging.getLogger("test"), "test-agent")
 
         self.assertEqual(
             asset.url,
@@ -301,10 +343,10 @@ class CLIBehaviorTests(unittest.TestCase):
                 io.BytesIO(),
             )
             with patch(
-                "doomdeck.cli.request_github_json",
+                "doomdeck.application.mod_resolution.request_github_json",
                 side_effect=[not_found, {"default_branch": "main"}, {"sha": commit}],
             ):
-                names.append(select_project_brutality_download(logging.getLogger("test")).name)
+                names.append(select_project_brutality_download(logging.getLogger("test"), "test-agent").name)
 
         self.assertNotEqual(names[0], names[1])
         self.assertIn(commits[0], names[0])

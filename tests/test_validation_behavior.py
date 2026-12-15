@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 import json
 import logging
 import zipfile
@@ -21,9 +20,9 @@ from doomdeck.application.validation import (
     InstallationValidator,
     add_validation_item,
     format_validation_report,
+    validate_installation,
     validation_has_failures,
 )
-from doomdeck.cli import validate_internal
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
@@ -145,7 +144,6 @@ def test_installation_validator_checks_shell_syntax_through_dependency(tmp_path:
 def test_validation_reports_non_object_json_configs_without_crashing(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    args = argparse.Namespace(dry_run=False)
     manifest_path = dirs.doomrunner_config / "preset-manifest.json"
     live_options_path = doomrunner_options_paths(dirs)[0]
     manifest_path.parent.mkdir(parents=True)
@@ -153,7 +151,7 @@ def test_validation_reports_non_object_json_configs_without_crashing(tmp_path: P
     manifest_path.write_text("[]", encoding="utf-8")
     live_options_path.write_text("[]", encoding="utf-8")
 
-    report = validate_internal(args, dirs, SteamInfo(None, None, None, (), None), logger)
+    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False)
 
     messages = {item.message for item in report}
     assert f"Preset manifest JSON must be an object: {manifest_path}" in messages
@@ -163,7 +161,6 @@ def test_validation_reports_non_object_json_configs_without_crashing(tmp_path: P
 def test_validation_reports_malformed_preset_manifest_without_crashing(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    args = argparse.Namespace(dry_run=False)
     manifest_path = dirs.doomrunner_config / "preset-manifest.json"
     manifest_path.parent.mkdir(parents=True)
     manifest_path.write_text(
@@ -182,7 +179,7 @@ def test_validation_reports_malformed_preset_manifest_without_crashing(tmp_path:
         encoding="utf-8",
     )
 
-    report = validate_internal(args, dirs, SteamInfo(None, None, None, (), None), logger)
+    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False)
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert any("Preset manifest structure is invalid" in failure for failure in failures)
@@ -194,11 +191,11 @@ def test_validation_reports_directory_valued_json_path_without_crashing(tmp_path
     manifest_path = dirs.doomrunner_config / "preset-manifest.json"
     manifest_path.mkdir(parents=True)
 
-    report = validate_internal(
-        argparse.Namespace(dry_run=False),
+    report = validate_installation(
         dirs,
         SteamInfo(None, None, None, (), None),
         logging.getLogger("test"),
+        dry_run=False,
     )
 
     assert any(
@@ -213,11 +210,11 @@ def test_validation_reports_invalid_utf8_json_without_crashing(tmp_path: Path) -
     manifest_path.parent.mkdir(parents=True)
     manifest_path.write_bytes(b"\xff\xfe")
 
-    report = validate_internal(
-        argparse.Namespace(dry_run=False),
+    report = validate_installation(
         dirs,
         SteamInfo(None, None, None, (), None),
         logging.getLogger("test"),
+        dry_run=False,
     )
 
     assert any(
@@ -396,10 +393,9 @@ def test_non_deck_validation_accepts_user_display_settings_and_skips_steam_input
     assert any(item.level == "PASS" and "valid resolution settings" in item.message for item in report)
 
 
-def test_validation_accepts_a_generated_managed_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_validation_accepts_a_generated_managed_setup(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    args = argparse.Namespace(dry_run=False, skip_doomrunner_live_config=False)
 
     for directory in all_managed_dirs(dirs):
         directory.mkdir(parents=True, exist_ok=True)
@@ -424,7 +420,6 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path, monkeypatc
         dry_run=False,
         logger=logger,
     )
-    monkeypatch.setattr("doomdeck.cli.detect_steamos", lambda: (True, "SteamOS test fixture"))
     write_doomrunner_live_config(
         dirs,
         manifest,
@@ -433,7 +428,13 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path, monkeypatc
         process_detector=lambda _patterns: False,
     )
 
-    report = validate_internal(args, dirs, SteamInfo(None, None, None, (), None), logger)
+    report = validate_installation(
+        dirs,
+        SteamInfo(None, None, None, (), None),
+        logger,
+        dry_run=False,
+        steamos_detector=lambda: (True, "SteamOS test fixture"),
+    )
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert failures == []
@@ -445,7 +446,6 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path, monkeypatc
 def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    args = argparse.Namespace(dry_run=False, skip_doomrunner_live_config=False)
 
     for directory in all_managed_dirs(dirs):
         directory.mkdir(parents=True, exist_ok=True)
@@ -491,7 +491,7 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
         process_detector=lambda _patterns: False,
     )
 
-    report = validate_internal(args, dirs, SteamInfo(None, None, None, (), None), logger)
+    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False)
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert any(f"Preset Brutal Doom mod file reference: {dirs.brutal / 'brutal-doom.pk3'}" == failure for failure in failures)
@@ -535,11 +535,11 @@ def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path
         encoding="utf-8",
     )
 
-    report = validate_internal(
-        argparse.Namespace(dry_run=False, skip_doomrunner_live_config=False),
+    report = validate_installation(
         dirs,
         SteamInfo(None, None, None, (), None),
         logger,
+        dry_run=False,
     )
 
     quickload_items = [item for item in report if "quick load requires long press" in item.message]
@@ -564,11 +564,11 @@ def test_validation_rejects_duplicate_quickload_block_outside_switches_group(tmp
     unsafe_profile = text.replace('"Long_Press"', '"Full_Press"', 1)
     profile.write_text(valid_block + "\n" + unsafe_profile, encoding="utf-8")
 
-    report = validate_internal(
-        argparse.Namespace(dry_run=False, skip_doomrunner_live_config=False),
+    report = validate_installation(
         dirs,
         SteamInfo(None, None, None, (), None),
         logger,
+        dry_run=False,
     )
 
     quickload_items = [item for item in report if "quick load requires long press" in item.message]
