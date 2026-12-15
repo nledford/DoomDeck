@@ -41,6 +41,13 @@ def doomdeck_can_install_tools_and_brutal_doom(bdd_context: dict[str, Any]) -> N
     prepare_installable_tools(bdd_context)
 
 
+@given("the user has installed DoomDeck on a Steam Deck")
+def user_has_installed_doomdeck_on_deck(bdd_context: dict[str, Any]) -> None:
+    prepare_steam_library_with_doom(bdd_context)
+    prepare_installable_tools(bdd_context)
+    run_install(bdd_context)
+
+
 @when("the user runs DoomDeck install")
 def user_runs_doomdeck_install(bdd_context: dict[str, Any]) -> None:
     run_install(bdd_context)
