@@ -16,6 +16,7 @@ from unittest.mock import patch
 import pytest
 from terminal_support import (
     Terminal,
+    TerminalStream,
     line_starting_with,
     strip_styles,
     use_terminal,
@@ -272,6 +273,26 @@ def test_no_color_keeps_the_terminal_output_free_of_color(root: Path, monkeypatc
     assert not uses_color(output.stdout)
     assert not uses_color(output.stderr)
     assert strip_styles(output.stdout) == piped.stdout
+
+
+class ClosedTerminal(TerminalStream):
+    """A terminal whose reader has gone away, as when the user closes the window or the pager quits."""
+
+    def write(self, _text: str) -> int:
+        raise BrokenPipeError("terminal closed")
+
+
+def test_a_failed_terminal_log_write_is_reported_and_does_not_stop_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    use_terminal(monkeypatch)
+    monkeypatch.setattr(sys, "stderr", ClosedTerminal())
+    logger = cli.configure_console_logging(verbose=False)
+    report = io.StringIO()
+    monkeypatch.setattr(sys, "stderr", report)
+
+    logger.warning("first")
+    logger.warning("second")
+
+    assert report.getvalue().count("--- Logging error ---") == 2
 
 
 def test_log_file_stays_plain_when_the_console_is_a_terminal(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
