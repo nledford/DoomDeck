@@ -55,14 +55,6 @@ def test_windows_paths_use_backslashes(path: str, expected: str) -> None:
     assert proton_windows_path(path) == expected
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "proton_windows_path checks for a Windows drive before an absolute Linux path, so a Linux path whose "
-        "first directory is named ':' is returned as '\\:\\...' instead of 'Z:\\:\\...' "
-        "(src/doomdeck/domain/proton.py:11-12)"
-    ),
-)
 @pytest.mark.parametrize(
     ("path", "expected"),
     [
