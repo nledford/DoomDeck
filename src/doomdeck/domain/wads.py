@@ -5,6 +5,8 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
+from pydantic import ConfigDict, RootModel, model_validator
+
 from doomdeck.domain.games import GAMES
 
 IWAD_CANONICAL_NAMES = {
@@ -43,6 +45,29 @@ WAD_COPY_EXCLUDES = {
     "dosbox.wad",
     *(companion for game in GAMES for companion in game.companions),
 }
+
+
+class PwadDisplayNames(RootModel[dict[str, str]]):
+    """PWAD display names from wad-display-names.json or a preset manifest, keyed as the user wrote them.
+
+    Users write this file by hand, so reading it is lenient: the names sit under
+    `display_names` or at the top level, a name that is not text is used as text,
+    blank names are dropped, and anything that is not an object holds no names.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _collect_names(cls, value: object) -> dict[str, str]:
+        if not isinstance(value, Mapping):
+            return {}
+        names = value.get("display_names")
+        if names is None:
+            names = value
+        if not isinstance(names, Mapping):
+            return {}
+        return {str(key): text for key, name in names.items() if (text := str(name).strip())}
 
 
 def iwad_dest_name(iwad_lower_name: str) -> str:
