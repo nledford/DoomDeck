@@ -1,0 +1,53 @@
+"""Readers for the project's own configuration files, shared by the policy tests."""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+import yaml
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # pragma: no cover - Python 3.10 compatibility
+    import tomli as tomllib
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS_DIR = PROJECT_ROOT / ".github" / "workflows"
+
+
+def pyproject() -> dict[str, Any]:
+    with (PROJECT_ROOT / "pyproject.toml").open("rb") as file:
+        return tomllib.load(file)
+
+
+def workflow(name: str) -> dict[str, Any]:
+    """Parse a workflow with BaseLoader: every scalar stays a string and the `on` key stays `on`."""
+    text = (WORKFLOWS_DIR / name).read_text(encoding="utf-8")
+    return cast(dict[str, Any], yaml.load(text, Loader=yaml.BaseLoader))
+
+
+def workflow_names() -> list[str]:
+    return sorted(path.name for path in WORKFLOWS_DIR.glob("*.yml"))
+
+
+def justfile_recipes() -> dict[str, Any]:
+    """Return the Justfile's recipes as `just --dump --dump-format json` reports them."""
+    just = shutil.which("just")
+    if just is None:
+        pytest.skip("just is not installed; CI installs it, and locally see CONTRIBUTING.md")
+    dump = subprocess.run(
+        [just, "--dump", "--dump-format", "json"],
+        cwd=PROJECT_ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if dump.returncode != 0:
+        # just refuses to load a Justfile whose recipe depends on a missing recipe.
+        pytest.fail(f"just cannot load the Justfile:\n{dump.stderr}")
+    return cast(dict[str, Any], json.loads(dump.stdout)["recipes"])
