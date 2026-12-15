@@ -27,6 +27,7 @@ Options considered:
 ## Consequences
 
 - rich, markdown-it-py, mdurl, and pygments are runtime dependencies in `requirements-runtime.lock`, which `install.sh` installs with hashes.
+- `infrastructure/terminal.py` imports rich only after `terminal_console` finds a terminal, so a piped run does not pay the 10 to 25 ms that importing `rich.console` and `rich.progress` costs. A test runs a piped command under `-X importtime` and checks that no rich module loads.
 - `tests/test_terminal_output_behavior.py` holds the piped output of `install --dry-run`, `validate --dry-run`, and a download, captured before this change, as exact text. Terminal tests replace stdout and stderr with streams whose `isatty()` is true, and compare the output with its styles removed against the piped output.
 - A terminal that reports `isatty()` but cannot show ANSI styles, and does not set `TERM=dumb`, shows escape codes. Setting `NO_COLOR` removes the colors but keeps bold and dim styles; piping the output through `cat` removes all styling.
 - Errors that `main` prints (`ERROR:` and `UNEXPECTED ERROR:`) stay plain.

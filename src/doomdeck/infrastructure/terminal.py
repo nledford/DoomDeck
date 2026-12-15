@@ -3,26 +3,21 @@
 Everything here writes the same words as DoomDeck's plain output and only adds styles, so the
 text a reader sees on a terminal matches what a pipe or log file receives. Callers use plain
 output when `terminal_console` returns None.
+
+rich is imported only after `terminal_console` finds a terminal, so a piped run never loads it.
 """
 from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
-from typing import TextIO
-
-from rich.console import Console
-from rich.progress import (
-    BarColumn,
-    DownloadColumn,
-    Progress,
-    TaskID,
-    TextColumn,
-    TimeRemainingColumn,
-    TransferSpeedColumn,
-)
-from rich.text import Text
+from typing import TYPE_CHECKING, TextIO
 
 from doomdeck.domain.models import ValidationItem, ValidationLevel
+
+if TYPE_CHECKING:
+    from rich.console import Console
+    from rich.progress import TaskID
+    from rich.text import Text
 
 LOG_LEVEL_STYLES = {
     logging.DEBUG: "dim",
@@ -48,23 +43,32 @@ def terminal_console(stream: TextIO) -> Console | None:
     """
     if not stream.isatty():
         return None
+    from rich.console import Console
+
     console = Console(file=stream, markup=False, emoji=False, highlight=False, soft_wrap=True)
     if not console.is_terminal or console.is_dumb_terminal:
         return None
     return console
 
 
+def _styled(*parts: str | tuple[str, str]) -> Text:
+    """Join `parts`, each plain text or a `(text, style)` pair, into one line of rich text."""
+    from rich.text import Text
+
+    return Text.assemble(*parts)
+
+
 def _print_heading(console: Console, title: str) -> None:
     console.print()
-    console.print(Text(title, style="bold"))
-    console.print(Text("=" * len(title), style="dim"))
+    console.print(_styled((title, "bold")))
+    console.print(_styled(("=" * len(title), "dim")))
 
 
 def render_plan(console: Console, title: str, actions: Iterable[str]) -> None:
     """Print a plan as its title, an underline, and one `- action` line each."""
     _print_heading(console, title)
     for action in actions:
-        console.print(Text.assemble(("- ", "cyan"), action))
+        console.print(_styled(("- ", "cyan"), action))
     console.print()
 
 
@@ -72,7 +76,7 @@ def render_validation_report(console: Console, title: str, items: Iterable[Valid
     """Print a validation report with each `[LEVEL]` colored by its result."""
     _print_heading(console, title)
     for item in items:
-        console.print(Text.assemble((f"[{item.level.value}]", VALIDATION_LEVEL_STYLES[item.level]), " ", item.message))
+        console.print(_styled((f"[{item.level.value}]", VALIDATION_LEVEL_STYLES[item.level]), " ", item.message))
 
 
 class ConsoleLogHandler(logging.Handler):
@@ -83,8 +87,8 @@ class ConsoleLogHandler(logging.Handler):
         self.console = console
 
     def emit(self, record: logging.LogRecord) -> None:
-        label = Text(f"{record.levelname}:", style=LOG_LEVEL_STYLES.get(record.levelno, ""))
-        self.console.print(Text.assemble(label, " ", self.format(record)))
+        label = (f"{record.levelname}:", LOG_LEVEL_STYLES.get(record.levelno, ""))
+        self.console.print(_styled(label, " ", self.format(record)))
 
 
 class TerminalDownloadProgress:
@@ -93,6 +97,15 @@ class TerminalDownloadProgress:
     _task: TaskID
 
     def __init__(self, console: Console) -> None:
+        from rich.progress import (
+            BarColumn,
+            DownloadColumn,
+            Progress,
+            TextColumn,
+            TimeRemainingColumn,
+            TransferSpeedColumn,
+        )
+
         self._progress = Progress(
             TextColumn("{task.description}", markup=False),
             BarColumn(),
