@@ -6,6 +6,28 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.8 (2026-12-15)
+
+### Bug Fixes
+
+- Detect Doom Runner and Steam by the program a process runs
+  ([#76](https://github.com/nledford/DoomDeck/pull/76),
+  [`715ccf8`](https://github.com/nledford/DoomDeck/commit/715ccf8328da6ac1b643ecfe39409ad8ae8bb38f))
+
+### Testing
+
+- Add BDD scenarios for validate, backup, restore, clean, self-update, graphics, Steam Input and
+  reruns ([#75](https://github.com/nledford/DoomDeck/pull/75),
+  [`a2ee181`](https://github.com/nledford/DoomDeck/commit/a2ee18162af5de22d9fd023c894896113117e394))
+
+- Require process checks to match the program, not its arguments
+  ([#76](https://github.com/nledford/DoomDeck/pull/76),
+  [`715ccf8`](https://github.com/nledford/DoomDeck/commit/715ccf8328da6ac1b643ecfe39409ad8ae8bb38f))
+
+- Share install steps across BDD features ([#75](https://github.com/nledford/DoomDeck/pull/75),
+  [`a2ee181`](https://github.com/nledford/DoomDeck/commit/a2ee18162af5de22d9fd023c894896113117e394))
+
+
 ## v1.4.7 (2026-12-15)
 
 ### Bug Fixes
