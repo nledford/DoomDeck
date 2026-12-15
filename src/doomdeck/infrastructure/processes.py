@@ -53,6 +53,20 @@ def command_runs_program(argv: Sequence[str], programs: Iterable[str]) -> bool:
     return bool(names) and names[0] in {program.lower() for program in programs}
 
 
+def process_runs_program(comm: str, argv: Sequence[str], programs: Iterable[str]) -> bool:
+    """Tell whether a process runs one of the named programs, from its /proc comm and cmdline.
+
+    The comm is the kernel's name for the process: the executable's file name (at most 15
+    characters), or what the process set with prctl(PR_SET_NAME). It names the program even
+    when the process rewrites its command line, as Chromium-based programs such as Steam's
+    web helper do. Kernel threads and exited processes have no command line and never match.
+    """
+    if not argv:
+        return False
+    names = {program.lower() for program in programs}
+    return comm.strip().lower() in names or command_runs_program(argv, names)
+
+
 def is_process_running(programs: list[str]) -> bool:
     """Tell whether another process runs one of the named programs; False when processes cannot be listed."""
     try:
@@ -64,9 +78,10 @@ def is_process_running(programs: list[str]) -> bool:
         if not entry.name.isdigit() or entry.name == this_pid:
             continue
         try:
-            raw = (entry / "cmdline").read_bytes()
-        except OSError:  # The process exited or its command line is not readable.
+            argv = parse_cmdline((entry / "cmdline").read_bytes())
+            comm = (entry / "comm").read_text(encoding="utf-8", errors="replace")
+        except OSError:  # The process exited or its details are not readable.
             continue
-        if command_runs_program(parse_cmdline(raw), programs):
+        if process_runs_program(comm, argv, programs):
             return True
     return False
