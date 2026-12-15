@@ -22,8 +22,10 @@ class _Brace(Enum):
 
 _Token: TypeAlias = str | _Brace
 
-# Steam reads and writes its text VDF files in KeyValues escape mode: it doubles backslashes in the
-# paths it writes, and Valve's tier1 reader in that mode translates the C escapes below (CUtlBuffer's
+# Steam writes config.vdf, libraryfolders.vdf and app manifests in KeyValues escape mode (it doubles
+# backslashes in paths; no public sample settles localconfig.vdf or Steam Input configsets, which
+# Steam never writes escapes into in practice). Valve's tier1 reader in that mode translates the C
+# escapes below (CUtlBuffer's
 # GetCStringCharConversion in source-sdk-2013 src/tier1/utlbuffer.cpp). An escaped backslash, quote,
 # question mark or apostrophe loads as that character. Valve's reader turns any other escape into a
 # NUL that truncates the string; this parser keeps the escaped character instead, as SteamKit2 does.
