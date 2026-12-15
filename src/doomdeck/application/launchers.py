@@ -92,8 +92,19 @@ exit 2
 
 
 def write_preset_manifest(dirs: Dirs, manifest: PresetManifest, workspace: Workspace, logger: logging.Logger) -> None:
+    """Write the manifest, leaving the file alone when only `generated_at` would change."""
     manifest_path = dirs.doomrunner_config / "preset-manifest.json"
-    workspace.write_text(manifest_path, json.dumps(manifest.model_dump(mode="json"), indent=2) + "\n")
+    previous = read_existing_preset_manifest(dirs)
+    if previous is not None:
+        unchanged = _preset_manifest_text(manifest.model_copy(update={"generated_at": previous.generated_at}))
+        if manifest_path.read_text(encoding="utf-8") == unchanged:
+            logger.info("Preset manifest already current: %s", manifest_path)
+            return
+    workspace.write_text(manifest_path, _preset_manifest_text(manifest))
+
+
+def _preset_manifest_text(manifest: PresetManifest) -> str:
+    return json.dumps(manifest.model_dump(mode="json"), indent=2) + "\n"
 
 
 def read_existing_preset_manifest(dirs: Dirs) -> PresetManifest | None:
