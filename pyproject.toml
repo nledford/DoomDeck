@@ -105,6 +105,7 @@ pytest_add_cli_args = ["-o", "tmp_path_retention_policy=failed"]
 also_copy = [
     ".github/",
     "features/",
+    "docs/",
     "AGENTS.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
