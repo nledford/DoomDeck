@@ -7,14 +7,28 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from fakes import FakeDownloader, FakeModDBSource, FakeReleaseSource
+from fakes import (
+    TEST_LOGGER,
+    FakeDownloader,
+    FakeModDBSource,
+    FakeReleaseSource,
+    dry_run_workspace,
+    file_workspace,
+)
 
 from doomdeck import cli
+from doomdeck.application.install import run_install_wads
 from doomdeck.application.mod_resolution import UpstreamSources
+from doomdeck.application.steam_discovery import (
+    SteamDiscoverySettings,
+    discover_steam_user,
+)
 from doomdeck.domain.downloads import ModDBDownload
 from doomdeck.domain.graphics import HardwareInfo
+from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.paths import build_dirs
 from doomdeck.infrastructure.binary_vdf import BinaryVDF
+from doomdeck.infrastructure.steam_library import VdfSteamLibrary
 from doomdeck.infrastructure.steam_shortcuts import empty_shortcuts_root
 
 STEAM_USER_ID = "123"
@@ -29,6 +43,20 @@ def _new_maps_archive() -> bytes:
     return buffer.getvalue()
 
 
+def _sources(*, dry_run: bool = False) -> UpstreamSources:
+    return UpstreamSources(
+        downloader=FakeDownloader({NEW_MAPS_MIRROR_URL: _new_maps_archive()}, dry_run=dry_run),
+        releases=FakeReleaseSource(),
+        moddb=FakeModDBSource(
+            wads={
+                NEW_MAPS_PAGE_URL: ModDBDownload(
+                    "New Maps", NEW_MAPS_PAGE_URL, "new-maps.zip", NEW_MAPS_MIRROR_URL, "", ""
+                )
+            }
+        ),
+    )
+
+
 @pytest.fixture
 def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     """Run a full install against a temporary Steam root and return (managed root, Steam root)."""
@@ -39,17 +67,7 @@ def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pa
     monkeypatch.setenv("XDG_DATA_HOME", str(home / ".local" / "share"))
     monkeypatch.setattr("doomdeck.application.graphics.detect_hardware", lambda: HardwareInfo())
     monkeypatch.setattr(cli, "detect_steamos", lambda: (True, "SteamOS test fixture"))
-    sources = UpstreamSources(
-        downloader=FakeDownloader({NEW_MAPS_MIRROR_URL: _new_maps_archive()}),
-        releases=FakeReleaseSource(),
-        moddb=FakeModDBSource(
-            wads={
-                NEW_MAPS_PAGE_URL: ModDBDownload(
-                    "New Maps", NEW_MAPS_PAGE_URL, "new-maps.zip", NEW_MAPS_MIRROR_URL, "", ""
-                )
-            }
-        ),
-    )
+    sources = _sources()
     monkeypatch.setattr(cli, "build_upstream_sources", lambda *_args: sources)
 
     root = tmp_path / "Doom"
@@ -108,3 +126,30 @@ def test_install_wads_lists_new_map_pack_in_proton_options_and_setup_guide(insta
     assert any(path.endswith("NEWMAPS.WAD") for path in _map_pack_paths(proton_options))
     setup_guide = (build_dirs(root).docs / "DOOM_RUNNER_SETUP.md").read_text(encoding="utf-8")
     assert "NEWMAPS.WAD" in setup_guide
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_install_wads_refuses_to_rewrite_proton_options_while_doomrunner_runs(
+    installed: tuple[Path, Path], dry_run: bool
+) -> None:
+    root, steam_root = installed
+    dirs = build_dirs(root)
+    proton_options = _proton_options(steam_root)
+    before = proton_options.read_bytes()
+    workspace = (dry_run_workspace if dry_run else file_workspace)(dirs.backups)
+
+    with pytest.raises(DoomDeckError, match="Doom Runner appears to be running"):
+        run_install_wads(
+            dirs,
+            [NEW_MAPS_PAGE_URL],
+            workspace,
+            TEST_LOGGER,
+            sources=_sources(dry_run=dry_run),
+            steam=discover_steam_user(SteamDiscoverySettings(str(steam_root), STEAM_USER_ID), TEST_LOGGER),
+            steam_library=VdfSteamLibrary(),
+            dry_run=dry_run,
+            force_download=False,
+            process_detector=lambda _patterns: True,
+        )
+
+    assert proton_options.read_bytes() == before
