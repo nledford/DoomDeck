@@ -1,0 +1,67 @@
+{
+  "url": "https://api.github.com/repos/Youda008/DoomRunner/releases/1000001",
+  "html_url": "https://github.com/Youda008/DoomRunner/releases/tag/v1.9.2",
+  "id": 1000001,
+  "tag_name": "v1.9.2",
+  "target_commitish": "master",
+  "name": "Doom Runner 1.9.2",
+  "draft": false,
+  "prerelease": false,
+  "created_at": "2026-02-01T12:00:00Z",
+  "published_at": "2026-02-01T12:30:00Z",
+  "assets": [
+    {
+      "id": 2000001,
+      "name": "DoomRunner-1.9.2-Linux-x86_64.AppImage",
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 31457280,
+      "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "download_count": 10,
+      "browser_download_url": "https://github.com/Youda008/DoomRunner/releases/download/v1.9.2/DoomRunner-1.9.2-Linux-x86_64.AppImage"
+    },
+    {
+      "id": 2000002,
+      "name": "DoomRunner-1.9.2-Linux-legacy_x86_64.AppImage",
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 30408704,
+      "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "download_count": 3,
+      "browser_download_url": "https://github.com/Youda008/DoomRunner/releases/download/v1.9.2/DoomRunner-1.9.2-Linux-legacy_x86_64.AppImage"
+    },
+    {
+      "id": 2000003,
+      "name": "DoomRunner-1.9.2-Windows-recent_x86_64.zip",
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 15728640,
+      "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "download_count": 25,
+      "browser_download_url": "https://github.com/Youda008/DoomRunner/releases/download/v1.9.2/DoomRunner-1.9.2-Windows-recent_x86_64.zip"
+    },
+    {
+      "id": 2000004,
+      "name": "DoomRunner-1.9.2-Windows-legacy_i386.zip",
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 14680064,
+      "digest": null,
+      "download_count": 2,
+      "browser_download_url": "https://github.com/Youda008/DoomRunner/releases/download/v1.9.2/DoomRunner-1.9.2-Windows-legacy_i386.zip"
+    },
+    {
+      "id": 2000005,
+      "name": "DoomRunner-1.9.2-macOS-arm64.dmg",
+      "content_type": "application/x-apple-diskimage",
+      "state": "uploaded",
+      "size": 20971520,
+      "digest": null,
+      "download_count": 1,
+      "browser_download_url": "https://github.com/Youda008/DoomRunner/releases/download/v1.9.2/DoomRunner-1.9.2-macOS-arm64.dmg"
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/Youda008/DoomRunner/tarball/v1.9.2",
+  "zipball_url": "https://api.github.com/repos/Youda008/DoomRunner/zipball/v1.9.2",
+  "body": "Synthetic release notes used as a parser fixture."
+}

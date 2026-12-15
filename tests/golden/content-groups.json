@@ -1,0 +1,167 @@
+{
+  "schema": "doom-deck-setup/content-groups/v1",
+  "root": "/DOOMDECK_ROOT",
+  "content_groups": {
+    "presets": [
+      {
+        "id": "brutal-doom-forks",
+        "display_name": "Brutal Doom forks",
+        "sort_order": 10,
+        "items": [
+          {
+            "id": "preset:brutal-doom",
+            "display_name": "Brutal Doom",
+            "kind": "preset",
+            "path": "/DOOMDECK_ROOT/launchers/Brutal_Doom.sh",
+            "selectable": true,
+            "metadata": {
+              "category": "Brutal Doom",
+              "engine": "UZDoom"
+            }
+          },
+          {
+            "id": "preset:project-brutality",
+            "display_name": "Project Brutality",
+            "kind": "preset",
+            "path": "/DOOMDECK_ROOT/launchers/Project_Brutality.sh",
+            "selectable": true,
+            "metadata": {
+              "category": "Project Brutality",
+              "engine": "UZDoom"
+            }
+          }
+        ]
+      },
+      {
+        "id": "other",
+        "display_name": "Other",
+        "sort_order": 10000,
+        "items": [
+          {
+            "id": "preset:freedoom-phase-1",
+            "display_name": "Freedoom: Phase 1",
+            "kind": "preset",
+            "path": "/DOOMDECK_ROOT/launchers/freedoom1.sh",
+            "selectable": true,
+            "metadata": {
+              "category": "Freedoom: Phase 1",
+              "engine": "UZDoom"
+            }
+          },
+          {
+            "id": "preset:uzdoom",
+            "display_name": "UZDoom",
+            "kind": "preset",
+            "path": "/DOOMDECK_ROOT/launchers/UZDoom.sh",
+            "selectable": true,
+            "metadata": {
+              "category": "UZDoom",
+              "engine": "UZDoom"
+            }
+          },
+          {
+            "id": "preset:vanilla-doom",
+            "display_name": "Vanilla Doom",
+            "kind": "preset",
+            "path": "/DOOMDECK_ROOT/launchers/Vanilla_Doom.sh",
+            "selectable": true,
+            "metadata": {
+              "category": "Vanilla",
+              "engine": "UZDoom"
+            }
+          }
+        ]
+      }
+    ],
+    "map_packs": [
+      {
+        "id": "master-levels",
+        "display_name": "Master Levels",
+        "sort_order": 40,
+        "items": [
+          {
+            "id": "map_pack:pwads-masterlevels-attack-wad",
+            "display_name": "ATTACK",
+            "kind": "map_pack",
+            "path": "/DOOMDECK_ROOT/pwads/MasterLevels/ATTACK.WAD",
+            "selectable": true
+          }
+        ]
+      },
+      {
+        "id": "map-packs",
+        "display_name": "map packs",
+        "sort_order": 50,
+        "items": [
+          {
+            "id": "map_pack:pwads-sigil-wad",
+            "display_name": "SIGIL",
+            "kind": "map_pack",
+            "path": "/DOOMDECK_ROOT/pwads/SIGIL.WAD",
+            "selectable": true
+          }
+        ]
+      },
+      {
+        "id": "other",
+        "display_name": "Other",
+        "sort_order": 10000,
+        "items": [
+          {
+            "id": "map_pack:pwads-custom-map-wad",
+            "display_name": "Custom Map",
+            "kind": "map_pack",
+            "path": "/DOOMDECK_ROOT/pwads/custom_map.wad",
+            "selectable": true
+          }
+        ]
+      }
+    ],
+    "mods": [
+      {
+        "id": "brutal-doom-forks",
+        "display_name": "Brutal Doom forks",
+        "sort_order": 10,
+        "items": [
+          {
+            "id": "mod:mods-brutal-doom-brutal-doom-pk3",
+            "display_name": "brutal-doom",
+            "kind": "mod",
+            "path": "/DOOMDECK_ROOT/mods/brutal-doom/brutal-doom.pk3",
+            "selectable": true
+          },
+          {
+            "id": "mod:mods-project-brutality-project-brutality-pk3",
+            "display_name": "project-brutality",
+            "kind": "mod",
+            "path": "/DOOMDECK_ROOT/mods/project-brutality/project-brutality.pk3",
+            "selectable": true,
+            "metadata": {
+              "generated_at": "2026-06-12T12:00:00",
+              "installed": "/DOOMDECK_ROOT/mods/project-brutality/project-brutality.pk3",
+              "name": "Project Brutality",
+              "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+              "source_tag": "0123456789abcdef",
+              "source_type": "github",
+              "source_url": "https://github.com/pa1nki113r/Project_Brutality/archive/0123456789abcdef.zip"
+            }
+          }
+        ]
+      },
+      {
+        "id": "visors",
+        "display_name": "visors",
+        "sort_order": 80,
+        "items": [
+          {
+            "id": "mod:mods-hud-simple-hud-pk3",
+            "display_name": "simple-hud",
+            "kind": "mod",
+            "path": "/DOOMDECK_ROOT/mods/hud/simple-hud.pk3",
+            "selectable": true
+          }
+        ]
+      }
+    ]
+  }
+}
