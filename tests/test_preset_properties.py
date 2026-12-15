@@ -55,6 +55,7 @@ PRESETS = st.builds(
 )
 MANIFESTS = st.builds(
     PresetManifest,
+    schema=st.just(PRESET_MANIFEST_SCHEMA),
     generated_at=REQUIRED_TEXT,
     root=PATHS,
     engine=ENGINES,
@@ -64,21 +65,25 @@ MANIFESTS = st.builds(
     presets=st.lists(PRESETS, max_size=3).map(tuple),
     # An empty warning is read back as the default warning.
     warning=st.text(TEXT_CHARS, min_size=1, max_size=20),
-    content_groups=st.none() | st.dictionaries(ANY_TEXT, JSON_VALUES, max_size=3),
     pwad_display_names=st.none() | st.dictionaries(ANY_TEXT, JSON_VALUES, max_size=3),
     wad_display_names=st.none() | st.dictionaries(ANY_TEXT, JSON_VALUES, max_size=3),
+).flatmap(
+    # A written manifest omits content_groups rather than holding null, so None is set without validation.
+    lambda manifest: (st.none() | st.dictionaries(ANY_TEXT, JSON_VALUES, max_size=3)).map(
+        lambda content_groups: manifest.model_copy(update={"content_groups": content_groups})
+    )
 )
 
 
 @given(MANIFESTS)
 def test_preset_manifest_round_trips_through_json(manifest: PresetManifest) -> None:
-    text = json.dumps(manifest.as_json_object())
+    text = json.dumps(manifest.model_dump(mode="json"))
 
-    assert PresetManifest.from_json_object(json.loads(text)) == manifest
+    assert PresetManifest.model_validate(json.loads(text)) == manifest
 
 
 def test_manifest_path_with_whitespace_components_round_trips() -> None:
-    manifest = PresetManifest.from_json_object(
+    manifest = PresetManifest.model_validate(
         {
             "schema": PRESET_MANIFEST_SCHEMA,
             "generated_at": "2026-01-01T00:00:00Z",
@@ -98,4 +103,4 @@ def test_manifest_path_with_whitespace_components_round_trips() -> None:
     )
 
     assert manifest.pwad_directory == Path("/doom/maps / / ")
-    assert PresetManifest.from_json_object(manifest.as_json_object()) == manifest
+    assert PresetManifest.model_validate(manifest.model_dump(mode="json")) == manifest

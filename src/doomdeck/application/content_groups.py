@@ -7,13 +7,17 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import cast
 
+from doomdeck.application.managed_mods import read_managed_mod_metadata
 from doomdeck.domain.content import ContentGroup, ContentItem
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
 from doomdeck.domain.presets import PresetManifest
-from doomdeck.domain.wads import PWAD_DISPLAY_NAME_OVERRIDES_FILE, pwad_display_name
+from doomdeck.domain.wads import (
+    PWAD_DISPLAY_NAME_OVERRIDES_FILE,
+    PwadDisplayNames,
+    pwad_display_name,
+)
 
 CONTENT_GROUP_SCHEMA = "doom-deck-setup/content-groups/v1"
 CONTENT_SUFFIXES = {".pk3", ".wad", ".zip"}
@@ -222,49 +226,31 @@ def _mod_items(dirs: Dirs) -> list[ContentItem]:
 def _managed_mod_metadata_by_path(dirs: Dirs) -> dict[Path, dict[str, str]]:
     metadata: dict[Path, dict[str, str]] = {}
     for mod, directory in [(BRUTAL_DOOM_MOD, dirs.brutal), (PROJECT_BRUTALITY_MOD, dirs.project_brutality)]:
-        metadata_path = mod.metadata_path(directory)
-        if not metadata_path.exists():
+        document = read_managed_mod_metadata(mod.metadata_path(directory))
+        if document is None:
             continue
-        try:
-            raw = json.loads(metadata_path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            continue
-        if not isinstance(raw, dict):
-            continue
-        installed = Path(str(raw.get("installed", mod.alias_path(directory))))
-        metadata[installed] = {str(key): str(value) for key, value in raw.items() if isinstance(value, str)}
+        installed = mod.alias_path(directory) if document.installed is None else Path(document.installed)
+        metadata[installed] = dict(document.root)
     return metadata
 
 
 def _pwad_display_name_overrides(dirs: Dirs, manifest: PresetManifest | None) -> dict[str, str]:
+    """Merge display names from the manifest's PWAD then WAD names, then the user's overrides file; later sources win."""
+    sources: list[object] = [] if manifest is None else [manifest.pwad_display_names, manifest.wad_display_names]
+    sources.append(_read_overrides_file(dirs.doomrunner_config / PWAD_DISPLAY_NAME_OVERRIDES_FILE))
     overrides: dict[str, str] = {}
-    if manifest is not None:
-        overrides.update(_display_name_mapping(manifest.pwad_display_names))
-        overrides.update(_display_name_mapping(manifest.wad_display_names))
-    overrides.update(_display_name_mapping(_read_json_object(dirs.doomrunner_config / PWAD_DISPLAY_NAME_OVERRIDES_FILE)))
+    for source in sources:
+        overrides.update(PwadDisplayNames.model_validate(source).root)
     return overrides
 
 
-def _read_json_object(path: Path) -> Mapping[str, object]:
+def _read_overrides_file(path: Path) -> object:
     if not path.exists():
-        return {}
+        return None
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
-        return {}
-    return raw if isinstance(raw, dict) else {}
-
-
-def _display_name_mapping(value: object) -> dict[str, str]:
-    if not isinstance(value, dict):
-        return {}
-    value_mapping = cast(Mapping[str, object], value)
-    source: object = value_mapping.get("display_names")
-    if source is None:
-        source = value_mapping
-    if not isinstance(source, dict):
-        return {}
-    return {str(key): str(display_name).strip() for key, display_name in source.items() if str(display_name).strip()}
+        return None
 
 
 def _match_rules(kind: str, values: Iterable[str]) -> str:

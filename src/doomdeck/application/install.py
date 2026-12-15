@@ -16,7 +16,6 @@ from doomdeck.application.doomrunner import (
 )
 from doomdeck.application.graphics import (
     GraphicsRequest,
-    GraphicsState,
     graphics_apply_fields,
     graphics_plan,
     graphics_state_json,
@@ -52,6 +51,7 @@ from doomdeck.application.validation import SteamOSDetector, validate_installati
 from doomdeck.application.wads import import_game_sources
 from doomdeck.application.windows_apps import install_windows_app_from_github
 from doomdeck.domain.device import DeviceProfile
+from doomdeck.domain.graphics import GraphicsState
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo, ValidationItem
 from doomdeck.domain.mods import (
     BRUTAL_DOOM_MOD,

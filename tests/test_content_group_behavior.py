@@ -20,7 +20,12 @@ from doomdeck.application.launchers import (
 from doomdeck.application.presets import build_preset_manifest
 from doomdeck.domain.content import ContentGroup, ContentItem
 from doomdeck.domain.paths import build_dirs
-from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
+from doomdeck.domain.presets import (
+    PRESET_MANIFEST_SCHEMA,
+    EngineSpec,
+    Preset,
+    PresetManifest,
+)
 
 
 def group_names(groups):
@@ -43,6 +48,7 @@ def test_grouping_known_related_content_by_metadata_and_paths(tmp_path) -> None:
     grouped = build_installed_content_groups(
         dirs,
         PresetManifest(
+            schema=PRESET_MANIFEST_SCHEMA,
             generated_at="2026-06-12T12:00:00",
             root=dirs.root,
             engine=EngineSpec(
@@ -336,7 +342,7 @@ def test_preset_manifest_keeps_existing_presets_and_adds_separate_groups(tmp_pat
     dirs.brutal.mkdir(parents=True)
     (dirs.brutal / "brutal-doom.pk3").write_bytes(b"brutal")
 
-    manifest = json.loads(json.dumps(build_preset_manifest(dirs, None, None, FakeClock()).as_json_object()))
+    manifest = json.loads(json.dumps(build_preset_manifest(dirs, None, None, FakeClock()).model_dump(mode="json")))
 
     presets = {preset["name"]: preset for preset in manifest["presets"]}
     assert presets["Brutal Doom"]["files"] == [str(dirs.brutal / "brutal-doom.pk3")]
@@ -386,7 +392,7 @@ def test_existing_manifest_display_names_survive_content_group_refresh(tmp_path)
     (dirs.iwads / "DOOM2.WAD").write_bytes(b"iwad")
     dirs.pwads.mkdir(parents=True)
     (dirs.pwads / "custom_map.wad").write_bytes(b"wad")
-    manifest_data = build_preset_manifest(dirs, None, None, FakeClock()).as_json_object()
+    manifest_data = build_preset_manifest(dirs, None, None, FakeClock()).model_dump(mode="json")
     manifest_data["pwad_display_names"] = {"custom_map.wad": "My Custom Map"}
     dirs.doomrunner_config.mkdir(parents=True)
     (dirs.doomrunner_config / "preset-manifest.json").write_text(json.dumps(manifest_data), encoding="utf-8")
@@ -397,7 +403,7 @@ def test_existing_manifest_display_names_survive_content_group_refresh(tmp_path)
 
     items = [item for group in content_groups["map_packs"] for item in cast(list[dict[str, object]], group["items"])]
     assert [item["display_name"] for item in items] == ["My Custom Map"]
-    assert manifest.with_content_groups(content_groups).as_json_object()["pwad_display_names"] == {"custom_map.wad": "My Custom Map"}
+    assert manifest.with_content_groups(content_groups).model_dump(mode="json")["pwad_display_names"] == {"custom_map.wad": "My Custom Map"}
 
 
 def test_unreadable_existing_manifest_is_treated_as_missing(tmp_path) -> None:

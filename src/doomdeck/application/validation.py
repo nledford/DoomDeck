@@ -34,7 +34,7 @@ from doomdeck.application.validation_steam import (
     validate_steam_input_profile,
 )
 from doomdeck.application.validation_uzdoom import validate_uzdoom_configs
-from doomdeck.domain.device import DeviceProfile
+from doomdeck.domain.device import DeviceProfile, DeviceProfileDocument
 from doomdeck.domain.models import (
     Dirs,
     DoomDeckError,
@@ -42,6 +42,7 @@ from doomdeck.domain.models import (
     ValidationItem,
     ValidationLevel,
 )
+from doomdeck.domain.schemas import validate_document
 from doomdeck.infrastructure.processes import run_command
 
 __all__ = [
@@ -122,12 +123,9 @@ def validate_installation(
 def _load_device_profile(path: Path) -> DeviceProfile:
     if not path.exists():
         return DeviceProfile(mode="deck", evidence="legacy installation")
+    context = f"Invalid device profile: {path}"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        mode = data["mode"]
-        evidence = data["evidence"]
-        if mode not in {"deck", "handheld", "desktop", "unknown"} or not isinstance(evidence, str):
-            raise ValueError("invalid device profile")
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise DoomDeckError(f"Invalid device profile: {path}: {exc}") from exc
-    return DeviceProfile(mode=mode, evidence=evidence)
+    except (OSError, ValueError) as exc:
+        raise DoomDeckError(f"{context}: {exc}") from exc
+    return validate_document(DeviceProfileDocument, data, context).to_profile()

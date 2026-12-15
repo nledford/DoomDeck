@@ -14,7 +14,7 @@ from doomdeck.application.doomrunner import doomrunner_options_paths
 from doomdeck.application.ports import Clock, Workspace
 from doomdeck.application.presets import build_preset_manifest
 from doomdeck.domain.models import Dirs, DoomDeckError
-from doomdeck.domain.presets import PresetManifest
+from doomdeck.domain.presets import PresetManifest, parse_preset_manifest
 
 
 def shell_quote(value: str) -> str:
@@ -93,7 +93,7 @@ exit 2
 
 def write_preset_manifest(dirs: Dirs, manifest: PresetManifest, workspace: Workspace, logger: logging.Logger) -> None:
     manifest_path = dirs.doomrunner_config / "preset-manifest.json"
-    workspace.write_text(manifest_path, json.dumps(manifest.as_json_object(), indent=2) + "\n")
+    workspace.write_text(manifest_path, json.dumps(manifest.model_dump(mode="json"), indent=2) + "\n")
 
 
 def read_existing_preset_manifest(dirs: Dirs) -> PresetManifest | None:
@@ -101,7 +101,7 @@ def read_existing_preset_manifest(dirs: Dirs) -> PresetManifest | None:
     if not manifest_path.exists():
         return None
     try:
-        return PresetManifest.from_json_object(json.loads(manifest_path.read_text(encoding="utf-8")))
+        return parse_preset_manifest(json.loads(manifest_path.read_text(encoding="utf-8")))
     except (json.JSONDecodeError, OSError, DoomDeckError):
         return None
 

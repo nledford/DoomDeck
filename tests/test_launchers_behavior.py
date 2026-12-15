@@ -15,8 +15,8 @@ def test_generated_launchers_point_to_single_doomrunner_shortcut(tmp_path) -> No
 
     manifest = write_launchers_and_manifest(dirs, None, None, file_workspace(dirs.backups), logging.getLogger("test"), clock=FakeClock())
 
-    assert all("steam_shortcut_name" not in preset.as_json_object() for preset in manifest.presets)
-    assert all("launch_options" not in preset.as_json_object() for preset in manifest.presets)
+    assert all("steam_shortcut_name" not in preset.model_dump(mode="json") for preset in manifest.presets)
+    assert all("launch_options" not in preset.model_dump(mode="json") for preset in manifest.presets)
     launcher = (dirs.launchers / "Vanilla_Doom.sh").read_text(encoding="utf-8")
     assert "Open the Steam shortcut 'Doom Runner'" in launcher
     assert "DoomDeck - Vanilla Doom" not in launcher

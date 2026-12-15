@@ -112,7 +112,7 @@ def test_preset_manifest_uses_managed_mod_identities(tmp_path) -> None:
     assert presets["Brutal Doom"].autoexec == dirs.uzdoom_config / "brutal" / "autoexec.cfg"
     assert presets["Project Brutality"].files == (dirs.project_brutality / "project-brutality.pk3",)
     assert presets["Project Brutality"].autoexec == dirs.uzdoom_config / "project-brutality" / "autoexec.cfg"
-    assert manifest.as_json_object()["schema"] == "doom-deck-setup/preset-manifest/v1"
+    assert manifest.model_dump(mode="json")["schema"] == "doom-deck-setup/preset-manifest/v1"
 
 
 MODDB_SOURCE_VALUES = {

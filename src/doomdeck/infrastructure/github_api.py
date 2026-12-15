@@ -4,13 +4,13 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
 from doomdeck.domain.downloads import GITHUB_API_HOSTS, DownloadPolicy
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.schemas import validate_document
 from doomdeck.infrastructure.downloads import ValidatingRedirectHandler
 
 PYDANTIC_MODEL_CONFIG = ConfigDict(frozen=True, extra="ignore")
@@ -75,40 +75,13 @@ def request_github_json(url: str, user_agent: str) -> Any:
         raise DoomDeckError(f"Could not read GitHub metadata from {url}: {exc}") from exc
 
 
-def _format_pydantic_errors(error: ValidationError) -> str:
-    formatted: list[str] = []
-    for issue in error.errors():
-        location = ".".join(str(part) for part in issue["loc"])
-        message = str(issue["msg"])
-        formatted.append(f"{location}: {message}" if location else message)
-    return "; ".join(formatted)
-
-
 def validate_github_release_payload(payload: Any, repo: str) -> GitHubReleasePayload:
-    if not isinstance(payload, Mapping):
-        raise DoomDeckError(f"Could not understand GitHub release metadata for {repo}: input should be an object")
-    try:
-        return GitHubReleasePayload.model_validate(payload)
-    except ValidationError as exc:
-        detail = _format_pydantic_errors(exc)
-        raise DoomDeckError(f"Could not understand GitHub release metadata for {repo}: {detail}") from exc
+    return validate_document(GitHubReleasePayload, payload, f"Could not understand GitHub release metadata for {repo}")
 
 
 def validate_github_commit_payload(payload: Any, repo: str) -> GitHubCommitPayload:
-    if not isinstance(payload, Mapping):
-        raise DoomDeckError(f"Could not understand GitHub commit metadata for {repo}: input should be an object")
-    try:
-        return GitHubCommitPayload.model_validate(payload)
-    except ValidationError as exc:
-        detail = _format_pydantic_errors(exc)
-        raise DoomDeckError(f"Could not understand GitHub commit metadata for {repo}: {detail}") from exc
+    return validate_document(GitHubCommitPayload, payload, f"Could not understand GitHub commit metadata for {repo}")
 
 
 def validate_github_repository_payload(payload: Any, repo: str) -> GitHubRepositoryPayload:
-    if not isinstance(payload, Mapping):
-        raise DoomDeckError(f"Could not understand GitHub repository metadata for {repo}: input should be an object")
-    try:
-        return GitHubRepositoryPayload.model_validate(payload)
-    except ValidationError as exc:
-        detail = _format_pydantic_errors(exc)
-        raise DoomDeckError(f"Could not understand GitHub repository metadata for {repo}: {detail}") from exc
+    return validate_document(GitHubRepositoryPayload, payload, f"Could not understand GitHub repository metadata for {repo}")

@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
+
+from pydantic import ConfigDict, RootModel, StrictStr
 
 
 @dataclasses.dataclass(frozen=True)
@@ -94,6 +96,31 @@ class InstalledModMetadata:
         if self.payload_member:
             metadata["payload_member"] = self.payload_member
         return metadata
+
+
+class ManagedModMetadataDocument(RootModel[dict[str, StrictStr]]):
+    """A managed mod metadata file as InstalledModMetadata writes it: a JSON object of text values.
+
+    Keys stay in file order so a metadata refresh rewrites the file without reordering it.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    @property
+    def installed(self) -> str | None:
+        return self.root.get("installed")
+
+    @property
+    def source_sha256(self) -> str | None:
+        return self.root.get("source_sha256")
+
+    @property
+    def installed_sha256(self) -> str | None:
+        return self.root.get("installed_sha256")
+
+    def matches(self, expected: Mapping[str, str], keys: Iterable[str]) -> bool:
+        """Whether every key in `keys` holds the same value here as in `expected`, an absent key counting as empty."""
+        return all(self.root.get(key, "") == expected.get(key, "") for key in keys)
 
 
 BRUTAL_DOOM_MODDB_URL = "https://www.moddb.com/mods/brutal-doom"

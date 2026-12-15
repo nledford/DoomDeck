@@ -9,7 +9,12 @@ from doomdeck.application.wads import find_managed_iwad
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
-from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
+from doomdeck.domain.presets import (
+    PRESET_MANIFEST_SCHEMA,
+    EngineSpec,
+    Preset,
+    PresetManifest,
+)
 from doomdeck.domain.wads import DEFAULT_PRESET_IWADS
 
 
@@ -112,6 +117,7 @@ def build_preset_manifest(
             )
         )
     manifest = PresetManifest(
+        schema=PRESET_MANIFEST_SCHEMA,
         generated_at=clock.now().isoformat(timespec="seconds"),
         root=dirs.root,
         engine=EngineSpec(
