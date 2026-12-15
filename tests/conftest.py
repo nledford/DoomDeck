@@ -54,29 +54,27 @@ class Goldens:
         self.update = update
 
     def check_text(self, name: str, actual: str) -> None:
-        expected = self._expected(name, actual.encode("utf-8"))
-        if expected is None:
-            return
-        expected_text = expected.decode("utf-8")
+        expected_text = self._expected(name, actual.encode("utf-8")).decode("utf-8")
         if actual != expected_text:
             pytest.fail(self._mismatch(name, _unified_diff(name, expected_text, actual)), pytrace=False)
 
     def check_bytes(self, name: str, actual: bytes, describe: Callable[[bytes], str] = hex_dump) -> None:
         """Compare bytes; on a mismatch show a diff of `describe` output, or of a hex dump if that matches."""
         expected = self._expected(name, actual)
-        if expected is None or actual == expected:
+        if actual == expected:
             return
         diff = _unified_diff(name, describe(expected), describe(actual))
         if not diff:
             diff = _unified_diff(name, hex_dump(expected), hex_dump(actual))
         pytest.fail(self._mismatch(name, diff), pytrace=False)
 
-    def _expected(self, name: str, actual: bytes) -> bytes | None:
+    def _expected(self, name: str, actual: bytes) -> bytes:
         path = GOLDEN_DIR / name
         if self.update:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(actual)
-            return None
+            # A rewrite compares nothing, so it must not report a pass.
+            pytest.skip(f"rewrote tests/golden/{name}")
         if not path.exists():
             pytest.fail(f"Missing golden file tests/golden/{name}; create it with `pytest --update-goldens`.", pytrace=False)
         return path.read_bytes()
