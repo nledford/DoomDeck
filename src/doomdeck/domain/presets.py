@@ -55,8 +55,9 @@ def _required_text(value: object, label: str) -> str:
 
 
 def _required_path(value: object, label: str) -> Path:
-    text = str(value).strip()
-    if not text:
+    # Reject blank values, but keep the text: a directory name may end in a space.
+    text = str(value)
+    if not text.strip():
         raise DoomDeckError(f"{label} must not be empty")
     return Path(text)
 
