@@ -109,6 +109,58 @@ def test_load_text_vdf_keeps_carriage_returns_inside_quoted_values(tmp_path: Pat
     assert friends == OrderedDict({"PersonaName": "Doomguy", "Note": "first line\r\nsecond line\rthird line"})
 
 
+# Valve's tier1 CUtlBuffer C-string escape table (source-sdk-2013 src/tier1/utlbuffer.cpp).
+@pytest.mark.parametrize(
+    ("escaped", "char"),
+    [
+        ("\\n", "\n"),
+        ("\\t", "\t"),
+        ("\\\\", "\\"),
+        ('\\"', '"'),
+        ("\\r", "\r"),
+        ("\\v", "\v"),
+        ("\\b", "\b"),
+        ("\\f", "\f"),
+        ("\\a", "\a"),
+        ("\\?", "?"),
+        ("\\'", "'"),
+    ],
+)
+def test_loads_text_vdf_translates_valve_escape_sequences(escaped: str, char: str) -> None:
+    root = loads_text_vdf(f'"Note{escaped}"\t\t"before{escaped}after"\n')
+
+    assert root == OrderedDict({f"Note{char}": f"before{char}after"})
+
+
+def test_loads_text_vdf_keeps_the_character_after_an_unknown_escape() -> None:
+    assert loads_text_vdf('"key"\t\t"\\q\\{"\n') == OrderedDict({"key": "q{"})
+
+
+def test_text_vdf_keeps_steam_written_backslash_paths_byte_for_byte() -> None:
+    # Steam writes Windows paths in appmanifest files with doubled backslashes (SteamRE/SteamKit#334).
+    text = (
+        '"InstallScripts"\n'
+        "{\n"
+        '\t"0"\t\t"_CommonRedist\\\\vcredist\\\\2010\\\\installscript.vdf"\n'
+        '\t"1"\t\t"_CommonRedist\\\\DirectX\\\\Jun2010\\\\installscript.vdf"\n'
+        "}\n"
+    )
+
+    root = loads_text_vdf(text)
+
+    assert root == OrderedDict(
+        {
+            "InstallScripts": OrderedDict(
+                {
+                    "0": "_CommonRedist\\vcredist\\2010\\installscript.vdf",
+                    "1": "_CommonRedist\\DirectX\\Jun2010\\installscript.vdf",
+                }
+            )
+        }
+    )
+    assert dumps_text_vdf(root) == text
+
+
 def test_text_vdf_parser_rejects_malformed_input() -> None:
     with pytest.raises(DoomDeckError, match="Could not parse Steam text VDF"):
         loads_text_vdf('"UserLocalConfigStore" { "Software"')

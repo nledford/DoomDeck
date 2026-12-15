@@ -29,8 +29,12 @@ from doomdeck.infrastructure.steam_compat import (
 # Binary VDF strings are NUL-terminated UTF-8, so they cannot contain NUL or lone surrogates.
 CSTRING = st.text(st.characters(blacklist_categories=("Cs",), blacklist_characters="\x00"), max_size=12)
 # Text VDF strings are UTF-8 and may contain any other character; quotes and backslashes are escaped.
-# Sampling the bare braces explicitly makes the derandomized profile try a quoted "{" and "}".
-VDF_TEXT = st.one_of(st.sampled_from(["{", "}"]), st.text(st.characters(blacklist_categories=("Cs",)), max_size=12))
+# Sampling these explicitly makes the derandomized profile try a quoted "{" and "}", a raw newline
+# and tab, and a literal backslash before "n" and "t" that must not load back as a newline or tab.
+VDF_TEXT = st.one_of(
+    st.sampled_from(["{", "}", "\n", "\t", "\\n", "\\t"]),
+    st.text(st.characters(blacklist_categories=("Cs",)), max_size=12),
+)
 
 
 def _ordered_dicts(keys: st.SearchStrategy[str], values: st.SearchStrategy) -> st.SearchStrategy:
@@ -80,6 +84,16 @@ def test_text_vdf_file_preserves_carriage_return_in_values(tmp_path: Path) -> No
     root: TextVDFObject = OrderedDict({"UserLocalConfigStore": OrderedDict({"note": "line one\r\nline two"})})
     path = tmp_path / "localconfig.vdf"
     file_workspace(tmp_path / "backups", logging.getLogger(__name__)).write_text(path, dumps_text_vdf(root))
+
+    assert load_text_vdf(path) == root
+
+
+def test_text_vdf_file_round_trips_newlines_tabs_and_literal_escapes(tmp_path: Path) -> None:
+    root: TextVDFObject = OrderedDict(
+        {"UserLocalConfigStore": OrderedDict({"note\tkey": "line one\nline two\tcolumn", "path": "C:\\new\\tools"})}
+    )
+    path = tmp_path / "localconfig.vdf"
+    atomic_write_text(path, dumps_text_vdf(root), dry_run=False, logger=logging.getLogger(__name__))
 
     assert load_text_vdf(path) == root
 
