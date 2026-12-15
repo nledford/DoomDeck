@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -78,15 +77,6 @@ def test_preset_manifest_round_trips_through_json(manifest: PresetManifest) -> N
     assert PresetManifest.from_json_object(json.loads(text)) == manifest
 
 
-
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "path validators strip text before Path normalization, so each validation pass can expose new "
-        "trailing whitespace: '/doom/maps / / ' loads as Path('/doom/maps ') and reloads as "
-        "Path('/doom/maps') (src/doomdeck/domain/presets.py:57-61)"
-    ),
-)
 def test_manifest_path_with_whitespace_components_round_trips() -> None:
     manifest = PresetManifest.from_json_object(
         {
@@ -107,4 +97,5 @@ def test_manifest_path_with_whitespace_components_round_trips() -> None:
         }
     )
 
+    assert manifest.pwad_directory == Path("/doom/maps / / ")
     assert PresetManifest.from_json_object(manifest.as_json_object()) == manifest
