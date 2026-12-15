@@ -73,9 +73,12 @@ def test_clock_returns_naive_local_time_that_does_not_go_backwards(make_clock: C
 
 
 # Workspace
+#
+# Workspace has no fake: tests run FileWorkspace and DryRunWorkspace on tmp paths. RecordingWorkspace is a
+# spy that delegates to one of them, so it runs here only to check that wrapping a workspace changes nothing.
 
 
-def _real_workspace(backups: Path) -> Workspace:
+def _file_workspace(backups: Path) -> Workspace:
     return FileWorkspace(backups, LOGGER, FakeClock().now)
 
 
@@ -84,7 +87,7 @@ def _recording_workspace(backups: Path) -> Workspace:
 
 
 WRITING_WORKSPACES = pytest.mark.parametrize(
-    "make_workspace", [_recording_workspace, _real_workspace], ids=["fake", "real"]
+    "make_workspace", [_recording_workspace, _file_workspace], ids=["recording-spy", "file"]
 )
 
 
@@ -149,6 +152,42 @@ def test_dry_run_workspace_logs_the_same_changes_without_writing(tmp_path: Path,
 
     assert dry_messages == real_messages
     assert sorted(path.name for path in (tmp_path / "dry").iterdir()) == ["options.json"]
+
+
+def test_dry_run_workspace_reports_a_directory_backup_without_copying(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    backups = tmp_path / "backups"
+    source = tmp_path / "uzdoom"
+    (source / "saves").mkdir(parents=True)
+    (source / "saves" / "save01.zds").write_bytes(b"save")
+    workspace = DryRunWorkspace(backups, LOGGER, FakeClock().now)
+
+    with caplog.at_level(logging.INFO, logger=LOGGER.name):
+        backup = workspace.backup(source)
+
+    assert backup == backups / "uzdoom.20260612-120000"
+    assert [record.getMessage() for record in caplog.records] == [f"Back up {source} -> {backup}"]
+    assert not backups.exists()
+
+
+def test_dry_run_workspace_skips_a_change_and_the_writes_inside_it(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    backups = tmp_path / "backups"
+    existing = tmp_path / "mods" / "brutal-doom.pk3"
+    existing.parent.mkdir()
+    existing.write_bytes(b"old payload")
+    workspace = DryRunWorkspace(backups, LOGGER, FakeClock().now)
+
+    def install() -> None:
+        workspace.backup(existing)
+        workspace.write_bytes(existing, b"new payload")
+        workspace.write_text(tmp_path / "mods" / "brutal-doom.json", "{}\n")
+        (tmp_path / "mods" / "extracted").mkdir()
+
+    with caplog.at_level(logging.INFO, logger=LOGGER.name):
+        workspace.apply_change(install)
+
+    assert caplog.records == []
+    assert sorted(path.relative_to(tmp_path).as_posix() for path in tmp_path.rglob("*")) == ["mods", "mods/brutal-doom.pk3"]
+    assert existing.read_bytes() == b"old payload"
 
 
 # SteamLibrary
