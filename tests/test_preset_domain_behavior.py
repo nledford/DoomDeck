@@ -415,3 +415,11 @@ def test_preset_manifest_content_groups_keep_every_other_field() -> None:
     updated = manifest.with_content_groups({"wads": []})
 
     assert updated == manifest.model_copy(update={"content_groups": {"wads": []}})
+
+
+def test_preset_manifest_built_in_code_rejects_an_unsupported_schema() -> None:
+    manifest_json = _without(_manifest_json(), "schema")
+
+    assert _parse_error(PresetManifest.model_validate, {**manifest_json, "manifest_schema": "other/v2"}) == (
+        "Unsupported preset manifest schema: other/v2"
+    )
