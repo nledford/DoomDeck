@@ -185,7 +185,7 @@ Available commands:
 | Command | What it does | When to use it |
 | --- | --- | --- |
 | `install` | Creates or updates the full DoomDeck setup. | Use this first. Rerun it when you want to update downloaded tools, mods, configs, or Steam launch metadata. |
-| `install-wads` | Downloads ModDB WAD archives into the managed `pwads/` folder only. | Use this after the base install when you want to add or update map WADs without running the full installer. |
+| `install-wads` | Downloads ModDB WAD archives into the managed `pwads/` folder, then refreshes the content groups in Doom Runner's `options.json` copies (including the one in the Doom Runner shortcut's Proton prefix) and the setup guide. | Use this after the base install when you want to add or update map WADs without running the full installer. |
 | `validate` | Checks whether the setup looks complete and prints a pass/warn/fail report. | Use this after install, after moving files, or when something does not launch correctly. |
 | `backup` | Creates a `.tar.gz` backup of the managed Doom folder. | Use this before large manual changes or before experimenting. |
 | `clean` | Moves or deletes the managed Doom folder safely. | Use this when you want to remove the generated setup and start over. |
@@ -483,7 +483,7 @@ configs/doomrunner/preset-manifest.json
 configs/doomrunner/content-groups.json
 ```
 
-Full installs also include the same metadata in Doom Runner's generated `options.json` copies. Running `install-wads` refreshes `content-groups.json` and, when they are present, updates the existing preset manifest, `docs/DOOM_RUNNER_SETUP.md`, and the generated `options.json` copies. Those copies include the one in the Doom Runner Steam shortcut's Proton prefix; `install-wads` finds it with the same Steam detection as `install` (or `--steam-root` and `--steam-user-id`) and does not change Steam shortcuts. Like `install`, it stops before changing anything if Doom Runner is running while that Proton-prefix copy exists, because Doom Runner rewrites it on exit.
+Full installs also include the same metadata in Doom Runner's generated `options.json` copies. Running `install-wads` refreshes `content-groups.json` and, when they are present, updates the existing preset manifest, `docs/DOOM_RUNNER_SETUP.md`, and the generated `options.json` copies. Those copies include the one in the Doom Runner Steam shortcut's Proton prefix; `install-wads` finds it with the same Steam detection as `install` (or `--steam-root` and `--steam-user-id`) and does not change Steam shortcuts. It stops before changing anything if Doom Runner is running while that Proton-prefix copy exists, because Doom Runner rewrites it on exit.
 
 Grouping is automatic. DoomDeck prefers explicit metadata such as managed mod metadata and preset categories, then directory/package names, then conservative filename heuristics. Current groups include Brutal Doom forks, weapon mods, total conversions, Master Levels, map packs, mutators, textures, visors, music, and Other.
 
