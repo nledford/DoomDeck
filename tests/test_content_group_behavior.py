@@ -124,7 +124,10 @@ def test_items_outside_the_managed_folder_are_grouped_by_their_own_name(tmp_path
         ("mods/hostile/x.pk3", "mod", "other"),
         ("mods/Hudson/hudson.pk3", "mod", "other"),
         ("mods/burgundy.pk3", "mod", "other"),
-        # Whole words, plurals, and glued or camel-case spellings still match.
+        ("mods/HUDson.pk3", "mod", "other"),
+        ("mods/Rev2.pk3", "mod", "other"),
+        ("mods/HXRTC.pk3", "mod", "other"),
+        # Whole words, plurals, and camel-case or glued spellings match.
         ("mods/Aliens TC/aliens.pk3", "mod", "total-conversions"),
         ("mods/Doom_OST.pk3", "mod", "music"),
         ("mods/LiteHUD.pk3", "mod", "visors"),
@@ -138,9 +141,38 @@ def test_items_outside_the_managed_folder_are_grouped_by_their_own_name(tmp_path
         ("pwads/Master Levels/attack.wad", "map_pack", "master-levels"),
         ("pwads/megawads/community.wad", "map_pack", "map-packs"),
         ("pwads/Episode1.wad", "map_pack", "map-packs"),
+        ("pwads/MegaWAD.wad", "map_pack", "map-packs"),
+        ("mods/D2OST.pk3", "mod", "music"),
+        # Glued acronyms and versions.
+        ("mods/HUDLite.pk3", "mod", "visors"),
+        ("mods/LiteHUDv2.1.pk3", "mod", "visors"),
+        ("mods/OSTPack.pk3", "mod", "music"),
+        ("mods/Doom_OSTv2.pk3", "mod", "music"),
+        ("mods/MIDIPack.pk3", "mod", "music"),
+        ("pwads/SIGILv1_21.wad", "map_pack", "map-packs"),
+        ("pwads/sigilv1.wad", "map_pack", "map-packs"),
+        # Lowercase compounds.
+        ("mods/weaponmods/a.pk3", "mod", "weapon-mods"),
+        ("mods/smoothweapons.pk3", "mod", "weapon-mods"),
+        ("mods/armoryplus.pk3", "mod", "weapon-mods"),
+        ("mods/texturepacks/a.pk3", "mod", "textures"),
+        ("mods/doomtextures.pk3", "mod", "textures"),
+        ("mods/voxeldoom.pk3", "mod", "textures"),
+        ("mods/neuralupscale2x.pk3", "mod", "textures"),
+        ("mods/musicpacks/a.pk3", "mod", "music"),
+        ("mods/midipack.pk3", "mod", "music"),
+        ("mods/hudmods/a.pk3", "mod", "visors"),
+        ("mods/minihud.pk3", "mod", "visors"),
+        ("mods/smoothcrosshair.pk3", "mod", "visors"),
+        ("mods/gameplaymods/a.pk3", "mod", "mutators"),
+        ("mods/randomizerremix.pk3", "mod", "mutators"),
+        ("pwads/mapsets/a.wad", "map_pack", "map-packs"),
+        ("pwads/mapsofchaos.wad", "map_pack", "map-packs"),
+        ("pwads/mapset.wad", "map_pack", "map-packs"),
+        ("pwads/dtwidlostepisodes.wad", "map_pack", "map-packs"),
     ],
 )
-def test_group_terms_match_whole_words_in_names_and_folders(tmp_path, relative_path, kind, group_id) -> None:
+def test_group_terms_match_intended_names_and_folders(tmp_path, relative_path, kind, group_id) -> None:
     root = tmp_path / "Doom"
     path = root / relative_path
     item = ContentItem(id=f"{kind}:item", display_name=path.stem, kind=kind, path=path)
