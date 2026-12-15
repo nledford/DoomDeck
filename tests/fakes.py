@@ -9,6 +9,7 @@ import zlib
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from doomdeck.application.doomrunner import launcher_slug
 from doomdeck.application.ports import Workspace
 from doomdeck.domain.control_mapping import ControlScheme
 from doomdeck.domain.downloads import (
@@ -17,7 +18,8 @@ from doomdeck.domain.downloads import (
     ModDBDownload,
     ReleaseAsset,
 )
-from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.models import Dirs, DoomDeckError
+from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
 from doomdeck.domain.steam import ShortcutUpdate, SteamShortcut, compat_mapping_key
 from doomdeck.infrastructure.files import DryRunWorkspace, FileWorkspace
 
@@ -292,3 +294,37 @@ class FakeSteamLibrary:
             return json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
             raise DoomDeckError(f"Could not parse {path}: {exc}") from exc
+
+
+def make_doomrunner_preset(dirs: Dirs, name: str, profile: str, files: tuple[Path, ...] = ()) -> Preset:
+    """Build a UZDoom preset with the given profile and mod files."""
+    return Preset(
+        name=name,
+        category=name,
+        engine="UZDoom",
+        iwad=dirs.iwads / "DOOM2.WAD",
+        files=files,
+        config=dirs.uzdoom_config / profile / "uzdoom.ini",
+        autoexec=dirs.uzdoom_config / profile / "autoexec.cfg",
+        launcher=dirs.launchers / f"{launcher_slug(name)}.sh",
+    )
+
+
+def make_doomrunner_manifest(dirs: Dirs, *presets: Preset, content_groups: dict[str, object] | None = None) -> PresetManifest:
+    """Build a UZDoom preset manifest around the given presets."""
+    return PresetManifest(
+        generated_at="2026-06-12T12:00:00",
+        root=dirs.root,
+        engine=EngineSpec(
+            name="UZDoom",
+            executable=dirs.uzdoom / "uzdoom.exe",
+            family="UZDoom/ZDoom",
+            config_directory=dirs.uzdoom_config,
+            data_directory=dirs.root,
+        ),
+        iwad_directory=dirs.iwads,
+        pwad_directory=dirs.pwads,
+        mod_directories={"brutal_doom": dirs.brutal},
+        presets=presets,
+        content_groups=content_groups,
+    )
