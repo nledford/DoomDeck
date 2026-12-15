@@ -6,7 +6,7 @@ import json
 import logging
 from pathlib import Path
 
-from doomdeck.application.docs import write_docs
+from doomdeck.application.docs import write_docs, write_doomrunner_setup_guide
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
     doomrunner_options_paths,
@@ -38,6 +38,7 @@ from doomdeck.application.steam import (
     SteamShortcutSettings,
     add_or_update_doomrunner_shortcut,
     doomrunner_proton_options_path,
+    doomrunner_shortcut_proton_options_paths,
 )
 from doomdeck.application.steam_discovery import DOOM_PLUS_DOOM_II_APP_ID
 from doomdeck.application.steam_input import (
@@ -320,6 +321,8 @@ def run_install_wads(
     logger: logging.Logger,
     *,
     sources: UpstreamSources,
+    steam: SteamInfo,
+    steam_library: SteamLibrary,
     dry_run: bool,
     force_download: bool,
 ) -> None:
@@ -344,8 +347,16 @@ def run_install_wads(
     manifest = read_existing_preset_manifest(dirs)
     content_groups = write_content_group_metadata(dirs, manifest, workspace, logger)
     if manifest is not None:
-        write_preset_manifest(dirs, manifest.with_content_groups(content_groups), workspace, logger)
-    refresh_existing_doomrunner_content_groups(dirs, content_groups, workspace, logger)
+        manifest = manifest.with_content_groups(content_groups)
+        write_preset_manifest(dirs, manifest, workspace, logger)
+        write_doomrunner_setup_guide(dirs, manifest, workspace)
+    refresh_existing_doomrunner_content_groups(
+        dirs,
+        content_groups,
+        workspace,
+        logger,
+        extra_options_paths=doomrunner_shortcut_proton_options_paths(steam, dirs, steam_library, logger),
+    )
 
 
 def _write_doomrunner_options_policy_note(

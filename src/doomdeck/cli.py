@@ -58,6 +58,7 @@ from doomdeck.application.steam_discovery import (
     SteamDiscoverySettings,
     detect_steamos,
     discover_steam,
+    discover_steam_user,
 )
 from doomdeck.application.validation import (
     format_validation_report,
@@ -250,6 +251,7 @@ def install_wads(args: argparse.Namespace) -> int:
         [
             f"Create/update WAD directories under {dirs.root}",
             "Download requested ModDB WAD archives into the PWAD map directory",
+            "Refresh Doom Runner content groups, including the Doom Runner shortcut's Proton-prefix options, and the setup guide",
         ],
     )
     run_install_wads(
@@ -258,6 +260,8 @@ def install_wads(args: argparse.Namespace) -> int:
         build_workspace(dirs, logger, args.dry_run, SystemClock()),
         logger,
         sources=build_upstream_sources(logger, args.dry_run),
+        steam=discover_steam_user(SteamDiscoverySettings(args.steam_root, args.steam_user_id), logger),
+        steam_library=VdfSteamLibrary(),
         dry_run=args.dry_run,
         force_download=args.force_download,
     )

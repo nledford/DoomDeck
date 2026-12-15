@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterable
 from pathlib import Path
 
 from doomdeck.application.content_groups import (
@@ -122,8 +123,10 @@ def refresh_existing_doomrunner_content_groups(
     groups: object,
     workspace: Workspace,
     logger: logging.Logger,
+    *,
+    extra_options_paths: Iterable[Path] = (),
 ) -> None:
-    for options_path in doomrunner_options_paths(dirs):
+    for options_path in dict.fromkeys([*doomrunner_options_paths(dirs), *extra_options_paths]):
         if not options_path.exists():
             continue
         try:

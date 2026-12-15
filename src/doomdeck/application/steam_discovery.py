@@ -131,6 +131,16 @@ def find_steam_user_id(
     return chosen.name, chosen / "config" / "shortcuts.vdf"
 
 
+def discover_steam_user(settings: SteamDiscoverySettings, logger: logging.Logger) -> SteamInfo:
+    """Find the Steam root and user without looking for any Steam app or library."""
+    steam_root = find_steam_root(settings.steam_root)
+    if not steam_root:
+        return SteamInfo(None, None, None, (), None)
+    user_id, shortcuts = find_steam_user_id(steam_root, settings.steam_user_id, logger)
+    localconfig = shortcuts.parent / "localconfig.vdf" if shortcuts else None
+    return SteamInfo(steam_root, user_id, shortcuts, (), None, localconfig)
+
+
 def discover_steam(
     settings: SteamDiscoverySettings,
     logger: logging.Logger,
