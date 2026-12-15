@@ -90,7 +90,7 @@ Domain first (DDD):
 Test first (TDD):
 
 - No production code without a failing test that requires it: red, green, refactor.
-- A bug fix starts with a regression test that reproduces the bug. In a pull request that changes behavior, make the first commit a `test:` commit whose tests fail at run time (not at import), then add the implementation commits. Refactors with no behavior change, docs, and build configuration are exempt.
+- A bug fix starts with a regression test that reproduces the bug. In a pull request that changes behavior, make the first commit a `test:` commit whose tests fail at run time (not at import), then add the implementation commits. Refactors with no behavior change, docs, and build configuration are exempt. Label such a PR `behavior` and run `just red-first` before submitting; CONTRIBUTING.md describes the check.
 - Test doubles replace external boundaries only (Steam files, network, processes, hardware probes); never mock domain behavior.
 
 ## Testing
