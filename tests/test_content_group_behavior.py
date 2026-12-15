@@ -82,6 +82,37 @@ def test_grouping_known_related_content_by_metadata_and_paths(tmp_path) -> None:
     }
 
 
+def test_grouping_ignores_folder_names_above_the_managed_folder(tmp_path) -> None:
+    grouped_by_root = {}
+    for parent in ("plain", "mattc"):
+        dirs = build_dirs(tmp_path / parent / "Doom")
+        for path in (dirs.iwads / "DOOM2.WAD", dirs.pwads / "custom_map.wad", dirs.mods / "mystery-addon.pk3"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"content")
+        manifest = build_preset_manifest(dirs, None, None, FakeClock())
+        grouped = build_installed_content_groups(dirs, manifest)
+        grouped_by_root[parent] = {section: group_names(groups) for section, groups in grouped.items()}
+
+    assert grouped_by_root["mattc"] == grouped_by_root["plain"] == {
+        "presets": {"other": ["UZDoom", "Vanilla Doom"]},
+        "map_packs": {"other": ["Custom Map"]},
+        "mods": {"other": ["mystery-addon"]},
+    }
+
+
+def test_items_outside_the_managed_folder_are_grouped_by_their_own_name(tmp_path) -> None:
+    outside = ContentItem(
+        id="mod:outside",
+        display_name="mystery-addon",
+        kind="mod",
+        path=tmp_path / "weapons" / "mystery-addon.pk3",
+    )
+
+    groups = build_content_groups([outside], tmp_path / "Doom")
+
+    assert group_names(groups) == {"other": ["mystery-addon"]}
+
+
 def test_unknown_items_are_kept_in_other_group(tmp_path) -> None:
     unknown = ContentItem(
         id="mod:unknown",
