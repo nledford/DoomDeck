@@ -156,3 +156,21 @@ doomdeck.application.uzdoom.x__apply_graphics__mutmut_55
 # Only the text before the first "=" is used, whatever the split limit.
 doomdeck.application.uzdoom.x__apply_graphics__mutmut_61
 doomdeck.application.uzdoom.x__apply_graphics__mutmut_64
+
+# write_uzdoom_configs never uses its logger, and with graphics settings passed it never reads deck.
+doomdeck.application.install.x_run_install__mutmut_90
+doomdeck.application.install.x_run_install__mutmut_91
+doomdeck.application.install.x_run_install__mutmut_98
+
+# resolve_managed_mod returns either None or the mod's canonical alias path, which is the path
+# build_preset_manifest and write_docs fall back to, so passing None gives the same presets.
+doomdeck.application.install.x_run_install__mutmut_173
+doomdeck.application.install.x_run_install__mutmut_174
+doomdeck.application.install.x_run_install__mutmut_187
+
+# write_docs, _write_doomrunner_options_policy_note, write_content_group_metadata, and
+# write_preset_manifest take a logger they never use.
+doomdeck.application.install.x_run_install__mutmut_189
+doomdeck.application.install.x_run_install__mutmut_209
+doomdeck.application.install.x_run_install_wads__mutmut_51
+doomdeck.application.install.x_run_install_wads__mutmut_62
