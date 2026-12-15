@@ -5,8 +5,9 @@ import json
 import logging
 import shutil
 import zipfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+from typing import TypeVar
 
 from doomdeck.application.ports import Clock, Workspace
 from doomdeck.domain.models import DoomDeckError
@@ -25,6 +26,19 @@ from doomdeck.infrastructure.archives import (
 from doomdeck.infrastructure.files import sha256_file
 
 SourceMetadata = Mapping[str, str] | ModSource
+StageResult = TypeVar("StageResult")
+
+
+def _replace_from_staged(dest: Path, workspace: Workspace, stage: Callable[[Path], StageResult]) -> StageResult:
+    """Build the new payload next to `dest`, back up `dest` if the payload differs, then swap it in."""
+    tmp = dest.with_suffix(dest.suffix + ".tmp")
+    try:
+        result = stage(tmp)
+        workspace.backup(dest, label=dest.name, replacement=tmp)
+        tmp.replace(dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return result
 
 
 def metadata_matches(metadata_path: Path, expected: dict[str, str], keys: Iterable[str]) -> bool:
@@ -106,15 +120,15 @@ def install_project_brutality_archive(
 
     logger.info("Install Project Brutality archive: %s -> %s", src, dest)
 
+    def stage(tmp: Path) -> None:
+        if src.suffix.lower() == ".wad" or not zipfile.is_zipfile(src):
+            shutil.copy2(src, tmp)
+        else:
+            _repack_project_brutality_zip(src, tmp)
+
     def install() -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists():
-            workspace.backup(dest, label=dest.name)
-
-        if src.suffix.lower() == ".wad" or not zipfile.is_zipfile(src):
-            shutil.copy2(src, dest)
-        else:
-            _repack_project_brutality_zip(src, dest)
+        _replace_from_staged(dest, workspace, stage)
 
         metadata = InstalledModMetadata(
             mod=PROJECT_BRUTALITY_MOD,
@@ -130,32 +144,25 @@ def install_project_brutality_archive(
     return dest
 
 
-def _repack_project_brutality_zip(src: Path, dest: Path) -> None:
-    tmp = dest.with_suffix(dest.suffix + ".tmp")
-    try:
-        with zipfile.ZipFile(src) as source_zip:
-            infos = [info for info in source_zip.infolist() if not info.is_dir()]
-            if not infos:
-                raise DoomDeckError(f"Project Brutality archive has no files: {src}")
-            prefix = common_zip_toplevel(info.filename for info in infos)
-            with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as out_zip:
-                written = 0
-                for info in infos:
-                    new_name = normalized_zip_member_name(info.filename, prefix)
-                    if not new_name:
-                        continue
-                    out_info = zipfile.ZipInfo(new_name, date_time=info.date_time)
-                    out_info.external_attr = info.external_attr
-                    out_info.compress_type = zipfile.ZIP_DEFLATED
-                    out_zip.writestr(out_info, source_zip.read(info))
-                    written += 1
-                if written == 0:
-                    raise DoomDeckError(f"Project Brutality archive had no safe file entries: {src}")
-        tmp.replace(dest)
-    except Exception:
-        if tmp.exists():
-            tmp.unlink()
-        raise
+def _repack_project_brutality_zip(src: Path, staged: Path) -> None:
+    with zipfile.ZipFile(src) as source_zip:
+        infos = [info for info in source_zip.infolist() if not info.is_dir()]
+        if not infos:
+            raise DoomDeckError(f"Project Brutality archive has no files: {src}")
+        prefix = common_zip_toplevel(info.filename for info in infos)
+        with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as out_zip:
+            written = 0
+            for info in infos:
+                new_name = normalized_zip_member_name(info.filename, prefix)
+                if not new_name:
+                    continue
+                out_info = zipfile.ZipInfo(new_name, date_time=info.date_time)
+                out_info.external_attr = info.external_attr
+                out_info.compress_type = zipfile.ZIP_DEFLATED
+                out_zip.writestr(out_info, source_zip.read(info))
+                written += 1
+            if written == 0:
+                raise DoomDeckError(f"Project Brutality archive had no safe file entries: {src}")
 
 
 def install_brutal_doom_archive(
@@ -189,10 +196,7 @@ def install_brutal_doom_archive(
 
     def install() -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists() or dest.is_symlink():
-            workspace.backup(dest, label=dest.name)
-
-        payload_member = _install_brutal_doom_payload(src, dest)
+        payload_member = _replace_from_staged(dest, workspace, lambda staged: _stage_brutal_doom_payload(src, staged))
 
         metadata = InstalledModMetadata(
             mod=BRUTAL_DOOM_MOD,
@@ -209,29 +213,22 @@ def install_brutal_doom_archive(
     return dest
 
 
-def _install_brutal_doom_payload(src: Path, dest: Path) -> str:
+def _stage_brutal_doom_payload(src: Path, staged: Path) -> str:
     payload_member = ""
-    tmp = dest.with_suffix(dest.suffix + ".tmp")
-    try:
-        if src.suffix.lower() in {".pk3", ".wad"}:
-            shutil.copy2(src, tmp)
-        elif zipfile.is_zipfile(src):
-            with zipfile.ZipFile(src) as source_zip:
-                infos = [info for info in source_zip.infolist() if not info.is_dir()]
-                chosen = choose_payload_member(infos)
-                if chosen:
-                    payload_member = chosen.filename
-                    with source_zip.open(chosen) as source_handle, tmp.open("wb") as dest_handle:
-                        shutil.copyfileobj(source_handle, dest_handle)
-                elif zip_contains_markers(src, {"gameinfo.txt"}):
-                    shutil.copy2(src, tmp)
-                else:
-                    raise DoomDeckError(f"Brutal Doom archive has no .pk3/.wad payload: {src}")
-        else:
-            raise DoomDeckError(f"Brutal Doom file should be a .pk3/.wad/.zip, got: {src}")
-        tmp.replace(dest)
-    except Exception:
-        if tmp.exists():
-            tmp.unlink()
-        raise
+    if src.suffix.lower() in {".pk3", ".wad"}:
+        shutil.copy2(src, staged)
+    elif zipfile.is_zipfile(src):
+        with zipfile.ZipFile(src) as source_zip:
+            infos = [info for info in source_zip.infolist() if not info.is_dir()]
+            chosen = choose_payload_member(infos)
+            if chosen:
+                payload_member = chosen.filename
+                with source_zip.open(chosen) as source_handle, staged.open("wb") as dest_handle:
+                    shutil.copyfileobj(source_handle, dest_handle)
+            elif zip_contains_markers(src, {"gameinfo.txt"}):
+                shutil.copy2(src, staged)
+            else:
+                raise DoomDeckError(f"Brutal Doom archive has no .pk3/.wad payload: {src}")
+    else:
+        raise DoomDeckError(f"Brutal Doom file should be a .pk3/.wad/.zip, got: {src}")
     return payload_member

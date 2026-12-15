@@ -65,9 +65,9 @@ class RecordingWorkspace:
         self.calls.append(("write_bytes", path))
         self.inner.write_bytes(path, content, mode)
 
-    def backup(self, path: Path, label: str | None = None) -> Path | None:
+    def backup(self, path: Path, label: str | None = None, *, replacement: str | bytes | Path | None = None) -> Path | None:
         self.calls.append(("backup", path))
-        return self.inner.backup(path, label)
+        return self.inner.backup(path, label, replacement=replacement)
 
     def copy_file(self, src: Path, dest: Path) -> None:
         self.calls.append(("copy_file", dest))

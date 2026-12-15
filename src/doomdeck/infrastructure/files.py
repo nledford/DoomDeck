@@ -41,6 +41,15 @@ def backup_destination(backups_dir: Path, label: str, stamp: str) -> Path:
         index += 1
 
 
+def _holds(path: Path, replacement: str | bytes | Path) -> bool:
+    if not path.is_file():
+        return False
+    if isinstance(replacement, Path):
+        return files_equal(path, replacement)
+    content = replacement.encode("utf-8") if isinstance(replacement, str) else replacement
+    return path.stat().st_size == len(content) and path.read_bytes() == content
+
+
 class FileWorkspace:
     """Log and apply filesystem changes under the user's managed paths."""
 
@@ -63,8 +72,8 @@ class FileWorkspace:
         self.logger.info("Write file: %s", path)
         self._write(path, content, mode)
 
-    def backup(self, path: Path, label: str | None = None) -> Path | None:
-        if not path.exists():
+    def backup(self, path: Path, label: str | None = None, *, replacement: str | bytes | Path | None = None) -> Path | None:
+        if not path.exists() or (replacement is not None and _holds(path, replacement)):
             return None
         dest = backup_destination(self.backups_dir, label or path.name, second_stamp(self.now()))
         self.logger.info("Back up %s -> %s", path, dest)

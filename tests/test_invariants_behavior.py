@@ -395,16 +395,6 @@ def test_reinstall_backups_hold_the_unchanged_content(sandbox: Sandbox) -> None:
         assert backup in current_by_name.get(label, set()), f"{name} does not match any current {label}"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Reinstalling backs up files it leaves unchanged: shortcuts.vdf and localconfig.vdf "
-        "(src/doomdeck/application/steam.py:117,157), Steam Input profiles "
-        "(src/doomdeck/application/steam_input.py:105,112), and --brutal-doom-file/--project-brutality-file "
-        "payloads, which install with force=True (src/doomdeck/cli.py:400,501; "
-        "src/doomdeck/application/managed_mods.py:100,172)"
-    ),
-)
 def test_reinstall_creates_no_backups_for_unchanged_files(sandbox: Sandbox) -> None:
     _first, _second, new_backups = _install_twice(sandbox)
 
