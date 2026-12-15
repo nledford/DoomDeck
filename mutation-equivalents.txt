@@ -191,3 +191,15 @@ doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_26
 doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_28
 doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_30
 doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_32
+
+# Profile detection decodes with errors="ignore" and looks for ASCII markers, which every
+# ASCII-compatible locale encoding decodes the same way; codec names ignore case.
+doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_2
+doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_4
+doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_7
+
+# The workspace backup label defaults to the path's name, which is the label passed here.
+doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_21
+doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_24
+doomdeck.application.steam_input.x__register_autosave_profile__mutmut_7
+doomdeck.application.steam_input.x__register_autosave_profile__mutmut_10
