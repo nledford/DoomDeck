@@ -129,6 +129,68 @@ def test_workspace_backs_up_copies_and_removes(tmp_path: Path, make_workspace: C
     assert workspace.backup(tmp_path / "missing.json") is None
 
 
+REPLACEMENT_FORMS = pytest.mark.parametrize(
+    "replacement",
+    [lambda staged: staged.read_text(encoding="utf-8"), lambda staged: staged.read_bytes(), lambda staged: staged],
+    ids=["text", "bytes", "staged-file"],
+)
+
+
+@WRITING_WORKSPACES
+@REPLACEMENT_FORMS
+def test_workspace_skips_backup_when_replacement_matches(
+    tmp_path: Path, make_workspace: Callable[[Path], Workspace], replacement: Callable[[Path], str | bytes | Path]
+) -> None:
+    backups = tmp_path / "backups"
+    workspace = make_workspace(backups)
+    source = tmp_path / "shortcuts.vdf"
+    source.write_text("original\n", encoding="utf-8")
+    staged = tmp_path / "shortcuts.vdf.tmp"
+    staged.write_text("original\n", encoding="utf-8")
+
+    backup = workspace.backup(source, label="shortcuts.vdf", replacement=replacement(staged))
+
+    assert backup is None
+    assert not backups.exists()
+
+
+@WRITING_WORKSPACES
+@REPLACEMENT_FORMS
+def test_workspace_backs_up_old_content_once_when_replacement_differs(
+    tmp_path: Path, make_workspace: Callable[[Path], Workspace], replacement: Callable[[Path], str | bytes | Path]
+) -> None:
+    backups = tmp_path / "backups"
+    workspace = make_workspace(backups)
+    source = tmp_path / "shortcuts.vdf"
+    source.write_text("original\n", encoding="utf-8")
+    staged = tmp_path / "shortcuts.vdf.tmp"
+    staged.write_text("changed\n", encoding="utf-8")
+
+    backup = workspace.backup(source, label="shortcuts.vdf", replacement=replacement(staged))
+
+    assert backup == backups / "shortcuts.vdf.20260612-120000"
+    assert [path.read_text(encoding="utf-8") for path in backups.iterdir()] == ["original\n"]
+
+
+def test_dry_run_workspace_reports_only_backups_of_changing_files(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    backups = tmp_path / "backups"
+    unchanged = tmp_path / "localconfig.vdf"
+    unchanged.write_text("same\n", encoding="utf-8")
+    changing = tmp_path / "shortcuts.vdf"
+    changing.write_bytes(b"old")
+    workspace = DryRunWorkspace(backups, LOGGER, FakeClock().now)
+
+    with caplog.at_level(logging.INFO, logger=LOGGER.name):
+        skipped = workspace.backup(unchanged, replacement="same\n")
+        reported = workspace.backup(changing, replacement=b"new")
+
+    assert skipped is None
+    assert reported == backups / "shortcuts.vdf.20260612-120000"
+    assert [record.getMessage() for record in caplog.records] == [f"Back up {changing} -> {reported}"]
+    assert not backups.exists()
+    assert changing.read_bytes() == b"old"
+
+
 def test_dry_run_workspace_logs_the_same_changes_without_writing(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     def exercise(root: Path, workspace: Workspace) -> list[str]:
         root.mkdir()

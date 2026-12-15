@@ -104,7 +104,7 @@ def test_same_brutal_doom_payload_refreshes_changed_source_metadata_without_back
 
 
 @pytest.mark.parametrize("force,malformed_metadata", [(True, False), (False, True)])
-def test_brutal_doom_forced_or_malformed_rerun_replaces_with_backup(
+def test_brutal_doom_forced_or_malformed_rerun_with_same_payload_skips_backup(
     tmp_path,
     force: bool,
     malformed_metadata: bool,
@@ -130,7 +130,8 @@ def test_brutal_doom_forced_or_malformed_rerun_replaces_with_backup(
         clock=FakeClock(),
     )
 
-    assert any(backups.iterdir())
+    assert dest.read_bytes() == b"same bytes"
+    assert not backups.exists()
     assert not dest.with_suffix(dest.suffix + ".tmp").exists()
 
 
@@ -147,7 +148,7 @@ def test_changed_brutal_doom_payload_replaces_content_with_backup(tmp_path) -> N
     install_brutal_doom_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, brutal_source(), clock=FakeClock())
 
     assert dest.read_bytes() == b"new bytes"
-    assert any(backups.iterdir())
+    assert [path.read_bytes() for path in backups.iterdir()] == [b"old bytes"]
     assert not dest.with_suffix(dest.suffix + ".tmp").exists()
 
 
@@ -234,4 +235,25 @@ def test_corrupt_installed_project_brutality_payload_is_replaced_from_current_so
     install_project_brutality_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, source, clock=FakeClock())
 
     assert zipfile.is_zipfile(dest)
-    assert any(backups.iterdir())
+    assert [path.read_bytes() for path in backups.iterdir()] == [b"corrupt"]
+
+
+def test_forced_project_brutality_rerun_with_same_archive_skips_backup(tmp_path) -> None:
+    archive_path = tmp_path / "project-brutality.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("Project_Brutality-main/gameinfo.txt", "game info")
+    dest = tmp_path / "mods" / "project-brutality.pk3"
+    metadata_path = tmp_path / "mods" / "project-brutality.json"
+    backups = tmp_path / "backups"
+    logger = logging.getLogger("test")
+    source = ModSource.github(url="https://api.github.com/repos/example/project/zipball/main", tag="main")
+    install_project_brutality_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, source, clock=FakeClock())
+    installed = dest.read_bytes()
+
+    install_project_brutality_archive(
+        archive_path, dest, metadata_path, file_workspace(backups, logger), logger, source, force=True, clock=FakeClock()
+    )
+
+    assert dest.read_bytes() == installed
+    assert not backups.exists()
+    assert not dest.with_suffix(dest.suffix + ".tmp").exists()
