@@ -59,8 +59,20 @@ GROUP_RULES: tuple[GroupRule, ...] = (
     GroupRule("map-packs", ("map_pack", "preset"), ("map pack", "mappack", "maps", "levels", "megawad", "episode", "dtwid", "sigil")),
     GroupRule("mutators", ("mod",), ("mutator", "mutators", "randomizer", "monsters only", "gameplay")),
     GroupRule("textures", ("mod",), ("texture", "textures", "brightmap", "brightmaps", "voxel", "voxels", "neural", "upscale")),
-    GroupRule("visors", ("mod",), ("visor", "visors", "hud", "heads up", "crosshair")),
-    GroupRule("music", ("mod",), ("music", "soundtrack", "midi", "ost")),
+    GroupRule("visors", ("mod",), ("visor", "visors", "hud", "hud mod", "mini hud", "heads up", "crosshair")),
+    GroupRule("music", ("mod",), ("music", "soundtrack", "midi", "midi pack", "ost")),
+)
+
+# Terms that also occur inside ordinary words (Watchtower, ghostly, Hudson,
+# burgundy, advisor, ...): every term of three letters or fewer, plus "visor"
+# and "midi". They match only as whole words; glued compounds such as "hudmods"
+# match through the multi-word terms above.
+WHOLE_WORD_TERMS = frozenset({"tc", "ost", "hud", "gun", "visor", "visors", "midi"})
+
+# Word boundaries inside a name: camel case ("LiteHUD"), an acronym before a
+# word ("HUDLite"), and letters next to digits or a version ("OSTv2", "D2OST").
+_GLUED_WORD_BOUNDARY = re.compile(
+    r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]{2})|(?<=[A-Za-z])(?=[vV]?[0-9])|(?<=[0-9])(?=[A-Za-z])"
 )
 
 
@@ -275,14 +287,13 @@ def _path_group_values(path: Path | None, root: Path) -> list[str]:
 
 def _contains_term(text: str, term: str) -> bool:
     normalized_term = _normalize_text(term)
-    if " " in normalized_term:
-        # Multi-word terms also match glued spellings, e.g. "masterlevels".
-        return normalized_term.replace(" ", "") in _normalize_text(text).replace(" ", "")
-    # A single-word term matches only a whole word or its plural, in the text as
-    # written ("MegaWAD") or split at camel case and digits ("NeuralUpscale", "Episode1").
-    split_text = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Za-z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])", " ", text)
-    word = re.compile(rf"\b{re.escape(normalized_term)}s?\b")
-    return any(word.search(_normalize_text(value)) for value in (text, split_text))
+    if normalized_term in WHOLE_WORD_TERMS:
+        # A whole word or its plural, in the name as written or split into words.
+        word = re.compile(rf"\b{re.escape(normalized_term)}s?\b")
+        return any(word.search(_normalize_text(value)) for value in (text, _GLUED_WORD_BOUNDARY.sub(" ", text)))
+    # Other terms match anywhere, ignoring spaces, so "weaponmods" matches
+    # "weapon" and "masterlevels" matches "master levels".
+    return normalized_term.replace(" ", "") in _normalize_text(text).replace(" ", "")
 
 
 def _normalize_text(value: str) -> str:
