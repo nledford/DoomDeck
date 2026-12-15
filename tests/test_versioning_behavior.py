@@ -212,7 +212,7 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertIn("{{ uv }} run pytest", justfile)
         self.assertIn("{{ uv }} build --clear", justfile)
         self.assertEqual(checks["jobs"]["ci-passed"]["name"], "CI passed")
-        self.assertEqual(checks["jobs"]["ci-passed"]["needs"], ["static", "test"])
+        self.assertEqual(checks["jobs"]["ci-passed"]["needs"], ["static", "test", "release-check"])
 
     def test_pull_request_workflow_reports_diff_coverage_outside_required_checks(self) -> None:
         workflow_path = PROJECT_ROOT / ".github" / "workflows" / "pull-request.yml"
