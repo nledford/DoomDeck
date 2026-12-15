@@ -59,7 +59,7 @@ def doomrunner_shortcut_proton_options_paths(
         return []
     try:
         shortcuts = steam_library.read_shortcuts(steam.shortcuts_vdf)
-    except DoomDeckError as exc:
+    except (DoomDeckError, OSError) as exc:
         logger.warning("Could not read Steam shortcuts to find Doom Runner's Proton prefix: %s", exc)
         return []
     doomrunner_exe = str(dirs.doomrunner / "DoomRunner.exe")
