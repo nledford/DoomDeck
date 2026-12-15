@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from typing import cast
 
+import pytest
 from fakes import FakeClock, file_workspace
 
 from doomdeck.application.content_groups import (
@@ -111,6 +112,40 @@ def test_items_outside_the_managed_folder_are_grouped_by_their_own_name(tmp_path
     groups = build_content_groups([outside], tmp_path / "Doom")
 
     assert group_names(groups) == {"other": ["mystery-addon"]}
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "kind", "group_id"),
+    [
+        # Group terms inside ordinary words must not match.
+        ("mods/Pitch Black/pitchblack.pk3", "mod", "other"),
+        ("mods/Watchtower.pk3", "mod", "other"),
+        ("mods/ghost/ghostly.pk3", "mod", "other"),
+        ("mods/hostile/x.pk3", "mod", "other"),
+        ("mods/Hudson/hudson.pk3", "mod", "other"),
+        ("mods/burgundy.pk3", "mod", "other"),
+        # Whole words, plurals, and glued or camel-case spellings still match.
+        ("mods/Aliens TC/aliens.pk3", "mod", "total-conversions"),
+        ("mods/Doom_OST.pk3", "mod", "music"),
+        ("mods/LiteHUD.pk3", "mod", "visors"),
+        ("mods/Guns_Galore.pk3", "mod", "weapon-mods"),
+        ("mods/NeuralUpscale.pk3", "mod", "textures"),
+        ("mods/ProjectBrutality.pk3", "mod", "brutal-doom-forks"),
+        ("mods/brutaldoom-v21.pk3", "mod", "brutal-doom-forks"),
+        ("mods/MonstersOnly.pk3", "mod", "mutators"),
+        ("pwads/masterlevels/attack.wad", "map_pack", "master-levels"),
+        ("pwads/MasterLevels.wad", "map_pack", "master-levels"),
+        ("pwads/Master Levels/attack.wad", "map_pack", "master-levels"),
+        ("pwads/megawads/community.wad", "map_pack", "map-packs"),
+        ("pwads/Episode1.wad", "map_pack", "map-packs"),
+    ],
+)
+def test_group_terms_match_whole_words_in_names_and_folders(tmp_path, relative_path, kind, group_id) -> None:
+    root = tmp_path / "Doom"
+    path = root / relative_path
+    item = ContentItem(id=f"{kind}:item", display_name=path.stem, kind=kind, path=path)
+
+    assert [group.id for group in build_content_groups([item], root)] == [group_id]
 
 
 def test_unknown_items_are_kept_in_other_group(tmp_path) -> None:
