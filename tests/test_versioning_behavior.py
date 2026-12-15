@@ -234,6 +234,23 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertIn('red-first base="origin/master":', justfile)
         self.assertIn('{{ uv }} run python scripts/check_red_first.py "{{ base }}"', justfile)
 
+    def test_red_first_workflow_runs_only_for_the_behavior_label(self) -> None:
+        workflow_path = PROJECT_ROOT / ".github" / "workflows" / "red-first.yml"
+        red_first = cast(
+            dict[str, Any], yaml.load(workflow_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        )
+        job = red_first["jobs"]["red-first"]
+        runs = "\n".join(step.get("run", "") for step in job["steps"])
+        checkout = job["steps"][0]["with"]
+
+        self.assertEqual(list(red_first["on"]), ["pull_request"])
+        self.assertTrue({"labeled", "unlabeled", "synchronize"} <= set(red_first["on"]["pull_request"]["types"]))
+        self.assertEqual(job["if"], "contains(github.event.pull_request.labels.*.name, 'behavior')")
+        self.assertEqual(checkout["ref"], "${{ github.event.pull_request.head.sha }}")
+        self.assertEqual(checkout["fetch-depth"], "0")
+        self.assertIn('just red-first "origin/$BASE_REF"', runs)
+        self.assertIn('>> "$GITHUB_STEP_SUMMARY"', runs)
+
 
 if __name__ == "__main__":
     unittest.main()
