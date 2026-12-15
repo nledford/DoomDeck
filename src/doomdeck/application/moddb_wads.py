@@ -112,10 +112,16 @@ def install_moddb_wad_archive(
 
     `dry_run` only tolerates a missing download, because a dry run skips downloading it.
     """
-    if not src.exists() and not dry_run:
-        raise DoomDeckError(f"ModDB WAD download is missing: {src}")
+    direct_payload = src.suffix.lower() in MODDB_WAD_PAYLOAD_SUFFIXES
+    if not src.exists():
+        if not dry_run:
+            raise DoomDeckError(f"ModDB WAD download is missing: {src}")
+        if not direct_payload:
+            # The dry run did not download the archive, so its payloads cannot be listed yet.
+            logger.info("Install ModDB WAD archive payloads after download: %s -> %s", src, dest_dir)
+            return []
 
-    if src.suffix.lower() in MODDB_WAD_PAYLOAD_SUFFIXES:
+    if direct_payload:
         return _install_direct_moddb_wad_payload(src, dest_dir, workspace, logger)
 
     if not zipfile.is_zipfile(src):
