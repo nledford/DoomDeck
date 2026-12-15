@@ -15,3 +15,144 @@ doomdeck.domain.wads.x_clean_pwad_filename__mutmut_31
 
 # str(path) vs str(None) for a key; on Linux str(path) equals path.as_posix(), the next key.
 doomdeck.domain.wads.x__override_keys__mutmut_2
+
+# moved_existing starts falsy either way; it is only read as a condition.
+doomdeck.application.restore.x_restore_backup_archive__mutmut_24
+
+# _remove_path runs only on a path that exists or is a symlink, so unlink never meets a missing path.
+doomdeck.application.restore.x__remove_path__mutmut_4
+doomdeck.application.restore.x__remove_path__mutmut_5
+
+# The external backups folder sits beside the managed root, which exists when the clean runs,
+# so its parent always exists and mkdir never needs parents=True.
+doomdeck.application.maintenance.x_execute_clean__mutmut_1
+doomdeck.application.maintenance.x_execute_clean__mutmut_3
+doomdeck.application.maintenance.x_execute_clean__mutmut_5
+
+# check=None and an omitted check both mean check=False for subprocess.run.
+doomdeck.application.steam.x_shutdown_steam__mutmut_17
+doomdeck.application.steam.x_shutdown_steam__mutmut_21
+
+# The workspace backup label defaults to the path's name, which is the label passed here.
+doomdeck.application.managed_mods.x__replace_from_staged__mutmut_9
+doomdeck.application.managed_mods.x__replace_from_staged__mutmut_12
+
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
+doomdeck.application.managed_mods.x_read_managed_mod_metadata__mutmut_5
+doomdeck.application.doomrunner.x_write_doomrunner_live_config__mutmut_23
+doomdeck.application.launchers.x_read_existing_preset_manifest__mutmut_10
+doomdeck.application.launchers.x_refresh_existing_doomrunner_content_groups__mutmut_9
+doomdeck.application.launchers.x_is_generated_preset_launcher__mutmut_7
+
+# Changes the label of a validation error that read_managed_mod_metadata catches and turns into None.
+doomdeck.application.managed_mods.x_read_managed_mod_metadata__mutmut_8
+
+# allowZip64 defaults to True; each member's ZipInfo sets ZIP_DEFLATED, so the archive-level
+# compression argument never applies.
+doomdeck.application.managed_mods.x__repack_project_brutality_zip__mutmut_14
+doomdeck.application.managed_mods.x__repack_project_brutality_zip__mutmut_15
+
+# `written` only feeds the `written == 0` check; any change to the increment keeps it nonzero once
+# a member is written and zero when none is.
+doomdeck.application.managed_mods.x__repack_project_brutality_zip__mutmut_40
+doomdeck.application.managed_mods.x__repack_project_brutality_zip__mutmut_41
+doomdeck.application.managed_mods.x__repack_project_brutality_zip__mutmut_42
+
+# None and "" are both falsy, and the payload member is only written to metadata when truthy.
+doomdeck.application.managed_mods.x__stage_brutal_doom_payload__mutmut_1
+
+# The workspace backup label defaults to the path's name, which is the label passed here.
+doomdeck.application.moddb_wads.x__install_moddb_wad_payload__mutmut_42
+doomdeck.application.moddb_wads.x__install_moddb_wad_payload__mutmut_44
+
+# The score is still 0 when the rerelease bonus is added, so `= 50` and `+= 50` agree.
+doomdeck.application.wads.x_score_iwad_candidate__mutmut_8
+# The size of an unreadable file only meets the `> 1_000_000` check; 0 and 1 both fail it.
+doomdeck.application.wads.x_score_iwad_candidate__mutmut_37
+
+# The workspace backup label defaults to the path's name, which is the label passed here.
+doomdeck.application.wads.x_copy_wads__mutmut_42
+doomdeck.application.wads.x_copy_wads__mutmut_44
+
+# overwrite_existing is only read as a condition, where None and False agree.
+doomdeck.application.wads.x_copy_addon_wads__mutmut_6
+doomdeck.application.wads.x_import_game_sources__mutmut_91
+doomdeck.application.wads.x__copy_strife_voices__mutmut_23
+
+# copy_wads matches the destination name case-insensitively and writes it upper-cased, so the
+# key's case does not matter.
+doomdeck.application.wads.x__copy_strife_voices__mutmut_31
+
+# Asks for DOOM2.WAD instead of doom2.wad; find_managed_iwad upper-cases the name and then
+# matches case-insensitively, so both find the same file.
+doomdeck.application.doomrunner.x_choose_doomrunner_default_iwad__mutmut_7
+
+# The default for a preset without a name only enters the set of names checked against the
+# preferred preset names, none of which is "", "None", or "XXXX".
+doomdeck.application.doomrunner.x_choose_doomrunner_selected_preset__mutmut_17
+doomdeck.application.doomrunner.x_choose_doomrunner_selected_preset__mutmut_19
+doomdeck.application.doomrunner.x_choose_doomrunner_selected_preset__mutmut_22
+
+# Launcher detection decodes with errors="ignore" and looks for ASCII markers, which every
+# ASCII-compatible locale encoding decodes the same way.
+doomdeck.application.launchers.x_is_generated_preset_launcher__mutmut_2
+doomdeck.application.launchers.x_is_generated_preset_launcher__mutmut_4
+
+# Path.resolve() without strict=True does not raise FileNotFoundError, so the handler never runs.
+doomdeck.application.launchers.x_remove_stale_generated_launchers__mutmut_11
+
+# The workspace backup label defaults to the path's name, which is the label passed here.
+doomdeck.application.launchers.x_remove_stale_generated_launchers__mutmut_18
+doomdeck.application.launchers.x_remove_stale_generated_launchers__mutmut_20
+
+# build_preset_manifest gives every preset with mod files a missing_hint and exactly one file, so
+# the default hint is never used and the guard starts empty when the first file is added.
+doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_17
+doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_18
+doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_19
+doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_20
+
+# write_content_group_metadata and write_preset_manifest take a logger they never use.
+doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_61
+doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_69
+
+# Pydantic serializes in JSON mode for every mode string other than "python".
+doomdeck.application.launchers.x_write_preset_manifest__mutmut_15
+doomdeck.application.launchers.x_write_preset_manifest__mutmut_16
+
+# build_uzdoom_autoexec never reads its deck parameter.
+doomdeck.application.uzdoom.x_build_uzdoom_autoexec__mutmut_1
+doomdeck.application.uzdoom.x_write_uzdoom_configs__mutmut_42
+doomdeck.application.uzdoom.x_write_uzdoom_configs__mutmut_44
+
+# write_uzdoom_configs always passes graphics settings, so build_uzdoom_ini never reads deck there.
+doomdeck.application.uzdoom.x_write_uzdoom_configs__mutmut_69
+doomdeck.application.uzdoom.x_write_uzdoom_configs__mutmut_72
+
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
+doomdeck.application.uzdoom.x_write_uzdoom_configs__mutmut_25
+doomdeck.application.uzdoom.x_write_uzdoom_configs__mutmut_48
+
+# A file shorter than five lines leaves nothing to migrate after the four header lines, so
+# returning it early (`<= 4`, `< 5`) gives the same text.
+doomdeck.application.uzdoom.x__migrate_autoexec__mutmut_7
+doomdeck.application.uzdoom.x__migrate_autoexec__mutmut_8
+
+# in_global and inserted start falsy either way and are only read as conditions before they
+# are set to a bool.
+doomdeck.application.uzdoom.x__apply_graphics__mutmut_11
+doomdeck.application.uzdoom.x__apply_graphics__mutmut_15
+
+# The ini text comes from read_text, which turns "\r" line endings into "\n", so no line ends
+# with a bare "\r".
+doomdeck.application.uzdoom.x__apply_graphics__mutmut_23
+doomdeck.application.uzdoom.x__apply_graphics__mutmut_77
+
+# A comment marker stays part of the key, which then matches no setting name, so comment lines
+# are kept with or without the comment check.
+doomdeck.application.uzdoom.x__apply_graphics__mutmut_54
+doomdeck.application.uzdoom.x__apply_graphics__mutmut_55
+
+# Only the text before the first "=" is used, whatever the split limit.
+doomdeck.application.uzdoom.x__apply_graphics__mutmut_61
+doomdeck.application.uzdoom.x__apply_graphics__mutmut_64

@@ -1,7 +1,10 @@
 """Shared pytest configuration."""
 from __future__ import annotations
 
+import locale
 import os
+import sys
+from collections.abc import Iterator
 
 import pytest
 from golden_support import Goldens
@@ -48,3 +51,20 @@ def no_programs_running(request: pytest.FixtureRequest, monkeypatch: pytest.Monk
 @pytest.fixture
 def goldens(request: pytest.FixtureRequest) -> Goldens:
     return Goldens(bool(request.config.getoption("--update-goldens")))
+
+
+@pytest.fixture
+def ascii_locale() -> Iterator[None]:
+    """Switch the process to the C locale, whose default text encoding is ASCII.
+
+    Files DoomDeck shares with other programs are UTF-8 whatever the user's locale; reading
+    non-ASCII text under this fixture fails wherever the code relies on the locale's encoding.
+    """
+    if sys.flags.utf8_mode:
+        pytest.skip("Python UTF-8 mode decodes files as UTF-8 under every locale")
+    previous = locale.setlocale(locale.LC_CTYPE)
+    locale.setlocale(locale.LC_CTYPE, "C")
+    try:
+        yield
+    finally:
+        locale.setlocale(locale.LC_CTYPE, previous)
