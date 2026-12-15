@@ -464,9 +464,9 @@ DTWID_MIRROR_URL = "https://www.moddb.com/downloads/mirror/1/dtwid.zip"
 def _use_fake_moddb_sources(bdd_context: dict[str, Any], archive_bytes: bytes) -> None:
     selected = ModDBDownload("DTWID", DTWID_PAGE_URL, "dtwid.zip", DTWID_MIRROR_URL, "", "")
 
-    def fake_upstream_sources(_logger: logging.Logger, _dry_run: bool) -> UpstreamSources:
+    def fake_upstream_sources(_logger: logging.Logger, dry_run: bool) -> UpstreamSources:
         return UpstreamSources(
-            downloader=FakeDownloader({DTWID_MIRROR_URL: archive_bytes}),
+            downloader=FakeDownloader({DTWID_MIRROR_URL: archive_bytes}, dry_run=dry_run),
             releases=FakeReleaseSource(),
             moddb=FakeModDBSource(wads={DTWID_PAGE_URL: selected}),
         )

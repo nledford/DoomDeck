@@ -18,7 +18,7 @@ from doomdeck.domain.downloads import (
     ReleaseAsset,
 )
 from doomdeck.domain.models import DoomDeckError
-from doomdeck.domain.steam import ShortcutUpdate, SteamShortcut
+from doomdeck.domain.steam import ShortcutUpdate, SteamShortcut, compat_mapping_key
 from doomdeck.infrastructure.files import DryRunWorkspace, FileWorkspace
 
 FIXED_NOW = datetime.datetime(2026, 6, 12, 12, 0, 0, 123456)
@@ -83,10 +83,14 @@ class RecordingWorkspace:
 
 
 class FakeDownloader:
-    """Serve fixed bytes per URL, with the same host and integrity checks as the real downloader."""
+    """Serve fixed bytes per URL, with the same host and integrity checks as the real downloader.
 
-    def __init__(self, payloads: dict[str, bytes] | None = None) -> None:
+    A dry run checks the URL and any existing file, then returns the destination without writing.
+    """
+
+    def __init__(self, payloads: dict[str, bytes] | None = None, *, dry_run: bool = False) -> None:
         self.payloads = payloads if payloads is not None else {}
+        self.dry_run = dry_run
         self.calls: list[tuple[str, Path]] = []
 
     def download(
@@ -106,6 +110,8 @@ class FakeDownloader:
         self.calls.append((url, dest))
         if dest.exists() and not force:
             self._verify(dest, url, verification)
+            return dest
+        if self.dry_run:
             return dest
         if url not in self.payloads:
             raise DoomDeckError(f"Failed to download {url}: no fake payload")
@@ -202,8 +208,8 @@ class FakeSteamLibrary:
 
     def read_shortcuts(self, shortcuts_path: Path) -> tuple[SteamShortcut, ...]:
         return tuple(
-            SteamShortcut(entry["appname"], entry["exe"], entry["appid"])
-            for entry in self._load(shortcuts_path, {"shortcuts": {}})["shortcuts"].values()
+            SteamShortcut(entry["appname"], entry["exe"], self._appid(entry, shortcuts_path))
+            for entry in self._shortcuts(shortcuts_path).values()
         )
 
     def upsert_shortcut(
@@ -218,7 +224,7 @@ class FakeSteamLibrary:
         match_exe: bool = True,
         remove_other: Callable[[str], bool] | None = None,
     ) -> ShortcutUpdate:
-        shortcuts: dict[str, dict] = self._load(shortcuts_path, {"shortcuts": {}})["shortcuts"]
+        shortcuts = self._shortcuts(shortcuts_path)
         exe_value = f'"{exe}"'
         key = next(
             (key for key, entry in shortcuts.items() if entry["appname"] == appname or (match_exe and entry["exe"] == exe_value)),
@@ -238,15 +244,18 @@ class FakeSteamLibrary:
         return ShortcutUpdate(shortcuts[key]["appid"], key, created, tuple(removed), content)
 
     def set_compat_tool(self, localconfig_path: Path, appid: int, compat_tool: str) -> str:
-        document = self._load(localconfig_path, {"compat_tools": {}})
-        document["compat_tools"][str(appid & 0xFFFFFFFF)] = compat_tool
+        document = self._load(localconfig_path, {})
+        mapping = document.setdefault("compat_tools", {})
+        if not isinstance(mapping, dict):
+            raise DoomDeckError("Steam text VDF key is not an object: compat_tools")
+        mapping[compat_mapping_key(appid)] = {"name": compat_tool}
         return json.dumps(document)
 
     def compat_tool_appids(self, localconfig_path: Path, appids: Iterable[int]) -> list[int] | None:
-        mapping = self._load(localconfig_path, {"compat_tools": {}}).get("compat_tools")
+        mapping = self._load(localconfig_path, {}).get("compat_tools", {})
         if not isinstance(mapping, dict):
             return None
-        return [appid for appid in appids if str(appid & 0xFFFFFFFF) in mapping]
+        return [appid for appid in appids if isinstance(mapping.get(compat_mapping_key(appid)), dict)]
 
     def register_autosave_profile(self, configset_path: Path, profile_key: str) -> str:
         document = self._load(configset_path, {"controller_config": {}})
@@ -255,6 +264,25 @@ class FakeSteamLibrary:
 
     def render_input_layout(self, layout: ControlScheme, url: str | None = None) -> str:
         return json.dumps({"title": layout.name, "url": url or "template://doomdeck_hybrid_kbm.vdf"})
+
+    @classmethod
+    def _shortcuts(cls, shortcuts_path: Path) -> dict[str, dict]:
+        shortcuts = cls._load(shortcuts_path, {"shortcuts": {}}).get("shortcuts")
+        if not isinstance(shortcuts, dict):
+            raise DoomDeckError("shortcuts.vdf does not contain a top-level shortcuts object")
+        return shortcuts
+
+    @staticmethod
+    def _appid(entry: dict, shortcuts_path: Path) -> int | None:
+        appid = entry.get("appid")
+        if appid is None:
+            return None
+        try:
+            return int(appid)
+        except (TypeError, ValueError) as exc:
+            raise DoomDeckError(
+                f"Steam shortcut {entry['appname']!r} in {shortcuts_path} has a malformed appid: {appid!r}"
+            ) from exc
 
     @staticmethod
     def _load(path: Path, empty: dict) -> dict:
