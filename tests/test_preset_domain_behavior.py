@@ -423,3 +423,12 @@ def test_preset_manifest_built_in_code_rejects_an_unsupported_schema() -> None:
     assert _parse_error(PresetManifest.model_validate, {**manifest_json, "manifest_schema": "other/v2"}) == (
         "Unsupported preset manifest schema: other/v2"
     )
+
+
+@pytest.mark.parametrize("key", ["pwad_display_names", "wad_display_names"])
+@pytest.mark.parametrize("value", ["x", [1], 7], ids=["text", "list", "number"])
+def test_preset_manifest_drops_display_names_that_are_not_objects(key: str, value: object) -> None:
+    manifest = PresetManifest.model_validate({**_manifest_json(), key: value})
+
+    assert getattr(manifest, key) is None
+    assert key not in manifest.model_dump(mode="json")

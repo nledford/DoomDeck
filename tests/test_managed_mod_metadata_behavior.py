@@ -74,3 +74,13 @@ def test_mod_metadata_absent_and_empty_values_match_each_other(tmp_path: Path) -
 
     assert metadata_matches(metadata_path, {"source_type": "moddb", "source_channel": ""}, ["source_type", "source_channel", "source_md5"])
     assert not metadata_matches(metadata_path, {"source_type": "moddb", "source_channel": "stable"}, ["source_type", "source_channel"])
+
+
+def test_content_groups_describe_the_file_mod_metadata_says_is_installed(tmp_path: Path) -> None:
+    dirs, _, metadata_path = _installed_brutal_doom(tmp_path, b"{}")
+    renamed = dirs.brutal / "brutal-doom-v22.pk3"
+    renamed.write_bytes(b"pk3")
+    metadata_path.write_text(json.dumps({**SOURCE, "installed": str(renamed)}), encoding="utf-8")
+
+    assert _brutal_doom_item_metadata(dirs, renamed).items() >= SOURCE.items()
+    assert "source_type" not in _brutal_doom_item_metadata(dirs, BRUTAL_DOOM_MOD.alias_path(dirs.brutal))

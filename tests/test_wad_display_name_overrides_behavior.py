@@ -69,6 +69,8 @@ def test_wad_display_names_prefer_the_file_then_manifest_wad_then_pwad_names(tmp
     manifest = make_doomrunner_manifest(dirs).model_copy(update={"pwad_display_names": {WAD: "PWAD name"}})
 
     assert _wad_display_name(dirs, manifest) == "PWAD name"
+    _write_overrides(dirs, json.dumps({"display_names": {WAD: "   "}}))
+    assert _wad_display_name(dirs, manifest) == "PWAD name"
     manifest = manifest.model_copy(update={"wad_display_names": {"display_names": {WAD: "WAD name"}}})
     assert _wad_display_name(dirs, manifest) == "WAD name"
     _write_overrides(dirs, json.dumps({"display_names": {WAD: "File name"}}))
