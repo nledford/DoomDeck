@@ -9,7 +9,9 @@ from pathlib import Path
 from doomdeck.application.docs import write_docs, write_doomrunner_setup_guide
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
+    ProcessDetector,
     doomrunner_options_paths,
+    ensure_doomrunner_not_running,
     write_doomrunner_live_config,
 )
 from doomdeck.application.graphics import (
@@ -57,6 +59,7 @@ from doomdeck.domain.mods import (
     PROJECT_BRUTALITY_MOD,
 )
 from doomdeck.domain.paths import all_managed_dirs
+from doomdeck.infrastructure.processes import is_process_running
 
 
 @dataclasses.dataclass(frozen=True)
@@ -325,7 +328,14 @@ def run_install_wads(
     steam_library: SteamLibrary,
     dry_run: bool,
     force_download: bool,
+    process_detector: ProcessDetector = is_process_running,
 ) -> None:
+    # The Proton-prefix copy is the live file Doom Runner rewrites on exit, so check before changing anything.
+    proton_options = [
+        path for path in doomrunner_shortcut_proton_options_paths(steam, dirs, steam_library, logger) if path.exists()
+    ]
+    if proton_options:
+        ensure_doomrunner_not_running(process_detector)
     for directory in [dirs.root, dirs.configs, dirs.doomrunner_config, dirs.downloads, dirs.pwads, dirs.backups, dirs.logs]:
         workspace.ensure_dir(directory)
 
@@ -355,7 +365,7 @@ def run_install_wads(
         content_groups,
         workspace,
         logger,
-        extra_options_paths=doomrunner_shortcut_proton_options_paths(steam, dirs, steam_library, logger),
+        extra_options_paths=proton_options,
     )
 
 
