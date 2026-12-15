@@ -56,6 +56,12 @@ jobs:
       - name: Check architecture contracts
         run: just architecture-check
 
+      - name: Check declared dependencies
+        run: just deps
+
+      - name: Check spelling
+        run: just typos
+
       - name: Check installer syntax
         run: just installer-check
 
@@ -64,6 +70,9 @@ jobs:
 
       - name: Lint workflows
         run: just actionlint
+
+      - name: Validate Dependabot settings
+        run: just dependabot-check
 
       - name: Audit workflow security
         run: just zizmor

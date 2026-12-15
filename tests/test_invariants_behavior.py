@@ -6,7 +6,6 @@ import io
 import os
 import re
 import shutil
-import socket
 import stat
 import subprocess
 import zipfile
@@ -165,12 +164,7 @@ def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Sandbox:
     ]:
         monkeypatch.setenv(name, str(home / sub))
     monkeypatch.delenv("DOOMDECK_INSTALL_DIR", raising=False)
-
-    def refuse_network(*_args: object, **_kwargs: object) -> None:
-        raise AssertionError("tests must not open network connections")
-
-    monkeypatch.setattr(socket.socket, "connect", refuse_network)
-    monkeypatch.setattr(socket, "create_connection", refuse_network)
+    # pytest-socket (pyproject.toml addopts) blocks network connections in every test.
     monkeypatch.setattr("doomdeck.application.graphics.detect_hardware", lambda: HardwareInfo())
     monkeypatch.setattr(cli, "detect_steamos", lambda: (True, "SteamOS test fixture"))
 

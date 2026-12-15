@@ -146,3 +146,31 @@ def test_hypothesis_ci_profile_is_still_derandomized() -> None:
     profile = settings.get_profile("ci")
 
     assert profile.derandomize is True, f"tests/conftest.py's `ci` profile must check the same examples every run. {LOOSENING}"
+
+
+def pytest_addopts() -> list[str]:
+    return pyproject()["tool"]["pytest"]["ini_options"]["addopts"]
+
+
+def test_tests_still_block_network_sockets() -> None:
+    addopts = pytest_addopts()
+
+    assert "--disable-socket" in addopts, f"pytest-socket no longer blocks the network in tests. {LOOSENING}"
+    assert not any(option.startswith("--allow-hosts") for option in addopts), f"tests may reach hosts. {LOOSENING}"
+
+
+MAX_TEST_TIMEOUT_SECONDS = 60
+
+
+def test_every_test_still_has_a_timeout() -> None:
+    timeout = float(pyproject()["tool"]["pytest"]["ini_options"]["timeout"])
+
+    assert 0 < timeout <= MAX_TEST_TIMEOUT_SECONDS, f"pytest-timeout allows {timeout} seconds per test. {LOOSENING}"
+
+
+def test_tests_still_run_in_random_order() -> None:
+    addopts = pytest_addopts()
+
+    # `-p no:randomly` may be one option or two.
+    assert not any(option.endswith("no:randomly") for option in addopts), f"pytest-randomly is off. {LOOSENING}"
+    assert "--randomly-dont-reorganize" not in addopts, f"pytest-randomly no longer shuffles the tests. {LOOSENING}"

@@ -61,6 +61,11 @@ architecture-check:
 installer-check:
     sh -n install.sh
 
+# Check spelling in tracked text files; settings and allowed words are under `[tool.typos]` in pyproject.toml.
+[group("check")]
+typos:
+    {{ uv }} run typos
+
 # Lint the installer shell script as POSIX sh.
 [group("check")]
 installer-lint:
@@ -70,6 +75,11 @@ installer-lint:
 [group("check")]
 actionlint:
     {{ uv }} tool run --from actionlint-py==1.7.12.25 actionlint .github/workflows/*.yml
+
+# Validate the Dependabot settings against the schema bundled with check-jsonschema; actionlint checks only workflows.
+[group("check")]
+dependabot-check:
+    {{ uv }} run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml
 
 # Audit GitHub Actions workflows and Dependabot settings for security issues; online audits are off so results depend only on the files. zizmor needs Python 3.11 or newer.
 [group("check")]
@@ -88,7 +98,7 @@ red-first base="origin/master":
 
 # Run the standard local verification set.
 [group("check")]
-check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check architecture-check test cli-help module-help legacy-help
+check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check architecture-check deps typos test cli-help module-help legacy-help
 
 # Report cyclomatic complexity.
 [group("analysis")]

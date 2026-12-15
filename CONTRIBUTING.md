@@ -86,6 +86,14 @@ just analysis
 
 `just quality` runs the same coverage and dependency checks with calibrated complexity and maintainability gates.
 
+pytest runs every test with three guards, set under `[tool.pytest.ini_options]` in `pyproject.toml`:
+
+- [pytest-socket](https://github.com/miketheman/pytest-socket) blocks the network. A test that opens a TCP socket or looks up a host name fails with `SocketBlockedError`; give it a fake instead, as `tests/fakes.py` does for downloads. If a test truly needs a socket, mark it `@pytest.mark.enable_socket` with a comment that says why.
+- [pytest-timeout](https://github.com/pytest-dev/pytest-timeout) fails a test that runs longer than 60 seconds. The slowest test takes a few seconds, so a timeout means a hang.
+- [pytest-randomly](https://github.com/pytest-dev/pytest-randomly) runs the tests in a random order and prints the seed in the header (`Using --randomly-seed=N`). A test that fails only in some orders depends on another test: rerun it with `--randomly-seed=N` (or `--randomly-seed=last`) and fix the shared state. `-p no:randomly` runs the tests in file order. The order does not change the Hypothesis examples below.
+
+`just check` also runs `just typos`, which checks spelling with [typos](https://github.com/crate-ci/typos). Settings are under `[tool.typos]` in `pyproject.toml`; add a word that typos flags wrongly to `extend-identifiers` or `extend-words` there with a comment.
+
 `just coverage` measures branch coverage as well as line coverage. Before opening a pull request, run `just diff-coverage` to see coverage of the lines your branch changes against `origin/master` (use `just diff-coverage <ref>` for another base). On pull requests, the `Diff coverage` job writes the same report to the job summary; it is not part of the required `CI passed` check. Neither command enforces a threshold. Use uncovered changed lines and branches to find test cases you missed.
 
 Golden files in `tests/golden/` hold the exact bytes of generated files that another program reads: the Steam Input layout and `shortcuts.vdf` (Steam), Doom Runner's `options.json`, `preset-manifest.json`, `content-groups.json`, and one UZDoom config, autoexec, and preset launcher. `tests/test_golden_files.py` generates them from a fixed synthetic managed folder with a fixed clock and writes `/DOOMDECK_ROOT` in place of the temporary managed folder path. On a mismatch the test prints a unified diff; for `shortcuts.vdf` the diff is of the parsed entries. When a change to the output is intended, rewrite the files (each rewritten file's test reports as skipped, not passed) and review the diff:
@@ -114,8 +122,11 @@ For GitHub Actions workflow or Dependabot changes, run:
 
 ```bash
 just actionlint
+just dependabot-check
 just zizmor
 ```
+
+`just dependabot-check` validates `.github/dependabot.yml` against the Dependabot schema bundled with [check-jsonschema](https://check-jsonschema.readthedocs.io/).
 
 `just zizmor` runs the [zizmor](https://docs.zizmor.sh/) security audits offline. Fix a finding in the workflow; when a finding is acceptable, put `# zizmor: ignore[<audit>]` on the flagged line with a comment above it that says why.
 

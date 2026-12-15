@@ -9,8 +9,12 @@ from hypothesis import settings
 
 # Property tests run derandomized by default so every run checks the same
 # examples. Set HYPOTHESIS_PROFILE=explore for a longer randomized search.
+# pytest-randomly's test order and random.seed() resets do not change these examples:
+# a derandomized test seeds Hypothesis from a digest of the test function.
 settings.register_profile("ci", derandomize=True, database=None, deadline=None, max_examples=50)
-settings.register_profile("explore", deadline=None, max_examples=1000)
+# derandomize=False is explicit: with CI set, Hypothesis's built-in "ci" profile is the default
+# parent, and "explore" would otherwise inherit derandomize=True and repeat the same examples.
+settings.register_profile("explore", derandomize=False, deadline=None, max_examples=1000)
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "ci"))
 
 
