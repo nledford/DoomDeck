@@ -1,6 +1,7 @@
 """Hardware observations and explicitly selected graphics settings."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -61,6 +62,14 @@ class GraphicsSettingsDocument(BaseModel):
     height: StrictInt | None = Field(gt=0)
     fps: StrictInt | None = Field(ge=0)
     monitor: StrictInt = Field(ge=0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _require_object(cls, data: object) -> object:
+        if not isinstance(data, Mapping):
+            # Pydantic reports only a ValueError as a validation problem; a TypeError would escape as a crash.
+            raise ValueError("Input should be an object")  # noqa: TRY004
+        return data
 
     @model_validator(mode="after")
     def _require_complete_resolution(self) -> GraphicsSettingsDocument:

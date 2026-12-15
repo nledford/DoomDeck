@@ -16,7 +16,8 @@ def format_validation_error(error: ValidationError) -> str:
     formatted: list[str] = []
     for issue in error.errors():
         location = ".".join(str(part) for part in issue["loc"])
-        message = str(issue["msg"])
+        # A validator's ValueError is shown as its own text, without pydantic's "Value error, " prefix.
+        message = str(issue["ctx"]["error"]) if issue["type"] == "value_error" else str(issue["msg"])
         formatted.append(f"{location}: {message}" if location else message)
     return "; ".join(formatted)
 

@@ -39,9 +39,9 @@ def test_documents_must_be_objects() -> None:
 def test_every_problem_is_named_by_its_location() -> None:
     assert _error(_Shape, {"points": [{"x": "1"}, {"x": 0, "y": 0}]}) == (
         "Bad shape: points.0.x: Input should be a valid integer; points.0.y: Field required; "
-        "points.1: Value error, the origin is not allowed"
+        "points.1: the origin is not allowed"
     )
 
 
 def test_a_whole_document_problem_has_no_location() -> None:
-    assert _error(_Point, {"x": 0, "y": 0}) == "Bad shape: Value error, the origin is not allowed"
+    assert _error(_Point, {"x": 0, "y": 0}) == "Bad shape: the origin is not allowed"
