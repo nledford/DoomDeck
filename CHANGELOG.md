@@ -6,6 +6,33 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.7 (2026-12-15)
+
+### Bug Fixes
+
+- Shell-quote paths in launcher missing-file messages
+  ([#72](https://github.com/nledford/DoomDeck/pull/72),
+  [`1fd4edf`](https://github.com/nledford/DoomDeck/commit/1fd4edfcc6518c749b1e2cb67a2295c85a175df9))
+
+### Refactoring
+
+- Split oversized validation and test modules ([#70](https://github.com/nledford/DoomDeck/pull/70),
+  [`6ff34b1`](https://github.com/nledford/DoomDeck/commit/6ff34b1853913f87e2d262230f438702aa8af717))
+
+### Testing
+
+- Add golden files for generated Steam, Doom Runner and UZDoom files
+  ([#69](https://github.com/nledford/DoomDeck/pull/69),
+  [`300d7be`](https://github.com/nledford/DoomDeck/commit/300d7be5049c34d9f1cf99bcdc85fddf37bf1977))
+
+- Cover hostile paths in launcher missing-file messages
+  ([#72](https://github.com/nledford/DoomDeck/pull/72),
+  [`1fd4edf`](https://github.com/nledford/DoomDeck/commit/1fd4edfcc6518c749b1e2cb67a2295c85a175df9))
+
+- Split doomrunner behavior tests by topic ([#70](https://github.com/nledford/DoomDeck/pull/70),
+  [`6ff34b1`](https://github.com/nledford/DoomDeck/commit/6ff34b1853913f87e2d262230f438702aa8af717))
+
+
 ## v1.4.6 (2026-12-15)
 
 ### Bug Fixes
