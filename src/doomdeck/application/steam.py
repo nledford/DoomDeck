@@ -114,8 +114,6 @@ def add_or_update_steam_shortcut(
         else:
             logger.warning("Steam appears to be running; modifying Steam shortcut and compatibility files anyway because --allow-steam-running was set")
 
-    if shortcuts_path.exists():
-        workspace.backup(shortcuts_path, label="shortcuts.vdf")
     update = steam_library.upsert_shortcut(
         shortcuts_path,
         appname,
@@ -132,6 +130,7 @@ def add_or_update_steam_shortcut(
         logger.info("Update existing Steam shortcut %s in %s", appname, shortcuts_path)
     if update.removed:
         logger.info("Remove extra DoomDeck-managed Steam shortcuts: %s", ", ".join(update.removed))
+    workspace.backup(shortcuts_path, label="shortcuts.vdf", replacement=update.content)
     workspace.write_bytes(shortcuts_path, update.content)
     if settings.proton_compat_tool:
         add_or_update_steam_compat_mapping(
@@ -157,7 +156,7 @@ def add_or_update_steam_compat_mapping(
     steam_library: SteamLibrary,
     logger: logging.Logger,
 ) -> None:
-    if localconfig_path.exists():
-        workspace.backup(localconfig_path, label="localconfig.vdf")
+    content = steam_library.set_compat_tool(localconfig_path, appid, compat_tool)
+    workspace.backup(localconfig_path, label="localconfig.vdf", replacement=content)
     logger.info("Set Steam compatibility tool for appid %s to %s in %s", appid, compat_tool, localconfig_path)
-    workspace.write_text(localconfig_path, steam_library.set_compat_tool(localconfig_path, appid, compat_tool))
+    workspace.write_text(localconfig_path, content)

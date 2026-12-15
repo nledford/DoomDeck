@@ -34,8 +34,13 @@ class Workspace(Protocol):
 
     def write_bytes(self, path: Path, content: bytes, mode: int = 0o644) -> None: ...
 
-    def backup(self, path: Path, label: str | None = None) -> Path | None:
-        """Copy an existing path into the backups directory and return the backup path."""
+    def backup(self, path: Path, label: str | None = None, *, replacement: str | bytes | Path | None = None) -> Path | None:
+        """Copy an existing path into the backups directory and return the backup path.
+
+        `replacement` is the content about to replace `path`, or a staged file holding it.
+        When `path` is a file that already holds the same bytes, nothing is backed up
+        and None is returned.
+        """
         ...
 
     def copy_file(self, src: Path, dest: Path) -> None: ...

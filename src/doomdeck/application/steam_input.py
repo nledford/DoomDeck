@@ -99,12 +99,12 @@ def _write_doomdeck_profile_if_safe(path: Path, content: str, workspace: Workspa
         if not is_doomdeck_steam_input_profile(existing):
             logger.warning("Preserve existing non-DoomDeck Steam Input profile: %s", path)
             return False
-        workspace.backup(path, label=path.name)
+        workspace.backup(path, label=path.name, replacement=content)
     workspace.write_text(path, content)
     return True
 
 
 def _register_autosave_profile(configset_path: Path, workspace: Workspace, steam_library: SteamLibrary) -> None:
-    if configset_path.exists():
-        workspace.backup(configset_path, label=configset_path.name)
-    workspace.write_text(configset_path, steam_library.register_autosave_profile(configset_path, DOOMRUNNER_STEAM_INPUT_KEY))
+    content = steam_library.register_autosave_profile(configset_path, DOOMRUNNER_STEAM_INPUT_KEY)
+    workspace.backup(configset_path, label=configset_path.name, replacement=content)
+    workspace.write_text(configset_path, content)
