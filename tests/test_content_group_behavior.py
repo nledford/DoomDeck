@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from typing import cast
 
+import pytest
 from fakes import FakeClock, file_workspace
 
 from doomdeck.application.content_groups import (
@@ -82,6 +83,103 @@ def test_grouping_known_related_content_by_metadata_and_paths(tmp_path) -> None:
     }
 
 
+def test_grouping_ignores_folder_names_above_the_managed_folder(tmp_path) -> None:
+    grouped_by_root = {}
+    for parent in ("plain", "mattc"):
+        dirs = build_dirs(tmp_path / parent / "Doom")
+        for path in (dirs.iwads / "DOOM2.WAD", dirs.pwads / "custom_map.wad", dirs.mods / "mystery-addon.pk3"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"content")
+        manifest = build_preset_manifest(dirs, None, None, FakeClock())
+        grouped = build_installed_content_groups(dirs, manifest)
+        grouped_by_root[parent] = {section: group_names(groups) for section, groups in grouped.items()}
+
+    assert grouped_by_root["mattc"] == grouped_by_root["plain"] == {
+        "presets": {"other": ["UZDoom", "Vanilla Doom"]},
+        "map_packs": {"other": ["Custom Map"]},
+        "mods": {"other": ["mystery-addon"]},
+    }
+
+
+def test_items_outside_the_managed_folder_are_grouped_by_their_own_name(tmp_path) -> None:
+    outside = ContentItem(
+        id="mod:outside",
+        display_name="mystery-addon",
+        kind="mod",
+        path=tmp_path / "weapons" / "mystery-addon.pk3",
+    )
+
+    groups = build_content_groups([outside], tmp_path / "Doom")
+
+    assert group_names(groups) == {"other": ["mystery-addon"]}
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "kind", "group_id"),
+    [
+        # Group terms inside ordinary words must not match.
+        ("mods/Pitch Black/pitchblack.pk3", "mod", "other"),
+        ("mods/Watchtower.pk3", "mod", "other"),
+        ("mods/ghost/ghostly.pk3", "mod", "other"),
+        ("mods/hostile/x.pk3", "mod", "other"),
+        ("mods/Hudson/hudson.pk3", "mod", "other"),
+        ("mods/burgundy.pk3", "mod", "other"),
+        ("mods/HUDson.pk3", "mod", "other"),
+        ("mods/Rev2.pk3", "mod", "other"),
+        ("mods/HXRTC.pk3", "mod", "other"),
+        # Whole words, plurals, and camel-case or glued spellings match.
+        ("mods/Aliens TC/aliens.pk3", "mod", "total-conversions"),
+        ("mods/Doom_OST.pk3", "mod", "music"),
+        ("mods/LiteHUD.pk3", "mod", "visors"),
+        ("mods/Guns_Galore.pk3", "mod", "weapon-mods"),
+        ("mods/NeuralUpscale.pk3", "mod", "textures"),
+        ("mods/ProjectBrutality.pk3", "mod", "brutal-doom-forks"),
+        ("mods/brutaldoom-v21.pk3", "mod", "brutal-doom-forks"),
+        ("mods/MonstersOnly.pk3", "mod", "mutators"),
+        ("pwads/masterlevels/attack.wad", "map_pack", "master-levels"),
+        ("pwads/MasterLevels.wad", "map_pack", "master-levels"),
+        ("pwads/Master Levels/attack.wad", "map_pack", "master-levels"),
+        ("pwads/megawads/community.wad", "map_pack", "map-packs"),
+        ("pwads/Episode1.wad", "map_pack", "map-packs"),
+        ("pwads/MegaWAD.wad", "map_pack", "map-packs"),
+        ("mods/D2OST.pk3", "mod", "music"),
+        # Glued acronyms and versions.
+        ("mods/HUDLite.pk3", "mod", "visors"),
+        ("mods/LiteHUDv2.1.pk3", "mod", "visors"),
+        ("mods/OSTPack.pk3", "mod", "music"),
+        ("mods/Doom_OSTv2.pk3", "mod", "music"),
+        ("mods/MIDIPack.pk3", "mod", "music"),
+        ("pwads/SIGILv1_21.wad", "map_pack", "map-packs"),
+        ("pwads/sigilv1.wad", "map_pack", "map-packs"),
+        # Lowercase compounds.
+        ("mods/weaponmods/a.pk3", "mod", "weapon-mods"),
+        ("mods/smoothweapons.pk3", "mod", "weapon-mods"),
+        ("mods/armoryplus.pk3", "mod", "weapon-mods"),
+        ("mods/texturepacks/a.pk3", "mod", "textures"),
+        ("mods/doomtextures.pk3", "mod", "textures"),
+        ("mods/voxeldoom.pk3", "mod", "textures"),
+        ("mods/neuralupscale2x.pk3", "mod", "textures"),
+        ("mods/musicpacks/a.pk3", "mod", "music"),
+        ("mods/midipack.pk3", "mod", "music"),
+        ("mods/hudmods/a.pk3", "mod", "visors"),
+        ("mods/minihud.pk3", "mod", "visors"),
+        ("mods/smoothcrosshair.pk3", "mod", "visors"),
+        ("mods/gameplaymods/a.pk3", "mod", "mutators"),
+        ("mods/randomizerremix.pk3", "mod", "mutators"),
+        ("pwads/mapsets/a.wad", "map_pack", "map-packs"),
+        ("pwads/mapsofchaos.wad", "map_pack", "map-packs"),
+        ("pwads/mapset.wad", "map_pack", "map-packs"),
+        ("pwads/dtwidlostepisodes.wad", "map_pack", "map-packs"),
+    ],
+)
+def test_group_terms_match_intended_names_and_folders(tmp_path, relative_path, kind, group_id) -> None:
+    root = tmp_path / "Doom"
+    path = root / relative_path
+    item = ContentItem(id=f"{kind}:item", display_name=path.stem, kind=kind, path=path)
+
+    assert [group.id for group in build_content_groups([item], root)] == [group_id]
+
+
 def test_unknown_items_are_kept_in_other_group(tmp_path) -> None:
     unknown = ContentItem(
         id="mod:unknown",
@@ -90,7 +188,7 @@ def test_unknown_items_are_kept_in_other_group(tmp_path) -> None:
         path=tmp_path / "mystery-addon.pk3",
     )
 
-    groups = build_content_groups([unknown])
+    groups = build_content_groups([unknown], tmp_path)
 
     assert group_names(groups) == {"other": ["mystery-addon"]}
 
@@ -199,7 +297,7 @@ def test_group_headers_are_not_serialized_as_selectable_items(tmp_path) -> None:
         path=tmp_path / "DTWID.WAD",
     )
 
-    serialized = serialize_content_groups(build_content_groups([item]))
+    serialized = serialize_content_groups(build_content_groups([item], tmp_path))
 
     assert "path" not in serialized[0]
     assert "selectable" not in serialized[0]
@@ -222,7 +320,7 @@ def test_group_and_item_ordering_is_deterministic(tmp_path) -> None:
         ContentItem("mod:o", "unknown", "mod", tmp_path / "unknown.pk3"),
     ]
 
-    groups = build_content_groups(items)
+    groups = build_content_groups(items, tmp_path)
 
     assert [(group.id, [item.display_name for item in group.items]) for group in groups] == [
         ("weapon-mods", ["alpha weapon", "zeta weapon"]),
