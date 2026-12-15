@@ -98,7 +98,7 @@ red-first base="origin/master":
 
 # Run the standard local verification set.
 [group("check")]
-check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check architecture-check typos test cli-help module-help legacy-help
+check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check architecture-check deps typos test cli-help module-help legacy-help
 
 # Report cyclomatic complexity.
 [group("analysis")]

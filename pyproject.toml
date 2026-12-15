@@ -100,6 +100,12 @@ addopts = [
 timeout = 60
 timeout_method = "signal"
 
+[tool.deptry.per_rule_ignores]
+# scripts/ holds dev tooling that `just` runs with the dev environment, where tomli (the Python 3.10
+# tomllib backport) is a dev dependency. deptry has no option to treat scripts/ as dev code, and
+# excluding scripts/ would hide its other checks too.
+DEP004 = ["tomli"]
+
 [tool.typos.files]
 # Check .github/ too; .gitignore still keeps .venv/ and caches out.
 ignore-hidden = false
