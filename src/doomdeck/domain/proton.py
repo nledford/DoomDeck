@@ -8,8 +8,6 @@ from typing import Any
 def proton_windows_path(path: str | Path) -> str:
     """Map a Linux path to the Wine/Proton Z: drive namespace."""
     text = str(path)
-    if len(text) >= 3 and text[1] == ":" and text[2] in {"\\", "/"}:
-        return text.replace("/", "\\")
     if text.startswith("/"):
         return "Z:" + text.replace("/", "\\")
     return text.replace("/", "\\")

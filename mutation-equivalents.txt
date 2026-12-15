@@ -25,11 +25,6 @@ doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_229
 doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_230
 doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_231
 
-# Drops "\\" from the drive-separator check. Text that does not start with "/" gets the same
-# result from the fallback branch, so the mutant differs only for text starting with "/:\\", a
-# Linux path with a backslash in its first name, which Wine's Z: drive cannot represent.
-doomdeck.domain.proton.x_proton_windows_path__mutmut_12
-
 # split(None) vs split(" ") on text already collapsed to single spaces.
 doomdeck.domain.wads.x_clean_pwad_filename__mutmut_31
 
