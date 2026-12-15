@@ -1,0 +1,416 @@
+{
+    "version": "1.9.2",
+    "engines": {
+        "default_engine": "doomdeck-uzdoom",
+        "engine_list": [
+            {
+                "id": "doomdeck-uzdoom",
+                "name": "UZDoom",
+                "path": "Z:\\DOOMDECK_ROOT\\source-ports\\uzdoom\\uzdoom.exe",
+                "config_dir": "Z:\\DOOMDECK_ROOT\\configs\\uzdoom",
+                "data_dir": "Z:\\DOOMDECK_ROOT",
+                "family": "ZDoom"
+            }
+        ]
+    },
+    "IWADs": {
+        "auto_update": false,
+        "directory": "Z:\\DOOMDECK_ROOT\\iwads",
+        "search_subdirs": false,
+        "default_iwad": "Z:\\DOOMDECK_ROOT\\iwads\\DOOM2.WAD",
+        "IWAD_list": [
+            {
+                "name": "The Ultimate Doom",
+                "path": "Z:\\DOOMDECK_ROOT\\iwads\\DOOM.WAD"
+            },
+            {
+                "name": "Doom II: Hell on Earth",
+                "path": "Z:\\DOOMDECK_ROOT\\iwads\\DOOM2.WAD"
+            },
+            {
+                "name": "Freedoom: Phase 1",
+                "path": "Z:\\DOOMDECK_ROOT\\iwads\\freedoom1.wad"
+            }
+        ]
+    },
+    "maps": {
+        "directory": "Z:\\DOOMDECK_ROOT\\pwads",
+        "sort_column": 0,
+        "sort_order": 0,
+        "show_icons": false
+    },
+    "mods": {
+        "last_used_dir": "Z:\\DOOMDECK_ROOT\\mods",
+        "show_icons": true
+    },
+    "launch_options": {
+        "launch_mode": 0,
+        "map_name": "",
+        "save_file": "",
+        "map_name_demo": "",
+        "demo_file_record": "",
+        "demo_file_replay": "",
+        "demo_file_resume_from": "",
+        "demo_file_resume_to": ""
+    },
+    "multiplayer_options": {
+        "is_multiplayer": false,
+        "mult_role": 0,
+        "host_name": "",
+        "port": 5029,
+        "net_mode": 0,
+        "game_mode": 0,
+        "player_count": 2,
+        "team_damage": 0,
+        "time_limit": 0,
+        "frag_limit": 0,
+        "player_name": "",
+        "player_color": null
+    },
+    "gameplay_options": {
+        "skill_idx": 1,
+        "skill_num": 1,
+        "no_monsters": false,
+        "fast_monsters": false,
+        "monsters_respawn": false,
+        "pistol_start": false,
+        "allow_cheats": false,
+        "dmflags1": 0,
+        "dmflags2": 0,
+        "dmflags3": 0
+    },
+    "video_options": {
+        "monitor_idx": 0,
+        "resolution_x": 1280,
+        "resolution_y": 800,
+        "show_fps": false
+    },
+    "audio_options": {
+        "no_sound": false,
+        "no_sfx": false,
+        "no_music": false
+    },
+    "global_options": {
+        "use_preset_name_as_config_dir": false,
+        "use_preset_name_as_save_dir": false,
+        "use_preset_name_as_demo_dir": false,
+        "use_preset_name_as_screenshot_dir": false,
+        "additional_args": "",
+        "cmd_prefix": "",
+        "env_vars": {}
+    },
+    "presets": [
+        {
+            "name": "Vanilla Doom",
+            "selected_engine": "doomdeck-uzdoom",
+            "selected_config": "",
+            "selected_IWAD": "Z:\\DOOMDECK_ROOT\\iwads\\DOOM2.WAD",
+            "selected_mappacks": [],
+            "mods": [],
+            "load_maps_after_mods": false,
+            "alternative_paths": {
+                "config_dir": "Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\classic",
+                "save_dir": "Z:\\DOOMDECK_ROOT\\saves\\vanilla_doom",
+                "demo_dir": "",
+                "screenshot_dir": "Z:\\DOOMDECK_ROOT\\screenshots\\vanilla_doom"
+            },
+            "additional_args": "-noautoload -config \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\classic\\uzdoom.ini\" +exec \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\classic\\autoexec.cfg\"",
+            "env_vars": {},
+            "compatibility_options": {
+                "compat_mode": -1,
+                "compatflags1": 0,
+                "compatflags2": 0
+            }
+        },
+        {
+            "name": "UZDoom",
+            "selected_engine": "doomdeck-uzdoom",
+            "selected_config": "",
+            "selected_IWAD": "Z:\\DOOMDECK_ROOT\\iwads\\DOOM2.WAD",
+            "selected_mappacks": [],
+            "mods": [],
+            "load_maps_after_mods": false,
+            "alternative_paths": {
+                "config_dir": "Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\modern",
+                "save_dir": "Z:\\DOOMDECK_ROOT\\saves\\uzdoom",
+                "demo_dir": "",
+                "screenshot_dir": "Z:\\DOOMDECK_ROOT\\screenshots\\uzdoom"
+            },
+            "additional_args": "-noautoload -config \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\modern\\uzdoom.ini\" +exec \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\modern\\autoexec.cfg\"",
+            "env_vars": {},
+            "compatibility_options": {
+                "compat_mode": -1,
+                "compatflags1": 0,
+                "compatflags2": 0
+            }
+        },
+        {
+            "name": "Brutal Doom",
+            "selected_engine": "doomdeck-uzdoom",
+            "selected_config": "",
+            "selected_IWAD": "Z:\\DOOMDECK_ROOT\\iwads\\DOOM2.WAD",
+            "selected_mappacks": [],
+            "mods": [
+                {
+                    "path": "Z:\\DOOMDECK_ROOT\\mods\\brutal-doom\\brutal-doom.pk3",
+                    "checked": true
+                }
+            ],
+            "load_maps_after_mods": false,
+            "alternative_paths": {
+                "config_dir": "Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\brutal",
+                "save_dir": "Z:\\DOOMDECK_ROOT\\saves\\brutal_doom",
+                "demo_dir": "",
+                "screenshot_dir": "Z:\\DOOMDECK_ROOT\\screenshots\\brutal_doom"
+            },
+            "additional_args": "-noautoload -config \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\brutal\\uzdoom.ini\" +exec \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\brutal\\autoexec.cfg\"",
+            "env_vars": {},
+            "compatibility_options": {
+                "compat_mode": -1,
+                "compatflags1": 0,
+                "compatflags2": 0
+            }
+        },
+        {
+            "name": "Project Brutality",
+            "selected_engine": "doomdeck-uzdoom",
+            "selected_config": "",
+            "selected_IWAD": "Z:\\DOOMDECK_ROOT\\iwads\\DOOM2.WAD",
+            "selected_mappacks": [],
+            "mods": [
+                {
+                    "path": "Z:\\DOOMDECK_ROOT\\mods\\project-brutality\\project-brutality.pk3",
+                    "checked": true
+                }
+            ],
+            "load_maps_after_mods": false,
+            "alternative_paths": {
+                "config_dir": "Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\project-brutality",
+                "save_dir": "Z:\\DOOMDECK_ROOT\\saves\\project_brutality",
+                "demo_dir": "",
+                "screenshot_dir": "Z:\\DOOMDECK_ROOT\\screenshots\\project_brutality"
+            },
+            "additional_args": "-noautoload -config \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\project-brutality\\uzdoom.ini\" +exec \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\project-brutality\\autoexec.cfg\"",
+            "env_vars": {},
+            "compatibility_options": {
+                "compat_mode": -1,
+                "compatflags1": 0,
+                "compatflags2": 0
+            }
+        },
+        {
+            "name": "Freedoom: Phase 1",
+            "selected_engine": "doomdeck-uzdoom",
+            "selected_config": "",
+            "selected_IWAD": "Z:\\DOOMDECK_ROOT\\iwads\\freedoom1.wad",
+            "selected_mappacks": [],
+            "mods": [],
+            "load_maps_after_mods": false,
+            "alternative_paths": {
+                "config_dir": "Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\classic",
+                "save_dir": "Z:\\DOOMDECK_ROOT\\saves\\freedoom_phase_1",
+                "demo_dir": "",
+                "screenshot_dir": "Z:\\DOOMDECK_ROOT\\screenshots\\freedoom_phase_1"
+            },
+            "additional_args": "-noautoload -config \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\classic\\uzdoom.ini\" +exec \"Z:\\DOOMDECK_ROOT\\configs\\uzdoom\\classic\\autoexec.cfg\"",
+            "env_vars": {},
+            "compatibility_options": {
+                "compat_mode": -1,
+                "compatflags1": 0,
+                "compatflags2": 0
+            }
+        }
+    ],
+    "selected_preset": "Project Brutality",
+    "content_groups": {
+        "presets": [
+            {
+                "id": "brutal-doom-forks",
+                "display_name": "Brutal Doom forks",
+                "sort_order": 10,
+                "items": [
+                    {
+                        "id": "preset:brutal-doom",
+                        "display_name": "Brutal Doom",
+                        "kind": "preset",
+                        "path": "/DOOMDECK_ROOT/launchers/Brutal_Doom.sh",
+                        "selectable": true,
+                        "metadata": {
+                            "category": "Brutal Doom",
+                            "engine": "UZDoom"
+                        }
+                    },
+                    {
+                        "id": "preset:project-brutality",
+                        "display_name": "Project Brutality",
+                        "kind": "preset",
+                        "path": "/DOOMDECK_ROOT/launchers/Project_Brutality.sh",
+                        "selectable": true,
+                        "metadata": {
+                            "category": "Project Brutality",
+                            "engine": "UZDoom"
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "other",
+                "display_name": "Other",
+                "sort_order": 10000,
+                "items": [
+                    {
+                        "id": "preset:freedoom-phase-1",
+                        "display_name": "Freedoom: Phase 1",
+                        "kind": "preset",
+                        "path": "/DOOMDECK_ROOT/launchers/freedoom1.sh",
+                        "selectable": true,
+                        "metadata": {
+                            "category": "Freedoom: Phase 1",
+                            "engine": "UZDoom"
+                        }
+                    },
+                    {
+                        "id": "preset:uzdoom",
+                        "display_name": "UZDoom",
+                        "kind": "preset",
+                        "path": "/DOOMDECK_ROOT/launchers/UZDoom.sh",
+                        "selectable": true,
+                        "metadata": {
+                            "category": "UZDoom",
+                            "engine": "UZDoom"
+                        }
+                    },
+                    {
+                        "id": "preset:vanilla-doom",
+                        "display_name": "Vanilla Doom",
+                        "kind": "preset",
+                        "path": "/DOOMDECK_ROOT/launchers/Vanilla_Doom.sh",
+                        "selectable": true,
+                        "metadata": {
+                            "category": "Vanilla",
+                            "engine": "UZDoom"
+                        }
+                    }
+                ]
+            }
+        ],
+        "map_packs": [
+            {
+                "id": "master-levels",
+                "display_name": "Master Levels",
+                "sort_order": 40,
+                "items": [
+                    {
+                        "id": "map_pack:pwads-masterlevels-attack-wad",
+                        "display_name": "ATTACK",
+                        "kind": "map_pack",
+                        "path": "/DOOMDECK_ROOT/pwads/MasterLevels/ATTACK.WAD",
+                        "selectable": true
+                    }
+                ]
+            },
+            {
+                "id": "map-packs",
+                "display_name": "map packs",
+                "sort_order": 50,
+                "items": [
+                    {
+                        "id": "map_pack:pwads-sigil-wad",
+                        "display_name": "SIGIL",
+                        "kind": "map_pack",
+                        "path": "/DOOMDECK_ROOT/pwads/SIGIL.WAD",
+                        "selectable": true
+                    }
+                ]
+            },
+            {
+                "id": "other",
+                "display_name": "Other",
+                "sort_order": 10000,
+                "items": [
+                    {
+                        "id": "map_pack:pwads-custom-map-wad",
+                        "display_name": "Custom Map",
+                        "kind": "map_pack",
+                        "path": "/DOOMDECK_ROOT/pwads/custom_map.wad",
+                        "selectable": true
+                    }
+                ]
+            }
+        ],
+        "mods": [
+            {
+                "id": "brutal-doom-forks",
+                "display_name": "Brutal Doom forks",
+                "sort_order": 10,
+                "items": [
+                    {
+                        "id": "mod:mods-brutal-doom-brutal-doom-pk3",
+                        "display_name": "brutal-doom",
+                        "kind": "mod",
+                        "path": "/DOOMDECK_ROOT/mods/brutal-doom/brutal-doom.pk3",
+                        "selectable": true
+                    },
+                    {
+                        "id": "mod:mods-project-brutality-project-brutality-pk3",
+                        "display_name": "project-brutality",
+                        "kind": "mod",
+                        "path": "/DOOMDECK_ROOT/mods/project-brutality/project-brutality.pk3",
+                        "selectable": true,
+                        "metadata": {
+                            "generated_at": "2026-06-12T12:00:00",
+                            "installed": "/DOOMDECK_ROOT/mods/project-brutality/project-brutality.pk3",
+                            "name": "Project Brutality",
+                            "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                            "source_tag": "0123456789abcdef",
+                            "source_type": "github",
+                            "source_url": "https://github.com/pa1nki113r/Project_Brutality/archive/0123456789abcdef.zip"
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "visors",
+                "display_name": "visors",
+                "sort_order": 80,
+                "items": [
+                    {
+                        "id": "mod:mods-hud-simple-hud-pk3",
+                        "display_name": "simple-hud",
+                        "kind": "mod",
+                        "path": "/DOOMDECK_ROOT/mods/hud/simple-hud.pk3",
+                        "selectable": true
+                    }
+                ]
+            }
+        ]
+    },
+    "use_absolute_paths": true,
+    "show_engine_output": true,
+    "close_on_launch": false,
+    "close_output_on_success": false,
+    "check_for_updates": false,
+    "ask_for_sandbox_permissions": false,
+    "wrap_lines_in_txt_viewer": false,
+    "options_storage": {
+        "launch_opts": 1,
+        "gameplay_opts": 1,
+        "compat_opts": 2,
+        "video_opts": 1,
+        "audio_opts": 1
+    },
+    "preset_search": {
+        "panel_expanded": false,
+        "case_sensitive": false,
+        "use_regex": false
+    },
+    "hide_map_label": false,
+    "geometry": {
+        "x": -2147483648,
+        "y": -2147483648,
+        "width": 0,
+        "height": 0
+    },
+    "app_style": null,
+    "color_scheme": "system"
+}
