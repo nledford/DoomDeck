@@ -15,3 +15,38 @@ jobs:
   checks:
     name: Checks
     uses: ./.github/workflows/checks.yml
+
+  # Report only: outside the required `CI passed` aggregate, and diff-cover has no threshold here.
+  diff-coverage:
+    name: Diff coverage
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.14"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Sync dependencies
+        run: uv sync --locked --dev
+
+      - name: Report coverage of changed lines
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          status=0
+          just diff-coverage "origin/$BASE_REF" > diff-coverage.txt 2>&1 || status=$?
+          cat diff-coverage.txt
+          { echo "## Diff coverage"; echo '```'; cat diff-coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

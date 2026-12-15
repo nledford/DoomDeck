@@ -1,0 +1,53 @@
+name: Red-first check
+
+# Opt-in and not required: runs only on PRs labeled `behavior`, outside the `CI passed` aggregate.
+# The label events rerun it when the label is added or removed.
+on:
+  pull_request:
+    branches: ["master"]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: red-first-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  red-first:
+    name: Red-first (behavior)
+    if: contains(github.event.pull_request.labels.*.name, 'behavior')
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.14"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # The PR head, not the merge commit, so the branch's own first commit is found.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Sync dependencies
+        run: uv sync --locked --dev
+
+      - name: Check the first commit is a red test commit
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          status=0
+          just red-first "origin/$BASE_REF" > red-first.txt 2>&1 || status=$?
+          cat red-first.txt
+          { echo "## Red-first check"; echo '```'; cat red-first.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
