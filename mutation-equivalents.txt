@@ -11,7 +11,24 @@ doomdeck.domain.doomrunner.xǁDoomRunnerOptionsǁ__post_init____mutmut_94
 doomdeck.domain.doomrunner.xǁDoomRunnerOptionsǁ__post_init____mutmut_95
 
 # Drops schema=schema; the schema was already checked to equal the field default.
-doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_90
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_100
+
+# Changes the label passed to _json_object for pwad_display_names or wad_display_names. The label only
+# appears in the error for a value that is not an object, and the isinstance guard before the call
+# already ensures the value is one, so the label is never shown.
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_217
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_220
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_221
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_222
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_226
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_229
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_230
+doomdeck.domain.presets.xǁPresetManifestǁfrom_json_object__mutmut_231
+
+# Drops "\\" from the drive-separator check. Text that does not start with "/" gets the same
+# result from the fallback branch, so the mutant differs only for text starting with "/:\\", a
+# Linux path with a backslash in its first name, which Wine's Z: drive cannot represent.
+doomdeck.domain.proton.x_proton_windows_path__mutmut_12
 
 # split(None) vs split(" ") on text already collapsed to single spaces.
 doomdeck.domain.wads.x_clean_pwad_filename__mutmut_31
