@@ -214,6 +214,20 @@ class VersioningBehaviorTests(unittest.TestCase):
         self.assertEqual(checks["jobs"]["ci-passed"]["name"], "CI passed")
         self.assertEqual(checks["jobs"]["ci-passed"]["needs"], ["static", "test"])
 
+    def test_pull_request_workflow_reports_diff_coverage_outside_required_checks(self) -> None:
+        workflow_path = PROJECT_ROOT / ".github" / "workflows" / "pull-request.yml"
+        pull_request = cast(
+            dict[str, Any], yaml.load(workflow_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        )
+        job = pull_request["jobs"]["diff-coverage"]
+        runs = "\n".join(step.get("run", "") for step in job["steps"])
+
+        self.assertEqual(job["steps"][0]["with"]["fetch-depth"], "0")
+        self.assertIn('just diff-coverage "origin/$BASE_REF"', runs)
+        self.assertIn('>> "$GITHUB_STEP_SUMMARY"', runs)
+        self.assertNotIn("--fail-under", runs)
+        self.assertNotIn("needs", job)
+
 
 if __name__ == "__main__":
     unittest.main()
