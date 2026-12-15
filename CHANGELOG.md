@@ -6,6 +6,37 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.10 (2026-12-15)
+
+### Bug Fixes
+
+- Keep preset-manifest.json untouched when a rerun changes nothing
+  ([#80](https://github.com/nledford/DoomDeck/pull/80),
+  [`a9d4f2f`](https://github.com/nledford/DoomDeck/commit/a9d4f2f401df21bf8253e58907789446191ccb94))
+
+### Documentation
+
+- Add build, release, Python and license badges to the README
+  ([#78](https://github.com/nledford/DoomDeck/pull/78),
+  [`c3b7bd6`](https://github.com/nledford/DoomDeck/commit/c3b7bd67181a81848ebe00908ecb133b9981e09d))
+
+### Refactoring
+
+- Validate DoomDeck's own JSON files with Pydantic schemas
+  ([#79](https://github.com/nledford/DoomDeck/pull/79),
+  [`38f2d68`](https://github.com/nledford/DoomDeck/commit/38f2d685d76b7573e674ffb40baa8f3a293d6fc0))
+
+### Testing
+
+- Require an unchanged rerun to leave preset-manifest.json untouched
+  ([#80](https://github.com/nledford/DoomDeck/pull/80),
+  [`a9d4f2f`](https://github.com/nledford/DoomDeck/commit/a9d4f2f401df21bf8253e58907789446191ccb94))
+
+- Treat managed mod metadata DoomDeck did not write as untrusted
+  ([#79](https://github.com/nledford/DoomDeck/pull/79),
+  [`38f2d68`](https://github.com/nledford/DoomDeck/commit/38f2d685d76b7573e674ffb40baa8f3a293d6fc0))
+
+
 ## v1.4.9 (2026-12-15)
 
 ### Bug Fixes
