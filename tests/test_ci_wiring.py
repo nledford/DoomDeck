@@ -10,9 +10,18 @@ from project_files import justfile_recipes, pyproject, workflow, workflow_names
 
 # release.yml is the release itself and runs semantic-release directly; every other workflow is a check.
 CHECK_WORKFLOWS = [name for name in workflow_names() if name != "release.yml"]
-# Steps made only of these commands prepare the job or report a result; they run no check.
-SETUP_AND_REPORT_COMMANDS = ("uv sync", "git switch", "echo", "exit")
-JUST_WORD = re.compile(r"\bjust\b")
+# Commands that prepare the job or report a result and run no check. Every other command must be `just`.
+SETUP_AND_REPORT_COMMANDS = (
+    ("uv", "sync"),
+    ("git", "switch"),
+    ("echo",),
+    ("cat",),
+    ("grep",),
+    ("true",),
+    ("exit",),
+)
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+SHELL_OPERATOR_CHARS = set("();<>|&")
 
 
 def run_steps() -> list[tuple[str, str, str]]:
@@ -30,29 +39,45 @@ def step_id(step: tuple[str, str, str]) -> str:
     return f"{name}:{job_id}:{script.splitlines()[0]}"
 
 
-def is_setup_or_report(script: str) -> bool:
-    lines = [line.strip() for line in script.splitlines() if line.strip()]
-    return all(line.startswith(SETUP_AND_REPORT_COMMANDS) for line in lines)
+def shell_commands(script: str) -> list[list[str]]:
+    """Split a script into simple commands: words between `;`, `&&`, `||`, `|`, `&`, and parentheses.
+
+    Redirections and their targets, `{ }` grouping, and leading variable assignments are dropped,
+    so each command starts with the program it runs. A command made only of assignments is dropped.
+    """
+    commands: list[list[str]] = []
+    for line in script.splitlines():
+        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+        words: list[str] = []
+        index = 0
+        while index < len(tokens):
+            token = tokens[index]
+            if set(token) <= SHELL_OPERATOR_CHARS and ("<" in token or ">" in token):
+                if words and words[-1].isdigit():
+                    words.pop()  # the file descriptor in `2>&1`
+                index += 1  # skip the redirection target
+            elif set(token) <= SHELL_OPERATOR_CHARS:
+                commands.append(words)
+                words = []
+            elif token not in ("{", "}"):
+                words.append(token)
+            index += 1
+        commands.append(words)
+    for words in commands:
+        while words and ASSIGNMENT.match(words[0]):
+            words.pop(0)
+    return [words for words in commands if words]
+
+
+def is_setup_or_report(command: list[str]) -> bool:
+    return any(tuple(command[: len(prefix)]) == prefix for prefix in SETUP_AND_REPORT_COMMANDS)
 
 
 def just_invocations(script: str) -> list[list[str]]:
-    """Return the words after each `just` command in a script, up to the next shell operator."""
-    invocations = []
-    for line in script.splitlines():
-        if not JUST_WORD.search(line):
-            continue
-        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
-        words = list(lexer)
-        for index, word in enumerate(words):
-            if word == "just" and (index == 0 or set(words[index - 1]) <= set("();<>|&{")):
-                operands = []
-                for operand in words[index + 1 :]:
-                    if set(operand) <= set("();<>|&"):
-                        break
-                    operands.append(operand)
-                invocations.append(operands)
-    return invocations
+    """Return the operands of each `just` command in a script."""
+    return [command[1:] for command in shell_commands(script) if command[0] == "just"]
 
 
 def invoked_recipes(operands: list[str], recipes: dict[str, Any]) -> list[str]:
@@ -69,12 +94,15 @@ def invoked_recipes(operands: list[str], recipes: dict[str, Any]) -> list[str]:
 
 
 @pytest.mark.parametrize("step", run_steps(), ids=step_id)
-def test_every_command_step_in_a_check_workflow_runs_a_just_recipe(step: tuple[str, str, str]) -> None:
+def test_every_command_in_a_check_workflow_is_a_just_recipe_or_setup(step: tuple[str, str, str]) -> None:
     name, job_id, script = step
-    if is_setup_or_report(script):
-        return
+    outside_just = [
+        shlex.join(command)
+        for command in shell_commands(script)
+        if not (command[0] == "just" and len(command) > 1) and not is_setup_or_report(command)
+    ]
 
-    assert just_invocations(script), (
+    assert outside_just == [], (
         f"{name} job {job_id!r} runs commands outside `just`; put them in a Justfile recipe "
         "so CI and contributors run the same command"
     )
