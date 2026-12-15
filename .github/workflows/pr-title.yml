@@ -1,7 +1,9 @@
 name: Pull request title
 
 on:
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks that event by default in public repositories
+  # (every run ended in startup_failure). Title lint needs only a read-only token.
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
