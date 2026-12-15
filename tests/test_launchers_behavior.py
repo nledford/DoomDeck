@@ -51,3 +51,38 @@ def test_generated_manifest_uses_mod_specific_uzdoom_control_profiles(tmp_path) 
     presets = {preset.name: preset for preset in manifest.presets}
     assert presets["Brutal Doom"].autoexec == dirs.uzdoom_config / "brutal" / "autoexec.cfg"
     assert presets["Project Brutality"].autoexec == dirs.uzdoom_config / "project-brutality" / "autoexec.cfg"
+
+
+def test_generated_launchers_quote_hostile_paths_in_missing_file_messages(tmp_path) -> None:
+    import subprocess
+
+    root = tmp_path / "it's \"odd\" $(touch PWNED) `touch PWNED` dir" / "Doom"
+    dirs = build_dirs(root)
+    dirs.iwads.mkdir(parents=True)
+    iwad = dirs.iwads / "DOOM2.WAD"
+    iwad.write_bytes(b"iwad")
+    brutal = dirs.brutal / "brutal-doom.pk3"
+    brutal.parent.mkdir(parents=True)
+    brutal.write_bytes(b"brutal")
+
+    write_launchers_and_manifest(dirs, brutal, None, file_workspace(dirs.backups), logging.getLogger("test"), clock=FakeClock())
+
+    launchers = sorted(dirs.launchers.glob("*.sh"))
+    assert launchers
+    for launcher in launchers:
+        subprocess.run(["bash", "-n", str(launcher)], check=True)
+
+    def run(launcher):
+        return subprocess.run(["bash", str(launcher)], cwd=tmp_path, capture_output=True, text=True, check=False)
+
+    brutal.unlink()
+    result = run(dirs.launchers / "Brutal_Doom.sh")
+    assert result.returncode == 2
+    assert f"Missing required mod file: {brutal}" in result.stderr
+
+    iwad.unlink()
+    result = run(dirs.launchers / "Vanilla_Doom.sh")
+    assert result.returncode == 1
+    assert f"Missing IWAD: {iwad}" in result.stderr
+
+    assert not list(tmp_path.rglob("PWNED"))
