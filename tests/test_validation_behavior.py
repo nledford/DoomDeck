@@ -316,7 +316,7 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
     (dirs.doomrunner_config / "preset-manifest.json").write_text(json.dumps(manifest_data), encoding="utf-8")
     write_doomrunner_live_config(
         dirs,
-        PresetManifest.from_json_object(manifest_data),
+        PresetManifest.model_validate(manifest_data),
         DoomRunnerLiveConfigSettings(),
         file_workspace(dirs.backups), logger,
         process_detector=lambda _patterns: False,

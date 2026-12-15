@@ -19,7 +19,12 @@ from doomdeck.domain.downloads import (
     ReleaseAsset,
 )
 from doomdeck.domain.models import Dirs, DoomDeckError
-from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
+from doomdeck.domain.presets import (
+    PRESET_MANIFEST_SCHEMA,
+    EngineSpec,
+    Preset,
+    PresetManifest,
+)
 from doomdeck.domain.steam import ShortcutUpdate, SteamShortcut, compat_mapping_key
 from doomdeck.infrastructure.files import DryRunWorkspace, FileWorkspace
 
@@ -313,6 +318,7 @@ def make_doomrunner_preset(dirs: Dirs, name: str, profile: str, files: tuple[Pat
 def make_doomrunner_manifest(dirs: Dirs, *presets: Preset, content_groups: dict[str, object] | None = None) -> PresetManifest:
     """Build a UZDoom preset manifest around the given presets."""
     return PresetManifest(
+        schema=PRESET_MANIFEST_SCHEMA,
         generated_at="2026-06-12T12:00:00",
         root=dirs.root,
         engine=EngineSpec(
@@ -326,5 +332,4 @@ def make_doomrunner_manifest(dirs: Dirs, *presets: Preset, content_groups: dict[
         pwad_directory=dirs.pwads,
         mod_directories={"brutal_doom": dirs.brutal},
         presets=presets,
-        content_groups=content_groups,
-    )
+    ).model_copy(update={"content_groups": content_groups})

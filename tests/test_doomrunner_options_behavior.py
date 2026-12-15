@@ -17,7 +17,12 @@ from doomdeck.application.doomrunner import (
     launcher_slug,
 )
 from doomdeck.domain.paths import build_dirs
-from doomdeck.domain.presets import EngineSpec, Preset, PresetManifest
+from doomdeck.domain.presets import (
+    PRESET_MANIFEST_SCHEMA,
+    EngineSpec,
+    Preset,
+    PresetManifest,
+)
 from doomdeck.domain.proton import proton_windows_path
 
 
@@ -135,6 +140,7 @@ def test_doomrunner_options_accept_typed_manifest(tmp_path) -> None:
     (dirs.iwads / "DOOM2.WAD").write_text("", encoding="utf-8")
     (dirs.brutal / "brutal-doom.pk3").write_text("", encoding="utf-8")
     manifest = PresetManifest(
+        schema=PRESET_MANIFEST_SCHEMA,
         generated_at="2026-06-12T12:00:00",
         root=dirs.root,
         engine=EngineSpec(

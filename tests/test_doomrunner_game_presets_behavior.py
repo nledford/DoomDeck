@@ -138,7 +138,7 @@ def test_expansion_preset_requires_both_iwads(
     assert runner["mods"] == []
     assert "-file" not in runner["additional_args"]
     assert runner["alternative_paths"]["config_dir"] == proton_windows_path(dirs.uzdoom_config / profile)
-    launch = build_uzdoom_launch_options(preset.as_json_object())
+    launch = build_uzdoom_launch_options(preset.model_dump(mode="json"))
     assert f'-iwad "{proton_windows_path(preset.iwad)}"' in launch
     assert "-file" not in launch
 

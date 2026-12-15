@@ -88,7 +88,7 @@ def validate_preset_manifest(items: list[ValidationItem], dirs: Dirs) -> PresetM
     if parsed is None:
         return None
     try:
-        return PresetManifest.from_json_object(parsed)
+        return PresetManifest.model_validate(parsed)
     except DoomDeckError as exc:
         add_validation_item(items, "FAIL", f"Preset manifest structure is invalid: {manifest_path}: {exc}")
         return None

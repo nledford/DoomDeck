@@ -8,6 +8,7 @@ import pytest
 
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.presets import (
+    PRESET_MANIFEST_SCHEMA,
     PRESET_MANIFEST_WARNING,
     EngineSpec,
     Preset,
@@ -42,7 +43,7 @@ def test_preset_serializes_existing_manifest_shape() -> None:
         notes="Requires Brutal Doom.",
     )
 
-    assert preset.as_json_object() == {
+    assert preset.model_dump(mode="json") == {
         "name": "Brutal Doom",
         "category": "Brutal Doom",
         "engine": "UZDoom",
@@ -67,7 +68,7 @@ def test_preset_launch_metadata_is_explicit() -> None:
         launcher=Path("/doom/launchers/UZDoom.sh"),
     ).with_launch_metadata("DoomDeck - UZDoom", "-iwad DOOM2.WAD")
 
-    data = preset.as_json_object()
+    data = preset.model_dump(mode="json")
 
     assert data["steam_shortcut_name"] == "DoomDeck - UZDoom"
     assert data["launch_options"] == "-iwad DOOM2.WAD"
@@ -75,6 +76,7 @@ def test_preset_launch_metadata_is_explicit() -> None:
 
 def test_preset_manifest_serializes_current_schema() -> None:
     manifest = PresetManifest(
+        schema=PRESET_MANIFEST_SCHEMA,
         generated_at="2026-06-12T12:00:00",
         root=Path("/doom"),
         engine=EngineSpec(
@@ -93,7 +95,7 @@ def test_preset_manifest_serializes_current_schema() -> None:
         content_groups={"presets": []},
     )
 
-    serialized = manifest.as_json_object()
+    serialized = manifest.model_dump(mode="json")
     engine = serialized["engine"]
 
     assert isinstance(engine, dict)
@@ -125,6 +127,7 @@ def test_preset_manifest_round_trips_from_json_shape(tmp_path: Path) -> None:
         notes="Generated preset",
     ).with_launch_metadata("DoomDeck - Vanilla Doom", "-iwad DOOM2.WAD")
     manifest = PresetManifest(
+        schema=PRESET_MANIFEST_SCHEMA,
         generated_at="2026-06-12T12:00:00",
         root=tmp_path,
         engine=engine,
@@ -135,13 +138,13 @@ def test_preset_manifest_round_trips_from_json_shape(tmp_path: Path) -> None:
         content_groups={"presets": []},
     )
 
-    parsed = PresetManifest.from_json_object(manifest.as_json_object())
+    parsed = PresetManifest.model_validate(manifest.model_dump(mode="json"))
 
     assert parsed == manifest
 
 
 def test_preset_from_json_trims_required_text_fields(tmp_path: Path) -> None:
-    parsed = Preset.from_json_object(
+    parsed = Preset.model_validate(
         {
             "name": "  Vanilla Doom  ",
             "category": "  Vanilla  ",
@@ -172,7 +175,7 @@ def test_preset_from_json_rejects_non_text_required_fields(tmp_path: Path) -> No
     }
 
     with pytest.raises(DoomDeckError, match="Preset name"):
-        Preset.from_json_object(data)
+        Preset.model_validate(data)
 
 
 def test_preset_manifest_rejects_malformed_preset_json(tmp_path: Path) -> None:
@@ -182,7 +185,7 @@ def test_preset_manifest_rejects_malformed_preset_json(tmp_path: Path) -> None:
         family="UZDoom/ZDoom",
         config_directory=tmp_path / "configs" / "uzdoom",
         data_directory=tmp_path,
-    ).as_json_object()
+    ).model_dump(mode="json")
     data = {
         "schema": "doom-deck-setup/preset-manifest/v1",
         "generated_at": "2026-06-12T12:00:00",
@@ -196,7 +199,7 @@ def test_preset_manifest_rejects_malformed_preset_json(tmp_path: Path) -> None:
     }
 
     with pytest.raises(DoomDeckError, match="Preset manifest presets must be a list"):
-        PresetManifest.from_json_object(data)
+        PresetManifest.model_validate(data)
 
 
 def _engine_json() -> dict[str, object]:
@@ -278,10 +281,10 @@ def _parse_error(parse: Callable[[object], object], data: object) -> str:
 
 
 REQUIRED_JSON_FIELDS = [
-    *[pytest.param(EngineSpec.from_json_object, _engine_json(), key, label, id=f"engine-{key}") for key, label in ENGINE_JSON_FIELDS],
-    *[pytest.param(Preset.from_json_object, _preset_json(), key, label, id=f"preset-{key}") for key, label in PRESET_JSON_REQUIRED_FIELDS],
+    *[pytest.param(EngineSpec.model_validate, _engine_json(), key, label, id=f"engine-{key}") for key, label in ENGINE_JSON_FIELDS],
+    *[pytest.param(Preset.model_validate, _preset_json(), key, label, id=f"preset-{key}") for key, label in PRESET_JSON_REQUIRED_FIELDS],
     *[
-        pytest.param(PresetManifest.from_json_object, _manifest_json(), key, label, id=f"manifest-{key}")
+        pytest.param(PresetManifest.model_validate, _manifest_json(), key, label, id=f"manifest-{key}")
         for key, label in MANIFEST_JSON_REQUIRED_FIELDS
     ],
 ]
@@ -304,9 +307,9 @@ def test_json_parsers_name_the_invalid_required_field(
 @pytest.mark.parametrize(
     ("parse", "label"),
     [
-        (EngineSpec.from_json_object, "Engine spec"),
-        (Preset.from_json_object, "Preset"),
-        (PresetManifest.from_json_object, "Preset manifest"),
+        (EngineSpec.model_validate, "Engine spec"),
+        (Preset.model_validate, "Preset"),
+        (PresetManifest.model_validate, "Preset manifest"),
     ],
 )
 def test_json_parsers_require_objects(parse: Callable[[object], object], label: str) -> None:
@@ -315,13 +318,13 @@ def test_json_parsers_require_objects(parse: Callable[[object], object], label: 
 
 @pytest.mark.parametrize(("key", "label"), PRESET_JSON_OPTIONAL_FIELDS)
 def test_preset_from_json_reports_invalid_optional_text(key: str, label: str) -> None:
-    assert _parse_error(Preset.from_json_object, {**_preset_json(), key: 7}) == f"{label} must be text"
+    assert _parse_error(Preset.model_validate, {**_preset_json(), key: 7}) == f"{label} must be text"
 
 
 def test_preset_from_json_treats_missing_or_null_optional_text_as_empty() -> None:
     optional_keys = [key for key, _ in PRESET_JSON_OPTIONAL_FIELDS]
-    missing = Preset.from_json_object(_without(_preset_json(), "files"))
-    null = Preset.from_json_object({**_preset_json(), **{key: None for key in optional_keys}})
+    missing = Preset.model_validate(_without(_preset_json(), "files"))
+    null = Preset.model_validate({**_preset_json(), **{key: None for key in optional_keys}})
 
     for preset in (missing, null):
         assert [getattr(preset, key) for key in optional_keys] == ["", "", "", ""]
@@ -331,14 +334,14 @@ def test_preset_from_json_treats_missing_or_null_optional_text_as_empty() -> Non
 def test_preset_from_json_names_invalid_files() -> None:
     preset_json = _preset_json()
 
-    assert _parse_error(Preset.from_json_object, {**preset_json, "files": "a.pk3"}) == "Preset files must be a list"
-    assert _parse_error(Preset.from_json_object, {**preset_json, "files": [7]}) == "Preset file must be text"
-    assert _parse_error(Preset.from_json_object, {**preset_json, "files": [" "]}) == "Preset file must not be empty"
+    assert _parse_error(Preset.model_validate, {**preset_json, "files": "a.pk3"}) == "Preset files must be a list"
+    assert _parse_error(Preset.model_validate, {**preset_json, "files": [7]}) == "Preset file must be text"
+    assert _parse_error(Preset.model_validate, {**preset_json, "files": [" "]}) == "Preset file must not be empty"
 
 
 def test_preset_manifest_from_json_names_invalid_sections() -> None:
     manifest_json = _manifest_json()
-    parse = PresetManifest.from_json_object
+    parse = PresetManifest.model_validate
 
     assert _parse_error(parse, {**manifest_json, "schema": "other/v2"}) == "Unsupported preset manifest schema: other/v2"
     assert _parse_error(parse, _without(manifest_json, "engine")) == "Preset manifest engine is missing"
@@ -358,7 +361,7 @@ def test_preset_manifest_from_json_names_invalid_sections() -> None:
 
 
 def test_preset_manifest_json_round_trip_keeps_custom_warning_and_metadata() -> None:
-    manifest = PresetManifest.from_json_object(
+    manifest = PresetManifest.model_validate(
         {
             **_manifest_json(),
             "presets": [{**_preset_json(), "missing_hint": "Install it", "notes": "Note"}],
@@ -371,18 +374,18 @@ def test_preset_manifest_json_round_trip_keeps_custom_warning_and_metadata() -> 
     assert manifest.warning == "Generated by a test"
     assert manifest.pwad_display_names == {"b.wad": "Map Pack B"}
     assert manifest.wad_display_names == {"DOOM2.WAD": "Doom II"}
-    assert manifest.as_json_object()["wad_display_names"] == {"DOOM2.WAD": "Doom II"}
-    assert PresetManifest.from_json_object(manifest.as_json_object()) == manifest
+    assert manifest.model_dump(mode="json")["wad_display_names"] == {"DOOM2.WAD": "Doom II"}
+    assert PresetManifest.model_validate(manifest.model_dump(mode="json")) == manifest
 
 
 def test_preset_manifest_falls_back_to_default_warning() -> None:
-    manifest = PresetManifest.from_json_object({**_manifest_json(), "warning": ""})
+    manifest = PresetManifest.model_validate({**_manifest_json(), "warning": ""})
 
     assert manifest.warning == PRESET_MANIFEST_WARNING
 
 
 def test_preset_launch_metadata_keeps_every_other_field() -> None:
-    preset = Preset.from_json_object({**_preset_json(), "missing_hint": "Install it", "notes": "Note"})
+    preset = Preset.model_validate({**_preset_json(), "missing_hint": "Install it", "notes": "Note"})
 
     updated = preset.with_launch_metadata("  DoomDeck - Vanilla Doom  ", "-iwad DOOM2.WAD")
 
@@ -392,7 +395,7 @@ def test_preset_launch_metadata_keeps_every_other_field() -> None:
 
 
 def test_preset_launch_metadata_requires_a_shortcut_name() -> None:
-    preset = Preset.from_json_object(_preset_json())
+    preset = Preset.model_validate(_preset_json())
 
     with pytest.raises(DoomDeckError) as error:
         preset.with_launch_metadata(" ", "-iwad DOOM2.WAD")
@@ -401,7 +404,7 @@ def test_preset_launch_metadata_requires_a_shortcut_name() -> None:
 
 
 def test_preset_manifest_content_groups_keep_every_other_field() -> None:
-    manifest = PresetManifest.from_json_object(
+    manifest = PresetManifest.model_validate(
         {
             **_manifest_json(),
             "pwad_display_names": {"b.wad": "Map Pack B"},
