@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 import logging
 import zipfile
+from collections import OrderedDict
 from pathlib import Path
+from typing import cast
 
 import pytest
 from fakes import FakeClock, dry_run_workspace, file_workspace
@@ -28,7 +30,7 @@ from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
 from doomdeck.domain.presets import PresetManifest
-from doomdeck.infrastructure.binary_vdf import BinaryVDF
+from doomdeck.infrastructure.binary_vdf import BKV_STRING, BinaryVDF, BKVValue
 from doomdeck.infrastructure.steam_library import VdfSteamLibrary
 from doomdeck.infrastructure.steam_shortcuts import (
     empty_shortcuts_root,
@@ -529,6 +531,30 @@ def test_validation_reports_extra_doomdeck_steam_shortcuts(tmp_path: Path) -> No
     messages = {item.message: item.level for item in report}
     assert messages["Exactly one Steam shortcut exists for Windows Doom Runner with expected executable path"] == "PASS"
     assert messages["No extra DoomDeck preset Steam shortcuts remain: DoomDeck - Project Brutality"] == "FAIL"
+
+
+def test_validation_fails_when_doom_runner_shortcut_appid_is_malformed(tmp_path: Path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    shortcuts_path = tmp_path / "Steam" / "userdata" / "123" / "config" / "shortcuts.vdf"
+    shortcuts_path.parent.mkdir(parents=True)
+    root = empty_shortcuts_root()
+    entry = make_shortcut_entry("Doom Runner", dirs.doomrunner / "DoomRunner.exe", dirs.doomrunner, tags=["Doom"])
+    cast(OrderedDict[str, BKVValue], entry.value)["appid"] = BKVValue(BKV_STRING, "not-a-number")
+    shortcut_entries(root)["0"] = entry
+    shortcuts_path.write_bytes(BinaryVDF.dumps(root))
+    validator = InstallationValidator(
+        steam_library=VdfSteamLibrary(),
+        steamos_detector=lambda: (True, "SteamOS test fixture"),
+        shell_syntax_checker=lambda _path: True,
+    )
+
+    report = validator.validate(dirs, SteamInfo(tmp_path / "Steam", "123", shortcuts_path, (), None))
+
+    messages = {item.message: item.level for item in report}
+    malformed = f"Could not parse shortcuts.vdf: Steam shortcut 'Doom Runner' in {shortcuts_path} has a malformed appid: 'not-a-number'"
+    assert messages[malformed] == "FAIL"
+    assert "Exactly one Steam shortcut exists for Windows Doom Runner with expected executable path" not in messages
+    assert "Steam shortcut appid is available for Doom Runner Proton mapping" not in messages
 
 
 def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path) -> None:
