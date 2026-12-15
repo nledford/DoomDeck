@@ -21,6 +21,7 @@ import sys
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
+from xml.etree import ElementTree
 
 COMMIT_TYPE = re.compile(r"^(?P<type>[a-z]+)(?:\([^()]*\))?!?: \S")
 TEST_MODULE_PATTERNS = ("test_*.py", "*_test.py")
@@ -58,9 +59,29 @@ def select_test_paths(name_status: Iterable[str]) -> list[str]:
     return sorted(targets)
 
 
-def red_problem(returncode: int) -> str | None:
-    """Explain why a pytest exit code at the base is not a run-time failure, or None if it is."""
+def _junit_counts(junit_xml: str) -> tuple[int, int]:
+    """Sum the `failures` and `errors` attributes of every testsuite in a JUnit report."""
+    root = ElementTree.fromstring(junit_xml)
+    suites = [root] if root.tag == "testsuite" else root.iter("testsuite")
+    failures = errors = 0
+    for suite in suites:
+        failures += int(suite.get("failures", "0"))
+        errors += int(suite.get("errors", "0"))
+    return failures, errors
+
+
+def red_problem(returncode: int, junit_xml: str) -> str | None:
+    """Explain why a pytest run at the base is not a run-time failure, or None if it is.
+
+    Exit code 1 also covers setup and teardown errors, so the JUnit report must show
+    failures and no errors.
+    """
     if returncode == PYTEST_TESTS_FAILED:
+        failures, errors = _junit_counts(junit_xml)
+        if errors:
+            return f"{errors} test(s) error during setup or teardown; tests must fail in their own body"
+        if not failures:
+            return "pytest exited 1 but reported no failing tests"
         return None
     if returncode == 0:
         return "the tests pass against the base src/, so they do not require the change"
@@ -84,22 +105,26 @@ def _extract(tree_ish: str, destination: Path, *paths: str) -> None:
         raise subprocess.CalledProcessError(archive.returncode, archive.args)
 
 
-def _pytest(root: Path, targets: list[str]) -> int:
+def _pytest(root: Path, targets: list[str], *extra_args: str) -> int:
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(root / "src"), env.get("PYTHONPATH")]))
     print(f"$ pytest {' '.join(targets)}  (in {root})", flush=True)
-    command = [sys.executable, "-m", "pytest", "-q", *targets]
+    command = [sys.executable, "-m", "pytest", "-q", *extra_args, *targets]
     return subprocess.run(command, check=False, cwd=root, env=env).returncode
 
 
-def _run_at_base(commit: str, targets: list[str]) -> int:
+def _run_at_base(commit: str, targets: list[str]) -> str | None:
     """Run `targets` from `commit` against the `src/` of its parent, in a scratch tree."""
     with tempfile.TemporaryDirectory(prefix="doomdeck-red-first-") as scratch:
-        root = Path(scratch)
+        scratch_path = Path(scratch)
+        root = scratch_path / "tree"
+        root.mkdir()
         _extract(commit, root)
         shutil.rmtree(root / "src", ignore_errors=True)
         _extract(f"{commit}^", root, "src")
-        return _pytest(root, targets)
+        junit = scratch_path / "red.xml"
+        returncode = _pytest(root, targets, f"--junitxml={junit}")
+        return red_problem(returncode, junit.read_text(encoding="utf-8") if junit.is_file() else "")
 
 
 def check(base: str) -> list[str]:
@@ -120,7 +145,7 @@ def check(base: str) -> list[str]:
 
     problems: list[str] = []
     print("\nRunning at the base (expected to fail):", flush=True)
-    base_problem = red_problem(_run_at_base(first, targets))
+    base_problem = _run_at_base(first, targets)
     if base_problem:
         problems.append(f"At the base: {base_problem}.")
 
@@ -139,7 +164,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("base", nargs="?", default="origin/master", help="git ref the branch targets")
     args = parser.parse_args(argv)
 
-    problems = check(args.base)
+    try:
+        problems = check(args.base)
+    except subprocess.CalledProcessError as error:
+        print((error.stderr or str(error)).rstrip(), file=sys.stderr)
+        return 2
     if problems:
         print("\nRed-first check failed:")
         print("\n".join(f"  {problem}" for problem in problems))
