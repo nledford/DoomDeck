@@ -6,7 +6,10 @@ from pathlib import Path
 import pytest
 
 from doomdeck.application.content_groups import build_installed_content_groups
-from doomdeck.application.managed_mods import installed_payload_matches, metadata_matches
+from doomdeck.application.managed_mods import (
+    installed_payload_matches,
+    metadata_matches,
+)
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD
 from doomdeck.domain.paths import build_dirs

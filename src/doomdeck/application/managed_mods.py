@@ -15,8 +15,10 @@ from doomdeck.domain.mods import (
     BRUTAL_DOOM_MOD,
     PROJECT_BRUTALITY_MOD,
     InstalledModMetadata,
+    ManagedModMetadataDocument,
     ModSource,
 )
+from doomdeck.domain.schemas import validate_document
 from doomdeck.infrastructure.archives import (
     choose_payload_member,
     common_zip_toplevel,
@@ -41,24 +43,30 @@ def _replace_from_staged(dest: Path, workspace: Workspace, stage: Callable[[Path
     return result
 
 
-def metadata_matches(metadata_path: Path, expected: dict[str, str], keys: Iterable[str]) -> bool:
-    if not metadata_path.exists():
-        return False
+def read_managed_mod_metadata(metadata_path: Path) -> ManagedModMetadataDocument | None:
+    """Return the metadata DoomDeck wrote at `metadata_path`, or None when it is missing, unreadable, or not in DoomDeck's format."""
     try:
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return False
-    return all(str(metadata.get(key, "")) == str(expected.get(key, "")) for key in keys)
+        data = json.loads(metadata_path.read_text(encoding="utf-8"))
+        return validate_document(ManagedModMetadataDocument, data, f"Managed mod metadata {metadata_path}")
+    except (OSError, ValueError, DoomDeckError):
+        return None
+
+
+def metadata_matches(metadata_path: Path, expected: dict[str, str], keys: Iterable[str]) -> bool:
+    metadata = read_managed_mod_metadata(metadata_path)
+    return metadata is not None and metadata.matches(expected, keys)
 
 
 def installed_payload_matches(installed_path: Path, metadata_path: Path) -> bool:
-    if not installed_path.is_file() or not metadata_path.is_file():
+    if not installed_path.is_file():
+        return False
+    metadata = read_managed_mod_metadata(metadata_path)
+    expected_sha = metadata.installed_sha256 if metadata is not None else None
+    if not expected_sha:
         return False
     try:
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-        expected_sha = metadata.get("installed_sha256") if isinstance(metadata, dict) else None
-        return isinstance(expected_sha, str) and bool(expected_sha) and sha256_file(installed_path) == expected_sha
-    except (json.JSONDecodeError, OSError, UnicodeError):
+        return sha256_file(installed_path) == expected_sha
+    except OSError:
         return False
 
 
@@ -71,21 +79,13 @@ def _reuse_current_payload(
     logger: logging.Logger,
     label: str,
 ) -> bool:
-    try:
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError, UnicodeError):
-        return False
-    if (
-        not isinstance(metadata, dict)
-        or metadata.get("source_sha256") != source_sha
-        or not installed_payload_matches(dest, metadata_path)
-    ):
+    metadata = read_managed_mod_metadata(metadata_path)
+    if metadata is None or metadata.source_sha256 != source_sha or not installed_payload_matches(dest, metadata_path):
         return False
 
     source_metadata = source.as_metadata() if isinstance(source, ModSource) else dict(source)
-    if any(str(metadata.get(key, "")) != str(value) for key, value in source_metadata.items()):
-        metadata.update(source_metadata)
-        workspace.write_text(metadata_path, json.dumps(metadata, indent=2) + "\n")
+    if not metadata.matches(source_metadata, source_metadata):
+        workspace.write_text(metadata_path, json.dumps({**metadata.root, **source_metadata}, indent=2) + "\n")
         logger.info("Refresh %s source metadata: %s", label, metadata_path)
     logger.info("%s already current: %s", label, dest)
     return True

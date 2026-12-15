@@ -9,6 +9,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import cast
 
+from doomdeck.application.managed_mods import read_managed_mod_metadata
 from doomdeck.domain.content import ContentGroup, ContentItem
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.mods import BRUTAL_DOOM_MOD, PROJECT_BRUTALITY_MOD
@@ -222,17 +223,11 @@ def _mod_items(dirs: Dirs) -> list[ContentItem]:
 def _managed_mod_metadata_by_path(dirs: Dirs) -> dict[Path, dict[str, str]]:
     metadata: dict[Path, dict[str, str]] = {}
     for mod, directory in [(BRUTAL_DOOM_MOD, dirs.brutal), (PROJECT_BRUTALITY_MOD, dirs.project_brutality)]:
-        metadata_path = mod.metadata_path(directory)
-        if not metadata_path.exists():
+        document = read_managed_mod_metadata(mod.metadata_path(directory))
+        if document is None:
             continue
-        try:
-            raw = json.loads(metadata_path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            continue
-        if not isinstance(raw, dict):
-            continue
-        installed = Path(str(raw.get("installed", mod.alias_path(directory))))
-        metadata[installed] = {str(key): str(value) for key, value in raw.items() if isinstance(value, str)}
+        installed = mod.alias_path(directory) if document.installed is None else Path(document.installed)
+        metadata[installed] = dict(document.root)
     return metadata
 
 
