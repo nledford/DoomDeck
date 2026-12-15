@@ -115,8 +115,8 @@ def _copy_response_bounded(
     if progress is None:
         _copy_chunks(response, dest_handle, url, max_bytes, lambda _size: None)
         return
-    progress.start(name, content_length)
     try:
+        progress.start(name, content_length)
         _copy_chunks(response, dest_handle, url, max_bytes, progress.advance)
     finally:
         progress.finish()
