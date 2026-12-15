@@ -80,10 +80,10 @@ def content_group_document(dirs: Dirs, content_groups: Mapping[str, list[dict[st
     }
 
 
-def build_content_groups(items: Iterable[ContentItem]) -> list[ContentGroup]:
+def build_content_groups(items: Iterable[ContentItem], root: Path) -> list[ContentGroup]:
     grouped: dict[str, list[ContentItem]] = defaultdict(list)
     for item in items:
-        grouped[infer_group_id(item)].append(item)
+        grouped[infer_group_id(item, root)].append(item)
 
     groups: list[ContentGroup] = []
     for group_id, items_for_group in grouped.items():
@@ -99,7 +99,7 @@ def build_content_groups(items: Iterable[ContentItem]) -> list[ContentGroup]:
     return sorted(groups, key=lambda group: (group.sort_order, group.display_name.casefold(), group.id))
 
 
-def infer_group_id(item: ContentItem) -> str:
+def infer_group_id(item: ContentItem, root: Path) -> str:
     if (explicit_id := item.metadata.get("group_id")) in GROUPS_BY_ID:
         return str(explicit_id)
 
@@ -112,7 +112,7 @@ def infer_group_id(item: ContentItem) -> str:
     if group_id := _match_rules(item.kind, explicit_values):
         return group_id
 
-    path_values = _path_group_values(item.path)
+    path_values = _path_group_values(item.path, root)
     if group_id := _match_rules(item.kind, path_values):
         return group_id
 
@@ -123,7 +123,7 @@ def infer_group_id(item: ContentItem) -> str:
 def build_installed_content_groups(dirs: Dirs, manifest: PresetManifest | None) -> dict[str, list[ContentGroup]]:
     pwad_display_name_overrides = _pwad_display_name_overrides(dirs, manifest)
     return {
-        "presets": build_content_groups(_preset_items(manifest)),
+        "presets": build_content_groups(_preset_items(manifest), dirs.root),
         "map_packs": build_content_groups(
             _file_items(
                 dirs.pwads,
@@ -131,9 +131,10 @@ def build_installed_content_groups(dirs: Dirs, manifest: PresetManifest | None) 
                 dirs.root,
                 display_name_overrides=pwad_display_name_overrides,
                 pwads_dir=dirs.pwads,
-            )
+            ),
+            dirs.root,
         ),
-        "mods": build_content_groups(_mod_items(dirs)),
+        "mods": build_content_groups(_mod_items(dirs), dirs.root),
     }
 
 
@@ -264,10 +265,12 @@ def _match_rules(kind: str, values: Iterable[str]) -> str:
     return ""
 
 
-def _path_group_values(path: Path | None) -> list[str]:
-    if path is None:
+def _path_group_values(path: Path | None, root: Path) -> list[str]:
+    # Only folders inside the managed folder describe the content; the folders
+    # above it (such as the user's home) must not change the group.
+    if path is None or not path.is_relative_to(root):
         return []
-    return [str(part) for part in path.parts[:-1]]
+    return [str(part) for part in path.relative_to(root).parts[:-1]]
 
 
 def _contains_term(text: str, term: str) -> bool:

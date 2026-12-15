@@ -121,7 +121,7 @@ def test_unknown_items_are_kept_in_other_group(tmp_path) -> None:
         path=tmp_path / "mystery-addon.pk3",
     )
 
-    groups = build_content_groups([unknown])
+    groups = build_content_groups([unknown], tmp_path)
 
     assert group_names(groups) == {"other": ["mystery-addon"]}
 
@@ -230,7 +230,7 @@ def test_group_headers_are_not_serialized_as_selectable_items(tmp_path) -> None:
         path=tmp_path / "DTWID.WAD",
     )
 
-    serialized = serialize_content_groups(build_content_groups([item]))
+    serialized = serialize_content_groups(build_content_groups([item], tmp_path))
 
     assert "path" not in serialized[0]
     assert "selectable" not in serialized[0]
@@ -253,7 +253,7 @@ def test_group_and_item_ordering_is_deterministic(tmp_path) -> None:
         ContentItem("mod:o", "unknown", "mod", tmp_path / "unknown.pk3"),
     ]
 
-    groups = build_content_groups(items)
+    groups = build_content_groups(items, tmp_path)
 
     assert [(group.id, [item.display_name for item in group.items]) for group in groups] == [
         ("weapon-mods", ["alpha weapon", "zeta weapon"]),
