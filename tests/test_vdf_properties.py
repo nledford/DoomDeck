@@ -93,7 +93,7 @@ def test_text_vdf_file_round_trips_newlines_tabs_and_literal_escapes(tmp_path: P
         {"UserLocalConfigStore": OrderedDict({"note\tkey": "line one\nline two\tcolumn", "path": "C:\\new\\tools"})}
     )
     path = tmp_path / "localconfig.vdf"
-    atomic_write_text(path, dumps_text_vdf(root), dry_run=False, logger=logging.getLogger(__name__))
+    file_workspace(tmp_path / "backups", logging.getLogger(__name__)).write_text(path, dumps_text_vdf(root))
 
     assert load_text_vdf(path) == root
 
