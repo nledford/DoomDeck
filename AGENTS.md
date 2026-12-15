@@ -17,7 +17,7 @@ Use `uv sync --dev` to prepare the development environment. `just --list` lists 
 | Mutation testing of `src/doomdeck/domain/` and its survivors (takes minutes; not in `just check`) | `just mutation`, then `just mutation-check` (or `just mutation-results` to list all) |
 | Mutation testing of only the domain modules changed on a branch | `just mutation-diff` (pass another base ref if needed) |
 | Preview an install without downloads or Steam shortcut changes | `just install-plan` |
-| GitHub Actions workflow changes | `just actionlint` |
+| GitHub Actions workflow or Dependabot changes | `just actionlint` and `just zizmor` |
 
 Choose focused tests while iterating; run the checks required by CONTRIBUTING.md before submitting. Report the commands and results, including any skipped or unavailable checks. Do not weaken checks or tests to make a change pass (see "Checks and evidence").
 
@@ -28,7 +28,8 @@ Prefer the recipe to the raw command: recipes carry the flags CI uses. To compar
 Keyed by what you see.
 
 - **`uv run pytest` or another console script fails to start with "No such file or directory" after a worktree was moved or renamed:** the `.venv` scripts keep the old interpreter path. Run `uv sync --dev --reinstall` in the worktree.
-- **`tests/test_versioning_behavior.py` fails after a `Justfile`, `pyproject.toml`, or workflow edit:** it asserts on recipe lines, tool settings, and CI step commands. Update its assertions in the same commit when the change is intended.
+- **`tests/test_ci_wiring.py` fails after a workflow or `Justfile` edit:** a check workflow step runs commands outside `just`, names a recipe that does not exist, or a job is missing from `CI passed`. Put the command in a recipe or add the job to `needs`; do not exempt the step.
+- **`tests/test_check_ratchets.py` fails after a `pyproject.toml` or test-config edit:** the change loosens a recorded check limit, which needs the maintainer (see "Checks and evidence"). If it tightens one, update the recorded value.
 - **Every file shows as modified with mode `100644 → 100755` on a Windows-mounted checkout (`/mnt/c` under WSL):** keep `core.fileMode=false` and never commit mode-only changes; commit with `git`, not a tool that reads file modes from the filesystem.
 
 ## Where code goes
@@ -55,7 +56,7 @@ Decide the layer by what the code knows about. `just architecture-check` enforce
 
 A failing check stands for unfinished work. None of these makes it pass:
 
-- `# noqa`, `# type: ignore`, or `# pragma: no cover` without a comment that proves the case;
+- `# noqa`, `# type: ignore`, `# pragma: no cover`, or `# zizmor: ignore[...]` without a comment that proves the case;
 - `ignore_imports` or a narrowed layer list in the import-linter contracts in `pyproject.toml`;
 - raising Ruff's `max-complexity`, or regenerating `maintainability-baseline.txt` to absorb a regression;
 - regenerating golden or expected output to match new output without saying in the pull request why the output changed;

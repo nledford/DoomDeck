@@ -71,6 +71,7 @@ dev = [
     "ruff>=0.15.15",
     "tomli>=2.4.1",
     "ty>=0.0.42",
+    "zizmor>=1.33.1 ; python_full_version >= '3.11'",
 ]
 
 [tool.uv]
@@ -113,6 +114,7 @@ also_copy = [
     "README.md",
     "doom_deck_setup.py",
     "install.sh",
+    "maintainability-baseline.txt",
     "requirements-runtime.lock",
     "scripts/",
 ]

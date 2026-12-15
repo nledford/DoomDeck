@@ -22,17 +22,19 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: true
 
       - name: Install just
-        uses: extractions/setup-just@v4
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: "1.59.0"
 
       - name: Sync dependencies
         run: uv sync --locked --dev
@@ -42,16 +44,16 @@ jobs:
 
       - name: Check survivors against mutation-equivalents.txt
         run: |
-          uv run mutmut results > mutmut-results.txt
+          just mutation-results > mutmut-results.txt
           status=0
-          uv run python scripts/check_mutation_survivors.py check --results mutmut-results.txt > mutation-check.txt || status=$?
+          just mutation-check > mutation-check.txt || status=$?
           cat mutation-check.txt
           { echo "## Mutation survivors"; echo '```'; cat mutation-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
       - name: Upload mutmut results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutmut-results
           path: |

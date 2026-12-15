@@ -15,7 +15,8 @@ concurrency:
 jobs:
   test:
     name: Checks
-    uses: ./.github/workflows/checks.yml
+    # The `$/` self-repository form zizmor suggests is rejected by actionlint 1.7.12.
+    uses: ./.github/workflows/checks.yml # zizmor: ignore[self-repository]
     with:
       fetch-depth: 0
 
@@ -29,14 +30,16 @@ jobs:
       contents: write
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      # semantic-release pushes the release commit and tag over SSH with the deploy key, so the
+      # checkout must keep it; this job uploads no workflow artifacts that could leak it.
+      - name: Checkout # zizmor: ignore[artipacked]
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: true
 
@@ -95,8 +98,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_COMMIT_AUTHOR: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          FORCE_PATCH: ${{ steps.release-plan.outputs.force_patch }}
         run: |
-          if [[ "${{ steps.release-plan.outputs.force_patch }}" == "true" ]]; then
+          if [[ "${FORCE_PATCH}" == "true" ]]; then
             uv run semantic-release version --patch
           else
             uv run semantic-release version
@@ -106,4 +110,5 @@ jobs:
         if: steps.release-plan.outputs.release_needed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: uv run semantic-release publish --tag "${{ steps.release-plan.outputs.tag }}"
+          RELEASE_TAG: ${{ steps.release-plan.outputs.tag }}
+        run: uv run semantic-release publish --tag "${RELEASE_TAG}"

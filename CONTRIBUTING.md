@@ -110,11 +110,14 @@ just mutation-check
 
 A pull request that changes behavior starts with a `test:` commit whose tests fail at run time against `master` and pass once the implementation lands. Give such a PR the `behavior` label: the `Red-first (behavior)` job then checks that the first commit after the base has the `test` type, and that the test modules it adds or changes (all of `tests/bdd` when it changes a `.feature` file) fail with test failures, not import, collection, or setup errors, against the `src/` of that commit's parent, and pass at the PR head. Run the same check locally with `just red-first` (or `just red-first <ref>` for another base). The job runs only on labeled PRs and is not part of the required `CI passed` check; the label adds this check and never skips others. Both runs use your current environment, so a PR that also changes dependencies is not isolated between them.
 
-For GitHub Actions workflow changes, run:
+For GitHub Actions workflow or Dependabot changes, run:
 
 ```bash
 just actionlint
+just zizmor
 ```
+
+`just zizmor` runs the [zizmor](https://docs.zizmor.sh/) security audits offline. Fix a finding in the workflow; when a finding is acceptable, put `# zizmor: ignore[<audit>]` on the flagged line with a comment above it that says why.
 
 ## Commit Messages
 
