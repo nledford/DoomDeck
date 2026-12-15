@@ -94,11 +94,6 @@ doomdeck.application.doomrunner.x_choose_doomrunner_selected_preset__mutmut_17
 doomdeck.application.doomrunner.x_choose_doomrunner_selected_preset__mutmut_19
 doomdeck.application.doomrunner.x_choose_doomrunner_selected_preset__mutmut_22
 
-# Launcher detection decodes with errors="ignore" and looks for ASCII markers, which every
-# ASCII-compatible locale encoding decodes the same way.
-doomdeck.application.launchers.x_is_generated_preset_launcher__mutmut_2
-doomdeck.application.launchers.x_is_generated_preset_launcher__mutmut_4
-
 # Path.resolve() without strict=True does not raise FileNotFoundError, so the handler never runs.
 doomdeck.application.launchers.x_remove_stale_generated_launchers__mutmut_11
 
@@ -116,7 +111,9 @@ doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_20
 # write_content_group_metadata takes a logger it never uses.
 doomdeck.application.launchers.x_write_launchers_and_manifest__mutmut_61
 
-# Pydantic serializes in JSON mode for every mode string other than "python".
+# Pydantic turns Path values into strings for any mode string other than "python", but leaves
+# values such as datetime alone unless the mode is exactly "json". PresetManifest holds only
+# strings, numbers, Paths, and containers of them, so the dumped data is the same.
 doomdeck.application.launchers.x__preset_manifest_text__mutmut_7
 doomdeck.application.launchers.x__preset_manifest_text__mutmut_8
 
@@ -191,10 +188,7 @@ doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_28
 doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_30
 doomdeck.application.windows_apps.x_install_windows_app_archive__mutmut_32
 
-# Profile detection decodes with errors="ignore" and looks for ASCII markers, which every
-# ASCII-compatible locale encoding decodes the same way; codec names ignore case.
-doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_2
-doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_4
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
 doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_7
 
 # The workspace backup label defaults to the path's name, which is the label passed here.

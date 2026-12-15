@@ -161,3 +161,11 @@ def test_manifest_with_non_ascii_text_is_rewritten_under_any_locale(tmp_path: Pa
     write_launchers_and_manifest(dirs, None, None, workspace, LOGGER, clock=FakeClock())
 
     assert "Café" not in manifest_path.read_text(encoding="utf-8")
+
+
+@pytest.mark.usefixtures("gbk_default_encoding")
+def test_launcher_marker_after_non_ascii_text_is_recognized_under_a_multibyte_locale(tmp_path: Path) -> None:
+    script = tmp_path / "preset.sh"
+    script.write_text("# Doom —DOOMDECK_WINDOWS_PROTON_PRESET='Doom'\n", encoding="utf-8")
+
+    assert is_generated_preset_launcher(script) is True

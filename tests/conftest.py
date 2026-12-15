@@ -68,3 +68,15 @@ def ascii_locale() -> Iterator[None]:
         yield
     finally:
         locale.setlocale(locale.LC_CTYPE, previous)
+
+
+@pytest.fixture
+def gbk_default_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make Path.read_text default to GBK, a multibyte locale encoding, when no encoding is given.
+
+    Path.read_text asks io.text_encoding for its default on every supported Python. Under GBK a
+    UTF-8 em dash swallows the ASCII character after it, so code that relies on the locale's
+    encoding misses a marker that follows one.
+    """
+    # io.text_encoding returns an explicit encoding unchanged.
+    monkeypatch.setattr("io.text_encoding", lambda encoding, stacklevel=2: "gbk" if encoding is None else encoding)
