@@ -21,6 +21,7 @@ from doomdeck.infrastructure.steam_shortcuts import (
 FEATURES_DIR = Path(__file__).parent.parent / "features"
 LOGGER = logging.getLogger("test")
 STEAM_USER_ID = "123"
+USER_UZDOOM_SETTINGS = "; my UZDoom settings\n[GlobalSettings]\nvid_defwidth=1280\n"
 
 
 def managed_dirs(context: dict[str, Any]):
@@ -104,3 +105,13 @@ def doomrunner_options(context: dict[str, Any]) -> dict[str, Any]:
     """Return the Doom Runner options DoomDeck generated in the managed folder."""
     path = doomrunner_options_paths(managed_dirs(context))[0]
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def file_snapshot(*roots: Path, exclude: Sequence[Path] = ()) -> dict[Path, bytes]:
+    """Return the bytes of every file under the roots, skipping excluded files and directories."""
+    return {
+        path: path.read_bytes()
+        for root in roots
+        for path in sorted(root.rglob("*"))
+        if path.is_file() and not any(path == item or item in path.parents for item in exclude)
+    }

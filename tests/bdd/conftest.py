@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from bdd_support import (
+    USER_UZDOOM_SETTINGS,
     managed_dirs,
     prepare_installable_tools,
     prepare_steam_library_with_doom,
@@ -16,6 +17,7 @@ from bdd_support import (
 )
 from pytest_bdd import given, then, when
 
+from doomdeck import cli
 from doomdeck.application.doomrunner import doomrunner_options_paths
 from doomdeck.application.steam_input import steam_input_profile_path
 from doomdeck.domain.graphics import HardwareInfo
@@ -48,6 +50,16 @@ def user_has_installed_doomdeck_on_deck(bdd_context: dict[str, Any]) -> None:
     run_install(bdd_context)
 
 
+@given("the user has a managed folder with an IWAD and their UZDoom settings")
+def user_has_managed_folder_with_iwad_and_settings(bdd_context: dict[str, Any]) -> None:
+    dirs = managed_dirs(bdd_context)
+    dirs.iwads.mkdir(parents=True)
+    (dirs.iwads / "DOOM2.WAD").write_bytes(b"user iwad")
+    ini = dirs.uzdoom_config / "modern" / "uzdoom.ini"
+    ini.parent.mkdir(parents=True)
+    ini.write_text(USER_UZDOOM_SETTINGS, encoding="utf-8")
+
+
 @when("the user runs DoomDeck install")
 def user_runs_doomdeck_install(bdd_context: dict[str, Any]) -> None:
     run_install(bdd_context)
@@ -69,6 +81,13 @@ def user_changes_graphics(bdd_context: dict[str, Any]) -> None:
     options_path.write_text(json.dumps(options))
 
 
+@when("the user restores the backup archive")
+def user_restores_backup_archive(bdd_context: dict[str, Any], capsys: pytest.CaptureFixture[str]) -> None:
+    capsys.readouterr()
+    bdd_context["restore_result"] = cli.main(["restore", "--root", str(bdd_context["root"]), str(bdd_context["backup_archive"])])
+    bdd_context["restore_errors"] = capsys.readouterr().err
+
+
 @then("Steam has exactly one Doom Runner shortcut")
 @then("Steam still has exactly one Doom Runner shortcut")
 def steam_has_one_doomrunner_shortcut(bdd_context: dict[str, Any]) -> None:
@@ -82,3 +101,11 @@ def steam_has_doomdeck_steam_input_profile(bdd_context: dict[str, Any]) -> None:
     text = profile_path.read_text(encoding="utf-8")
     assert "DoomDeck Hybrid KB/M" in text
     assert "gyro active" not in text.lower()
+
+
+@then("the managed folder has the user's IWAD and UZDoom settings")
+def managed_folder_has_user_iwad_and_settings(bdd_context: dict[str, Any]) -> None:
+    assert bdd_context["restore_result"] == 0
+    dirs = managed_dirs(bdd_context)
+    assert (dirs.iwads / "DOOM2.WAD").read_bytes() == b"user iwad"
+    assert (dirs.uzdoom_config / "modern" / "uzdoom.ini").read_text(encoding="utf-8") == USER_UZDOOM_SETTINGS
