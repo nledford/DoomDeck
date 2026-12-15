@@ -4,12 +4,14 @@ from __future__ import annotations
 import datetime
 import hashlib
 import io
+import json
 import logging
 import stat
 import urllib.request
+from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fakes import (
@@ -34,12 +36,23 @@ from doomdeck.application.ports import (
 from doomdeck.domain.downloads import DownloadPolicy, ModDBDownload, ReleaseAsset
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure import downloads, github_releases, moddb
+from doomdeck.infrastructure.binary_vdf import (
+    BKV_OBJECT,
+    BKV_STRING,
+    BinaryVDF,
+    BKVValue,
+)
 from doomdeck.infrastructure.clock import SystemClock
 from doomdeck.infrastructure.downloads import HttpDownloader
 from doomdeck.infrastructure.files import DryRunWorkspace, FileWorkspace
 from doomdeck.infrastructure.github_releases import GitHubReleaseSource
 from doomdeck.infrastructure.moddb import ModDBPageSource
 from doomdeck.infrastructure.steam_library import VdfSteamLibrary
+from doomdeck.infrastructure.steam_shortcuts import (
+    empty_shortcuts_root,
+    make_shortcut_entry,
+    shortcut_entries,
+)
 
 LOGGER = logging.getLogger("test.ports")
 
@@ -191,6 +204,122 @@ def test_steam_library_records_compat_tools_and_input_profiles(
     assert "autosave://profile.vdf" in library.render_input_layout(layout, url="autosave://profile.vdf")
 
 
+class _FakeSteamDocuments:
+    """Write the JSON documents FakeSteamLibrary reads."""
+
+    library = FakeSteamLibrary
+
+    @staticmethod
+    def shortcuts_without_shortcuts_object() -> bytes:
+        return json.dumps({"other": {}}).encode("utf-8")
+
+    @staticmethod
+    def doom_runner_shortcut(appid: str | None) -> bytes:
+        entry: dict[str, str] = {"appname": "Doom Runner", "exe": '"/games/DoomRunner.exe"'}
+        if appid is not None:
+            entry["appid"] = appid
+        return json.dumps({"shortcuts": {"0": entry}}).encode("utf-8")
+
+    @staticmethod
+    def localconfig(compat_mapping: object | None) -> str:
+        return json.dumps({} if compat_mapping is None else {"compat_tools": compat_mapping})
+
+
+class _VdfSteamDocuments:
+    """Write the binary and text VDF files VdfSteamLibrary reads."""
+
+    library = VdfSteamLibrary
+
+    @staticmethod
+    def shortcuts_without_shortcuts_object() -> bytes:
+        return BinaryVDF.dumps(OrderedDict({"other": BKVValue(BKV_OBJECT, OrderedDict())}))
+
+    @staticmethod
+    def doom_runner_shortcut(appid: str | None) -> bytes:
+        root = empty_shortcuts_root()
+        entry = make_shortcut_entry("Doom Runner", Path("/games/DoomRunner.exe"), Path("/games"), tags=[])
+        fields = cast(OrderedDict[str, BKVValue], entry.value)
+        if appid is None:
+            del fields["appid"]
+        else:
+            fields["appid"] = BKVValue(BKV_STRING, appid)
+        shortcut_entries(root)["0"] = entry
+        return BinaryVDF.dumps(root)
+
+    @staticmethod
+    def localconfig(compat_mapping: object | None) -> str:
+        steam: dict[str, object] = {} if compat_mapping is None else {"CompatToolMapping": compat_mapping}
+        return _text_vdf("UserLocalConfigStore", {"Software": {"Valve": {"Steam": steam}}})
+
+
+def _text_vdf(key: str, value: object) -> str:
+    if isinstance(value, dict):
+        body = "".join(_text_vdf(child_key, child) for child_key, child in cast(dict[str, object], value).items())
+        return f'"{key}"\n{{\n{body}}}\n'
+    return f'"{key}" "{value}"\n'
+
+
+SteamDocuments = _FakeSteamDocuments | _VdfSteamDocuments
+STEAM_DOCUMENTS = pytest.mark.parametrize("documents", [_FakeSteamDocuments(), _VdfSteamDocuments()], ids=["fake", "real"])
+
+
+@STEAM_DOCUMENTS
+def test_steam_library_rejects_shortcuts_without_a_shortcuts_object(tmp_path: Path, documents: SteamDocuments) -> None:
+    library = documents.library()
+    shortcuts_path = tmp_path / "shortcuts.vdf"
+    shortcuts_path.write_bytes(documents.shortcuts_without_shortcuts_object())
+
+    with pytest.raises(DoomDeckError, match="top-level shortcuts object"):
+        library.read_shortcuts(shortcuts_path)
+    with pytest.raises(DoomDeckError, match="top-level shortcuts object"):
+        library.upsert_shortcut(shortcuts_path, "Doom Runner", Path("/games/DoomRunner.exe"), Path("/games"), tags=[])
+
+
+@STEAM_DOCUMENTS
+def test_steam_library_reads_shortcut_appids_and_rejects_malformed_ones(tmp_path: Path, documents: SteamDocuments) -> None:
+    library = documents.library()
+    shortcuts_path = tmp_path / "shortcuts.vdf"
+
+    shortcuts_path.write_bytes(documents.doom_runner_shortcut("42"))
+    assert [shortcut.appid for shortcut in library.read_shortcuts(shortcuts_path)] == [42]
+    shortcuts_path.write_bytes(documents.doom_runner_shortcut(None))
+    assert [shortcut.appid for shortcut in library.read_shortcuts(shortcuts_path)] == [None]
+    shortcuts_path.write_bytes(documents.doom_runner_shortcut("not-a-number"))
+    with pytest.raises(DoomDeckError) as error:
+        library.read_shortcuts(shortcuts_path)
+    assert str(error.value) == f"Steam shortcut 'Doom Runner' in {shortcuts_path} has a malformed appid: 'not-a-number'"
+
+
+@STEAM_DOCUMENTS
+@pytest.mark.parametrize(
+    ("compat_mapping", "expected"),
+    [
+        (None, []),
+        ({}, []),
+        ({"4294967291": "proton_10"}, []),
+        ({"4294967291": {"name": "proton_10"}}, [-5]),
+        ("not a block", None),
+    ],
+    ids=["no-mapping", "empty-mapping", "entry-not-a-block", "mapped", "mapping-not-a-block"],
+)
+def test_steam_library_reads_compat_tool_mappings(
+    tmp_path: Path, documents: SteamDocuments, compat_mapping: object | None, expected: list[int] | None
+) -> None:
+    localconfig = tmp_path / "localconfig.vdf"
+    localconfig.write_text(documents.localconfig(compat_mapping), encoding="utf-8")
+
+    assert documents.library().compat_tool_appids(localconfig, [-5, 42]) == expected
+
+
+@STEAM_DOCUMENTS
+def test_steam_library_refuses_to_set_a_compat_tool_in_a_malformed_mapping(tmp_path: Path, documents: SteamDocuments) -> None:
+    localconfig = tmp_path / "localconfig.vdf"
+    localconfig.write_text(documents.localconfig("not a block"), encoding="utf-8")
+
+    with pytest.raises(DoomDeckError, match="is not an object"):
+        documents.library().set_compat_tool(localconfig, -5, "proton_10")
+
+
 # Downloader
 
 
@@ -213,18 +342,18 @@ class _Response:
         return self.url
 
 
-def _real_downloader(payloads: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> Downloader:
+def _real_downloader(payloads: dict[str, bytes], monkeypatch: pytest.MonkeyPatch, *, dry_run: bool = False) -> Downloader:
     def open_url(request: urllib.request.Request, _policy: DownloadPolicy, timeout: int) -> _Response:
         if request.full_url not in payloads:
             raise DoomDeckError(f"Failed to download {request.full_url}: offline")
         return _Response(payloads[request.full_url], request.full_url)
 
     monkeypatch.setattr(downloads, "_open_url", open_url)
-    return HttpDownloader(LOGGER, "test-agent")
+    return HttpDownloader(LOGGER, "test-agent", dry_run=dry_run)
 
 
-def _fake_downloader(payloads: dict[str, bytes], _monkeypatch: pytest.MonkeyPatch) -> Downloader:
-    return FakeDownloader(payloads)
+def _fake_downloader(payloads: dict[str, bytes], _monkeypatch: pytest.MonkeyPatch, *, dry_run: bool = False) -> Downloader:
+    return FakeDownloader(payloads, dry_run=dry_run)
 
 
 DOWNLOADERS = pytest.mark.parametrize("make_downloader", [_fake_downloader, _real_downloader], ids=["fake", "real"])
@@ -265,6 +394,27 @@ def test_downloader_rejects_untrusted_urls_and_bad_digests(
         downloader.download(PAYLOAD_URL, dest, expected_md5="0" * 32)
 
     assert list(tmp_path.iterdir()) == []
+
+
+@DOWNLOADERS
+def test_downloader_dry_run_checks_requests_without_writing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_downloader: Callable[..., Downloader]
+) -> None:
+    downloader = make_downloader({PAYLOAD_URL: PAYLOAD}, monkeypatch, dry_run=True)
+    downloads_dir = tmp_path / "downloads"
+    existing = tmp_path / "existing.pk3"
+    existing.write_bytes(PAYLOAD)
+
+    planned = downloader.download(PAYLOAD_URL, downloads_dir / "mod.pk3", expected_sha256="0" * 64)
+    unknown = downloader.download("https://example.test/unknown.pk3", downloads_dir / "unknown.pk3")
+    reused = downloader.download(PAYLOAD_URL, existing, expected_sha256=hashlib.sha256(PAYLOAD).hexdigest())
+    with pytest.raises(DoomDeckError, match="https"):
+        downloader.download("http://example.test/mod.pk3", downloads_dir / "mod.pk3")
+    with pytest.raises(DoomDeckError, match="checksum mismatch"):
+        downloader.download(PAYLOAD_URL, existing, expected_md5="0" * 32)
+
+    assert (planned, unknown, reused) == (downloads_dir / "mod.pk3", downloads_dir / "unknown.pk3", existing)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["existing.pk3"]
 
 
 # ReleaseSource
