@@ -18,5 +18,6 @@ Feature: Clean the managed folder
   Scenario: Clean does nothing when there is no managed folder
     Given the user has no managed folder
     When the user runs DoomDeck clean with --yes-delete
-    Then the managed folder is gone from its usual place
+    Then DoomDeck reports "Nothing to clean"
+    And there is still no managed folder
     And no backup archive is written

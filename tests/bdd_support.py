@@ -1,6 +1,8 @@
 """Helpers shared by the pytest-bdd feature step modules."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import logging
 from collections.abc import Sequence
@@ -63,6 +65,14 @@ def prepare_installable_tools(context: dict[str, Any]) -> None:
     ):
         directory.mkdir(parents=True, exist_ok=True)
         (directory / filename).write_bytes(content)
+
+
+def run_cli(context: dict[str, Any], *argv: str) -> None:
+    """Run DoomDeck with `argv`, keeping its exit code and standard error output in the scenario context."""
+    stderr = io.StringIO()
+    with contextlib.redirect_stderr(stderr):
+        context["exit_code"] = cli.main(list(argv))
+    context["stderr"] = stderr.getvalue()
 
 
 def run_install(context: dict[str, Any], extra_args: Sequence[str] = ()) -> None:
