@@ -44,9 +44,9 @@ jobs:
 
       - name: Check survivors against mutation-equivalents.txt
         run: |
-          uv run mutmut results > mutmut-results.txt
+          just mutation-results > mutmut-results.txt
           status=0
-          uv run python scripts/check_mutation_survivors.py check --results mutmut-results.txt > mutation-check.txt || status=$?
+          just mutation-check > mutation-check.txt || status=$?
           cat mutation-check.txt
           { echo "## Mutation survivors"; echo '```'; cat mutation-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
