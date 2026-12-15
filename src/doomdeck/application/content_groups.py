@@ -274,11 +274,15 @@ def _path_group_values(path: Path | None, root: Path) -> list[str]:
 
 
 def _contains_term(text: str, term: str) -> bool:
-    normalized_text = _normalize_text(text)
     normalized_term = _normalize_text(term)
-    compact_text = normalized_text.replace(" ", "")
-    compact_term = normalized_term.replace(" ", "")
-    return normalized_term in normalized_text or bool(compact_term and compact_term in compact_text)
+    if " " in normalized_term:
+        # Multi-word terms also match glued spellings, e.g. "masterlevels".
+        return normalized_term.replace(" ", "") in _normalize_text(text).replace(" ", "")
+    # A single-word term matches only a whole word or its plural, in the text as
+    # written ("MegaWAD") or split at camel case and digits ("NeuralUpscale", "Episode1").
+    split_text = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Za-z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])", " ", text)
+    word = re.compile(rf"\b{re.escape(normalized_term)}s?\b")
+    return any(word.search(_normalize_text(value)) for value in (text, split_text))
 
 
 def _normalize_text(value: str) -> str:
