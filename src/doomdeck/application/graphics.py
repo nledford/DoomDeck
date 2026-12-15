@@ -5,11 +5,16 @@ import dataclasses
 import json
 import re
 from pathlib import Path
-from typing import Any
 
 from doomdeck.domain.device import DeviceProfile
-from doomdeck.domain.graphics import GraphicsSettings, HardwareInfo
+from doomdeck.domain.graphics import (
+    GraphicsSettings,
+    GraphicsState,
+    GraphicsStateDocument,
+    HardwareInfo,
+)
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.schemas import validate_document
 from doomdeck.infrastructure.hardware import detect_hardware
 
 
@@ -23,14 +28,6 @@ class GraphicsRequest:
     monitor_index: int | None = None
     redetect: bool = False
     reapply: bool = False
-
-
-@dataclasses.dataclass(frozen=True)
-class GraphicsState:
-    settings: GraphicsSettings
-    recommended: str
-    reason: str
-    observations: tuple[str, ...]
 
 
 def recommend_graphics(device: DeviceProfile, hardware: HardwareInfo) -> tuple[str, str]:
@@ -71,31 +68,12 @@ def describe_hardware(hardware: HardwareInfo) -> tuple[str, ...]:
 def load_graphics_state(path: Path) -> GraphicsState | None:
     if not path.exists():
         return None
+    context = f"Invalid graphics settings: {path}"
     try:
-        data: Any = json.loads(path.read_text(encoding="utf-8"))
-        if data["version"] != 1:
-            raise ValueError("unsupported graphics settings version")
-        selected = data["settings"]
-        preset = selected["preset"]
-        width, height, fps, monitor = (selected[key] for key in ("width", "height", "fps", "monitor"))
-        if preset not in {"deck", "balanced", "high", "custom"}:
-            raise ValueError("unknown graphics preset")
-        if (width is None) != (height is None):
-            raise ValueError("resolution requires both width and height")
-        if width is not None and (type(width) is not int or type(height) is not int or width <= 0 or height <= 0):
-            raise ValueError("invalid resolution")
-        if fps is not None and (type(fps) is not int or fps < 0):
-            raise ValueError("invalid FPS cap")
-        if type(monitor) is not int or monitor < 0:
-            raise ValueError("invalid monitor index")
-        recommended, reason, observations = data["recommended"], data["reason"], data["observations"]
-        if recommended not in {"deck", "balanced", "high"} or not isinstance(reason, str):
-            raise ValueError("invalid recommendation")
-        if not isinstance(observations, list) or not all(isinstance(item, str) for item in observations):
-            raise ValueError("invalid hardware observations")
-        return GraphicsState(GraphicsSettings(preset, width, height, fps, monitor), recommended, reason, tuple(observations))
-    except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
-        raise DoomDeckError(f"Invalid graphics settings: {path}: {exc}") from exc
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise DoomDeckError(f"{context}: {exc}") from exc
+    return validate_document(GraphicsStateDocument, data, context).to_state()
 
 
 def resolve_graphics(request: GraphicsRequest, config_dir: Path, device: DeviceProfile) -> tuple[GraphicsState, bool]:
