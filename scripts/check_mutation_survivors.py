@@ -1,7 +1,9 @@
 """Gate mutmut results against the known-equivalent mutants.
 
 `check` reads `mutmut results` output (stdin by default) and fails on every survived,
-suspicious, timeout, or untested mutant missing from mutation-equivalents.txt.
+suspicious, or untested mutant missing from mutation-equivalents.txt. A mutant that times
+out made the tests hang, so it counts as detected, as in mutmut's own score; the summary
+reports how many timed out.
 Equivalents listed in that file that mutmut no longer reports as survivors are stale
 and fail too, so the list stays accurate.
 
@@ -25,13 +27,14 @@ if sys.version_info >= (3, 11):
 else:
     import tomli as tomllib
 
-FAILING_STATUSES = frozenset({"survived", "suspicious", "timeout", "no tests"})
+FAILING_STATUSES = frozenset({"survived", "suspicious", "no tests"})
 
 
 @dataclass(frozen=True)
 class Report:
     unexpected: list[tuple[str, str]]
     stale: list[str]
+    timeouts: int = 0
 
     @property
     def ok(self) -> bool:
@@ -70,13 +73,17 @@ def compare(statuses: dict[str, str], equivalents: set[str], modules: list[str])
     }
     unexpected = sorted((name, status) for name, status in survivors.items() if name not in equivalents)
     stale = sorted(name for name in equivalents if in_scope(name) and name not in survivors)
-    return Report(unexpected=unexpected, stale=stale)
+    timeouts = sum(1 for name, status in statuses.items() if status == "timeout" and in_scope(name))
+    return Report(unexpected=unexpected, stale=stale, timeouts=timeouts)
 
 
 def format_report(report: Report) -> str:
-    if report.ok:
-        return "No mutants survived except the listed equivalents."
     lines: list[str] = []
+    if report.timeouts:
+        lines.append(f"{report.timeouts} mutants timed out; a hang counts as detected.")
+    if report.ok:
+        lines.append("No mutants survived except the listed equivalents.")
+        return "\n".join(lines)
     if report.unexpected:
         lines.append("Surviving mutants not listed in mutation-equivalents.txt:")
         lines.extend(f"  {name}: {status}" for name, status in report.unexpected)

@@ -110,3 +110,131 @@ def test_restore_rejects_existing_replacement_path_before_touching_active_root(t
     assert marker.read_text(encoding="utf-8") == "keep"
     assert replaced.is_dir()
     assert not staging.exists()
+
+
+def restore_paths(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
+    root = tmp_path / "Doom"
+    archive = tmp_path / "backup.tar.gz"
+    write_backup(archive, root.name)
+    return archive, root, tmp_path / "Doom.pre-restore", tmp_path / ".Doom.restore"
+
+
+def test_restore_rejects_existing_staging_directory_before_touching_active_root(tmp_path: Path) -> None:
+    archive, root, replaced, staging = restore_paths(tmp_path)
+    root.mkdir()
+    (root / "existing.txt").write_text("keep", encoding="utf-8")
+    staging.mkdir()
+
+    with pytest.raises(DoomDeckError, match=f"^Restore staging path already exists: {staging}$"):
+        restore_backup_archive(archive, root, replaced, staging, logging.getLogger("test"))
+
+    assert (root / "existing.txt").read_text(encoding="utf-8") == "keep"
+    assert staging.is_dir()
+
+
+def test_restore_creates_missing_parents_of_the_staging_directory(tmp_path: Path) -> None:
+    archive, root, replaced, _staging = restore_paths(tmp_path)
+    staging = tmp_path / "missing" / ".Doom.restore"
+
+    restore_backup_archive(archive, root, replaced, staging, logging.getLogger("test"))
+
+    assert (root / "restored.txt").read_bytes() == b"restored"
+    assert not staging.exists()
+
+
+def test_restore_rejects_an_uncompressed_tar_backup(tmp_path: Path) -> None:
+    archive, root, replaced, staging = restore_paths(tmp_path)
+    with tarfile.open(archive, "w") as plain:
+        member = tarfile.TarInfo(f"{root.name}/restored.txt")
+        plain.addfile(member, io.BytesIO(b""))
+
+    with pytest.raises(DoomDeckError, match="Failed to extract backup archive"):
+        restore_backup_archive(archive, root, replaced, staging, logging.getLogger("test"))
+
+    assert not root.exists()
+
+
+def test_restore_rejects_a_backup_without_the_expected_root(tmp_path: Path) -> None:
+    archive, root, replaced, staging = restore_paths(tmp_path)
+    with tarfile.open(archive, "w:gz"):
+        pass
+
+    with pytest.raises(
+        DoomDeckError, match=f"^Restored backup did not create the expected root: {staging / root.name}$"
+    ):
+        restore_backup_archive(archive, root, replaced, staging, logging.getLogger("test"))
+
+    assert not root.exists()
+    assert not staging.exists()
+
+
+def test_restore_logs_the_archive_it_activated(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    archive, root, replaced, staging = restore_paths(tmp_path)
+
+    with caplog.at_level(logging.INFO, logger="test"):
+        restore_backup_archive(archive, root, replaced, staging, logging.getLogger("test"))
+
+    assert caplog.messages == [f"Restore activated from {archive}"]
+
+
+def test_restore_activation_failure_without_previous_root_reports_activation(tmp_path: Path) -> None:
+    archive, root, replaced, staging = restore_paths(tmp_path)
+
+    with (
+        patch("doomdeck.application.restore.shutil.move", side_effect=OSError("activation failed")),
+        pytest.raises(DoomDeckError, match=f"^Failed to activate restored backup at {root}$"),
+    ):
+        restore_backup_archive(archive, root, replaced, staging, logging.getLogger("test"))
+
+    assert not root.exists()
+    assert not staging.exists()
+
+
+@pytest.mark.parametrize("partial_kind", ["directory", "file"])
+def test_restore_activation_failure_removes_partial_root_before_rollback(tmp_path: Path, partial_kind: str) -> None:
+    archive, root, replaced, staging = restore_paths(tmp_path)
+    root.mkdir()
+    (root / "existing.txt").write_text("keep", encoding="utf-8")
+    real_move = shutil.move
+
+    def leave_partial_root(source, destination):
+        if Path(source) == staging / root.name:
+            if partial_kind == "directory":
+                Path(destination).mkdir()
+                (Path(destination) / "partial.txt").write_text("partial", encoding="utf-8")
+            else:
+                Path(destination).write_text("partial", encoding="utf-8")
+            raise OSError("activation failed")
+        return real_move(source, destination)
+
+    with (
+        patch("doomdeck.application.restore.shutil.move", side_effect=leave_partial_root),
+        pytest.raises(DoomDeckError, match=f"^Failed to activate restored backup at {root}$"),
+    ):
+        restore_backup_archive(archive, root, replaced, staging, logging.getLogger("test"))
+
+    assert sorted(path.name for path in root.iterdir()) == ["existing.txt"]
+    assert not replaced.exists()
+
+
+def test_restore_reports_where_the_previous_root_remains_when_rollback_fails(tmp_path: Path) -> None:
+    archive, root, replaced, staging = restore_paths(tmp_path)
+    root.mkdir()
+    (root / "existing.txt").write_text("keep", encoding="utf-8")
+    real_move = shutil.move
+
+    def fail_after_moving_previous_root(source, destination):
+        if Path(source) == root:
+            return real_move(source, destination)
+        raise OSError("move failed")
+
+    with (
+        patch("doomdeck.application.restore.shutil.move", side_effect=fail_after_moving_previous_root),
+        pytest.raises(
+            DoomDeckError,
+            match=f"^Failed to activate restored backup and rollback failed; previous root remains at {replaced}$",
+        ),
+    ):
+        restore_backup_archive(archive, root, replaced, staging, logging.getLogger("test"))
+
+    assert (replaced / "existing.txt").read_text(encoding="utf-8") == "keep"
