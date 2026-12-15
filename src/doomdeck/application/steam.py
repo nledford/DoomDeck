@@ -135,7 +135,7 @@ def add_or_update_steam_shortcut(
     process_detector: ProcessDetector = is_process_running,
     steam_shutdown: SteamShutdown = shutdown_steam,
 ) -> int:
-    if process_detector(["steamwebhelper", "steam -", "/steam"]):
+    if process_detector(["steam", "steamwebhelper"]):
         if settings.shutdown_steam:
             steam_shutdown(logger, settings.dry_run)
         elif not settings.allow_steam_running:
