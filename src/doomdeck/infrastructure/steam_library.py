@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import cast
 
 from doomdeck.domain.control_mapping import ControlScheme
+from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.steam import ShortcutUpdate, SteamShortcut, compat_mapping_key
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF, BKVValue
 from doomdeck.infrastructure.steam_compat import (
@@ -26,14 +27,16 @@ from doomdeck.infrastructure.steam_shortcuts import (
 COMPAT_TOOL_MAPPING_PATH = ("UserLocalConfigStore", "Software", "Valve", "Steam", "CompatToolMapping")
 
 
-def _shortcut_appid(entry: OrderedDict[str, BKVValue]) -> int | None:
+def _shortcut_appid(entry: OrderedDict[str, BKVValue], appname: str, shortcuts_path: Path) -> int | None:
     appid_value = entry.get("appid")
     if appid_value is None:
         return None
     try:
         return int(cast(int, appid_value.value))
-    except (TypeError, ValueError):
-        return None
+    except (TypeError, ValueError) as exc:
+        raise DoomDeckError(
+            f"Steam shortcut {appname!r} in {shortcuts_path} has a malformed appid: {appid_value.value!r}"
+        ) from exc
 
 
 class VdfSteamLibrary:
@@ -45,11 +48,12 @@ class VdfSteamLibrary:
             if value.type_code != BKV_OBJECT:
                 continue
             entry = cast(OrderedDict[str, BKVValue], value.value)
+            appname = get_bkv_str(entry, "appname", "AppName")
             shortcuts.append(
                 SteamShortcut(
-                    appname=get_bkv_str(entry, "appname", "AppName"),
+                    appname=appname,
                     exe=get_bkv_str(entry, "exe", "Exe"),
-                    appid=_shortcut_appid(entry),
+                    appid=_shortcut_appid(entry, appname, shortcuts_path),
                 )
             )
         return tuple(shortcuts)
