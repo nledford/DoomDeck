@@ -6,6 +6,21 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.4 (2026-12-15)
+
+### Bug Fixes
+
+- Translate Valve escape sequences when loading text VDF
+  ([#62](https://github.com/nledford/DoomDeck/pull/62),
+  [`faf8627`](https://github.com/nledford/DoomDeck/commit/faf86279c9452c3b5d77abfabbfa82eec053613a))
+
+### Testing
+
+- Load Valve escape sequences in text VDF strings
+  ([#62](https://github.com/nledford/DoomDeck/pull/62),
+  [`faf8627`](https://github.com/nledford/DoomDeck/commit/faf86279c9452c3b5d77abfabbfa82eec053613a))
+
+
 ## v1.4.3 (2026-12-15)
 
 ### Bug Fixes
