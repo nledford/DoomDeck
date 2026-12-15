@@ -292,28 +292,8 @@ def test_dry_run_writes_nothing(sandbox: Sandbox, case_id: str, root_state: str)
     assert after == before
 
 
-INSTALL_WADS_UNCACHED_PREVIEW_BUG = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "install-wads --dry-run fails with 'ModDB WAD file should be a .wad/.pk3/.zip' when the archive "
-        "is not already in downloads/: install_moddb_wad_archive calls zipfile.is_zipfile on the "
-        "never-downloaded path (src/doomdeck/application/moddb_wads.py:123)"
-    ),
-)
-
-
-@pytest.mark.parametrize(
-    "case_id,root_state",
-    [
-        pytest.param(
-            case_id,
-            root_state,
-            marks=INSTALL_WADS_UNCACHED_PREVIEW_BUG if (case_id, root_state) == ("install-wads", "absent") else (),
-        )
-        for case_id in DRY_RUN_CASES
-        for root_state in ROOT_STATES
-    ],
-)
+@pytest.mark.parametrize("root_state", ROOT_STATES)
+@pytest.mark.parametrize("case_id", list(DRY_RUN_CASES))
 def test_dry_run_exit_status(sandbox: Sandbox, case_id: str, root_state: str) -> None:
     case = DRY_RUN_CASES[case_id]
     _before, _after, result = _run_dry(sandbox, case, root_state)
