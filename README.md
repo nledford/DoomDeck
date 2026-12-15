@@ -1,5 +1,10 @@
 # DoomDeck
 
+[![Release](https://github.com/nledford/DoomDeck/actions/workflows/release.yml/badge.svg?branch=master)](https://github.com/nledford/DoomDeck/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/nledford/DoomDeck)](https://github.com/nledford/DoomDeck/releases/latest)
+[![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fnledford%2FDoomDeck%2Fmaster%2Fpyproject.toml)](pyproject.toml)
+[![License](https://img.shields.io/github/license/nledford/DoomDeck)](LICENSE)
+
 Doom modding setup automation for Doom Runner, UZDoom, Brutal Doom, and Project Brutality on Steam Deck and other Linux PCs.
 
 ## What this tool does
