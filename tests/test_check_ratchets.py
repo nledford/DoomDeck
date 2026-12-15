@@ -166,3 +166,11 @@ def test_every_test_still_has_a_timeout() -> None:
     timeout = float(pyproject()["tool"]["pytest"]["ini_options"]["timeout"])
 
     assert 0 < timeout <= MAX_TEST_TIMEOUT_SECONDS, f"pytest-timeout allows {timeout} seconds per test. {LOOSENING}"
+
+
+def test_tests_still_run_in_random_order() -> None:
+    addopts = pytest_addopts()
+
+    # `-p no:randomly` may be one option or two.
+    assert not any(option.endswith("no:randomly") for option in addopts), f"pytest-randomly is off. {LOOSENING}"
+    assert "--randomly-dont-reorganize" not in addopts, f"pytest-randomly no longer shuffles the tests. {LOOSENING}"
