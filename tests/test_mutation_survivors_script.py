@@ -46,11 +46,40 @@ def test_check_fails_listing_unlisted_survivors_of_every_failing_status(tmp_path
     out = capsys.readouterr().out
     assert code == 1
     assert "doomdeck.domain.wads.x_other__mutmut_2: no tests" in out
-    assert "doomdeck.domain.presets.x_load__mutmut_7: timeout" in out
     assert "doomdeck.domain.presets.x_load__mutmut_8: suspicious" in out
+    assert "x_load__mutmut_7: timeout" not in out
     assert "x_clean_pwad_filename__mutmut_31" not in out
     assert "mutmut_40" not in out
     assert "mutmut_9" not in out
+
+
+def test_check_counts_timed_out_mutants_as_detected_and_reports_how_many(tmp_path, capsys):
+    results = _write(
+        tmp_path,
+        "results.txt",
+        "    doomdeck.domain.presets.x_load__mutmut_7: timeout\n"
+        "    doomdeck.domain.presets.x_load__mutmut_8: timeout\n"
+        "    doomdeck.domain.presets.x_load__mutmut_9: killed\n",
+    )
+    equivalents = _write(tmp_path, "eq.txt", "")
+
+    code = survivors.main(["check", "--results", str(results), "--equivalents", str(equivalents)])
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "x_load__mutmut_7" not in out
+    assert "2 mutants timed out" in out
+
+
+def test_check_reports_a_listed_equivalent_that_now_times_out_as_stale(tmp_path, capsys):
+    results = _write(tmp_path, "results.txt", "    doomdeck.domain.wads.x_f__mutmut_1: timeout\n")
+    equivalents = _write(tmp_path, "eq.txt", "doomdeck.domain.wads.x_f__mutmut_1\n")
+
+    code = survivors.main(["check", "--results", str(results), "--equivalents", str(equivalents)])
+
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "Stale entries" in out
 
 
 def test_check_reports_equivalents_that_no_longer_survive_as_stale(tmp_path, capsys):
@@ -75,7 +104,7 @@ def test_check_limited_to_modules_ignores_other_survivors_and_equivalents(tmp_pa
 
     out = capsys.readouterr().out
     assert code == 1
-    assert "x_load__mutmut_7" in out
+    assert "x_load__mutmut_8: suspicious" in out
     assert "doomdeck.domain.wads" not in out
 
 
