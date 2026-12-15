@@ -157,3 +157,12 @@ def test_tests_still_block_network_sockets() -> None:
 
     assert "--disable-socket" in addopts, f"pytest-socket no longer blocks the network in tests. {LOOSENING}"
     assert not any(option.startswith("--allow-hosts") for option in addopts), f"tests may reach hosts. {LOOSENING}"
+
+
+MAX_TEST_TIMEOUT_SECONDS = 60
+
+
+def test_every_test_still_has_a_timeout() -> None:
+    timeout = float(pyproject()["tool"]["pytest"]["ini_options"]["timeout"])
+
+    assert 0 < timeout <= MAX_TEST_TIMEOUT_SECONDS, f"pytest-timeout allows {timeout} seconds per test. {LOOSENING}"
