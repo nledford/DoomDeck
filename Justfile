@@ -61,6 +61,11 @@ architecture-check:
 installer-check:
     sh -n install.sh
 
+# Check spelling in tracked text files; settings and allowed words are under `[tool.typos]` in pyproject.toml.
+[group("check")]
+typos:
+    {{ uv }} run typos
+
 # Lint the installer shell script as POSIX sh.
 [group("check")]
 installer-lint:
@@ -88,7 +93,7 @@ red-first base="origin/master":
 
 # Run the standard local verification set.
 [group("check")]
-check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check architecture-check test cli-help module-help legacy-help
+check: just-check installer-check installer-lint runtime-lock-check pycompile ruff-check ty-check architecture-check typos test cli-help module-help legacy-help
 
 # Report cyclomatic complexity.
 [group("analysis")]

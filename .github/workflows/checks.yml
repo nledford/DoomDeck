@@ -56,6 +56,9 @@ jobs:
       - name: Check architecture contracts
         run: just architecture-check
 
+      - name: Check spelling
+        run: just typos
+
       - name: Check installer syntax
         run: just installer-check
 

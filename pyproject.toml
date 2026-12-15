@@ -74,6 +74,7 @@ dev = [
     "ruff>=0.15.15",
     "tomli>=2.4.1",
     "ty>=0.0.42",
+    "typos>=1.53.0",
     "zizmor>=1.33.1 ; python_full_version >= '3.11'",
 ]
 
@@ -97,6 +98,24 @@ addopts = [
 # runs its teardown; the thread method would end the whole session.
 timeout = 60
 timeout_method = "signal"
+
+[tool.typos.files]
+# Check .github/ too; .gitignore still keeps .venv/ and caches out.
+ignore-hidden = false
+extend-exclude = [
+    ".git/",
+    # Generated: semantic-release writes CHANGELOG.md and uv writes the locks.
+    "CHANGELOG.md",
+    "requirements-runtime.lock",
+    "uv.lock",
+    # Exact bytes and saved upstream pages; a fix here would break the contract they pin.
+    "tests/fixtures/",
+    "tests/golden/",
+]
+
+[tool.typos.default.extend-identifiers]
+# Linux truncates a process name (comm) to 15 characters: "DoomRunnerHelper" becomes this.
+DoomRunnerHelpe = "DoomRunnerHelpe"
 
 [tool.coverage.run]
 branch = true
