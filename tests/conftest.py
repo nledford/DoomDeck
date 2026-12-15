@@ -23,6 +23,24 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line(
+        "markers",
+        "real_process_detection: let CLI runs inspect the host's real processes instead of seeing none running",
+    )
+
+
+@pytest.fixture(autouse=True)
+def no_programs_running(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make CLI runs see no Doom Runner or Steam process, whatever runs on the host.
+
+    Tests that need a running program pass `process_detector` to the use case; tests marked
+    `real_process_detection` keep the real detector.
+    """
+    if request.node.get_closest_marker("real_process_detection") is None:
+        monkeypatch.setattr("doomdeck.cli.is_process_running", lambda _programs: False)
+
+
 @pytest.fixture
 def goldens(request: pytest.FixtureRequest) -> Goldens:
     return Goldens(bool(request.config.getoption("--update-goldens")))

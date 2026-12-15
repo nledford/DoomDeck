@@ -8,6 +8,7 @@ import re
 import shutil
 import socket
 import stat
+import subprocess
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -350,6 +351,22 @@ def _install_twice(sandbox: Sandbox) -> tuple[Snapshot, Snapshot, set[str]]:
         assert cli.main(sandbox.install_argv()) == 0
 
     return first, snapshot_tree(sandbox.tmp), _backup_entries(sandbox.root) - backups_after_first
+
+
+@pytest.mark.real_process_detection
+def test_install_ignores_an_unrelated_process_that_names_doom_runner(sandbox: Sandbox) -> None:
+    # The command line of `bash -c 'exec -a "grep DoomRunner.exe" tail -f /dev/null'`, from issue #71.
+    tail = shutil.which("tail")
+    assert tail is not None
+    sandbox.place_windows_apps()
+    unrelated = subprocess.Popen(
+        ["grep DoomRunner.exe", "-f", "/dev/null"], executable=tail, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    try:
+        assert cli.main(sandbox.install_argv()) == 0
+    finally:
+        unrelated.kill()
+        unrelated.wait()
 
 
 def test_reinstall_changes_nothing_outside_logs_and_backups(sandbox: Sandbox) -> None:
