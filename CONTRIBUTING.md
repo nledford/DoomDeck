@@ -107,7 +107,7 @@ A pull request that changes a golden file must say why the output changed (see "
 
 Property-based tests use [Hypothesis](https://hypothesis.readthedocs.io/) and live in `tests/test_*_properties.py`. Use them for invariants over broad input spaces, such as parser round-trips, path mappings, and archive path safety; use parametrized examples for finite cases. `tests/conftest.py` loads a derandomized `ci` profile, so every run checks the same examples. Set `HYPOTHESIS_PROFILE=explore` for a longer randomized search, and turn any failure it finds into an explicit regression example.
 
-Mutation testing with [mutmut](https://github.com/boxed/mutmut) covers the domain rules in `src/doomdeck/domain/`. A full run takes a few minutes, so it is not part of `just check` or the required CI check. Run it and compare the survivors with the known equivalents with:
+Mutation testing with [mutmut](https://github.com/boxed/mutmut) covers the domain rules in `src/doomdeck/domain/` and the application use cases listed in `[tool.mutmut] only_mutate` in `pyproject.toml`; an application module joins that list once its survivors are killed or listed as equivalents. A fresh full run takes about 17 minutes, so it is not part of `just check` or the required CI check. Run it and compare the survivors with the known equivalents with:
 
 ```bash
 just mutation

@@ -18,7 +18,21 @@ RUFF_DEFAULT_SELECT = ["E4", "E7", "E9", "F"]
 RUFF_IGNORE_KEYS = ("ignore", "extend-ignore", "per-file-ignores", "extend-per-file-ignores")
 # Every Ruff ignore the maintainer has approved, as `code` or `glob:code`. Adding one is a loosening.
 APPROVED_RUFF_IGNORES: set[str] = set()
-MUTATION_SCOPE = {"src/doomdeck/domain/*"}
+MUTATION_SCOPE = {
+    "src/doomdeck/domain/*",
+    "src/doomdeck/application/doomrunner.py",
+    "src/doomdeck/application/install.py",
+    "src/doomdeck/application/launchers.py",
+    "src/doomdeck/application/maintenance.py",
+    "src/doomdeck/application/managed_mods.py",
+    "src/doomdeck/application/moddb_wads.py",
+    "src/doomdeck/application/restore.py",
+    "src/doomdeck/application/steam.py",
+    "src/doomdeck/application/steam_input.py",
+    "src/doomdeck/application/uzdoom.py",
+    "src/doomdeck/application/wads.py",
+    "src/doomdeck/application/windows_apps.py",
+}
 # Each contract's minimum: its type and, per module list, the entries it must still contain.
 IMPORT_CONTRACTS: dict[str, dict[str, Any]] = {
     "Layers depend inward: cli -> application -> infrastructure -> domain": {
