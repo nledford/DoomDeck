@@ -61,6 +61,7 @@ from doomdeck.application.steam_discovery import (
     discover_steam_user,
 )
 from doomdeck.application.validation import (
+    VALIDATION_REPORT_TITLE,
     format_validation_report,
     validate_installation,
     validation_has_failures,
@@ -76,6 +77,13 @@ from doomdeck.infrastructure.github_releases import GitHubReleaseSource
 from doomdeck.infrastructure.moddb import ModDBPageSource
 from doomdeck.infrastructure.processes import is_process_running
 from doomdeck.infrastructure.steam_library import VdfSteamLibrary
+from doomdeck.infrastructure.terminal import (
+    ConsoleLogHandler,
+    TerminalDownloadProgress,
+    render_plan,
+    render_validation_report,
+    terminal_console,
+)
 
 DEFAULT_ROOT = Path.home() / "Games" / "Doom"
 SCRIPT_VERSION = "2026.05.31"
@@ -107,15 +115,27 @@ def configure_logging(dirs: Dirs, verbose: bool, dry_run: bool, *, creates_root:
 
 
 def configure_console_logging(verbose: bool) -> logging.Logger:
+    """Log `LEVEL: message` lines to stderr, with the level styled when stderr is an interactive terminal."""
     logger = logging.getLogger("doom_deck_setup")
     logger.setLevel(logging.DEBUG)
     logger.handlers.clear()
 
-    console = logging.StreamHandler()
+    terminal = terminal_console(sys.stderr)
+    if terminal is None:
+        console: logging.Handler = logging.StreamHandler()
+        console.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
+    else:
+        console = ConsoleLogHandler(terminal)
     console.setLevel(logging.DEBUG if verbose else logging.INFO)
-    console.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
     logger.addHandler(console)
     return logger
+
+
+def build_downloader(logger: logging.Logger, *, dry_run: bool = False) -> HttpDownloader:
+    """Build the downloader, with a progress bar on stderr when it is an interactive terminal."""
+    terminal = terminal_console(sys.stderr)
+    progress = TerminalDownloadProgress(terminal) if terminal is not None else None
+    return HttpDownloader(logger, GITHUB_USER_AGENT, dry_run=dry_run, progress=progress)
 
 
 def build_workspace(dirs: Dirs, logger: logging.Logger, dry_run: bool, clock: SystemClock) -> FileWorkspace:
@@ -125,13 +145,17 @@ def build_workspace(dirs: Dirs, logger: logging.Logger, dry_run: bool, clock: Sy
 
 def build_upstream_sources(logger: logging.Logger, dry_run: bool) -> UpstreamSources:
     return UpstreamSources(
-        downloader=HttpDownloader(logger, GITHUB_USER_AGENT, dry_run=dry_run),
+        downloader=build_downloader(logger, dry_run=dry_run),
         releases=GitHubReleaseSource(logger, GITHUB_USER_AGENT),
         moddb=ModDBPageSource(logger, GITHUB_USER_AGENT),
     )
 
 
 def print_plan(title: str, actions: Iterable[str]) -> None:
+    terminal = terminal_console(sys.stdout)
+    if terminal is not None:
+        render_plan(terminal, title, actions)
+        return
     print(f"\n{title}")
     print("=" * len(title))
     for action in actions:
@@ -140,6 +164,10 @@ def print_plan(title: str, actions: Iterable[str]) -> None:
 
 
 def print_validation_report(items: Iterable[ValidationItem]) -> None:
+    terminal = terminal_console(sys.stdout)
+    if terminal is not None:
+        render_validation_report(terminal, VALIDATION_REPORT_TITLE, items)
+        return
     sys.stdout.write(format_validation_report(items))
 
 
@@ -352,7 +380,7 @@ def self_update(args: argparse.Namespace) -> int:
         plan,
         logger,
         explicit_archive_url=args.archive_url,
-        downloader=HttpDownloader(logger, GITHUB_USER_AGENT),
+        downloader=build_downloader(logger),
     )
     logger.info("Updated DoomDeck source install at %s", plan.install_dir)
     return 0

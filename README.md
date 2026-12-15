@@ -189,6 +189,8 @@ Run `doomdeck <command> [options]` (`uv run doomdeck` from a source checkout). T
 
 Options shared by several commands are in [Common options](https://github.com/nledford/DoomDeck/blob/master/docs/cli.md#common-options).
 
+In an interactive terminal, DoomDeck colors its plans, the validation report, and log levels, and shows a progress bar during downloads. Piped output and log files stay plain text; [Terminal output](https://github.com/nledford/DoomDeck/blob/master/docs/cli.md#terminal-output) explains this and how `NO_COLOR` turns color off.
+
 ## Steam notes
 
 DoomDeck tries to find Steam automatically in common Steam Deck and Linux locations. It looks for:

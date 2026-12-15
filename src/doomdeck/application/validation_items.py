@@ -8,6 +8,8 @@ from typing import Any
 
 from doomdeck.domain.models import ValidationItem, ValidationLevel
 
+VALIDATION_REPORT_TITLE = "Validation report"
+
 
 def add_validation_item(items: list[ValidationItem], level: ValidationLevel | str, message: str) -> None:
     items.append(ValidationItem(ValidationLevel.from_value(level), message))
@@ -18,7 +20,7 @@ def validation_has_failures(items: Iterable[ValidationItem]) -> bool:
 
 
 def format_validation_report(items: Iterable[ValidationItem]) -> str:
-    lines = ["", "Validation report", "================="]
+    lines = ["", VALIDATION_REPORT_TITLE, "=" * len(VALIDATION_REPORT_TITLE)]
     lines.extend(f"[{item.level.value}] {item.message}" for item in items)
     lines.append("")
     return "\n".join(lines)

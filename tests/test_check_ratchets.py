@@ -56,6 +56,11 @@ IMPORT_CONTRACTS: dict[str, dict[str, Any]] = {
             "doomdeck.infrastructure.moddb",
         ],
     },
+    "Only the CLI and infrastructure render to the terminal": {
+        "type": "forbidden",
+        "source_modules": ["doomdeck.application", "doomdeck.domain"],
+        "forbidden_modules": ["rich"],
+    },
 }
 
 

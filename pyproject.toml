@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "pydantic>=2.13.0,<3.0.0",
+    "rich>=15.0.0",
     "typing-extensions>=4.12",
 ]
 license = "MIT"
@@ -266,6 +267,12 @@ forbidden_modules = [
     "doomdeck.infrastructure.github_releases",
     "doomdeck.infrastructure.moddb",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Only the CLI and infrastructure render to the terminal"
+type = "forbidden"
+source_modules = ["doomdeck.application", "doomdeck.domain"]
+forbidden_modules = ["rich"]
 
 [tool.ty.environment]
 extra-paths = ["tests"]

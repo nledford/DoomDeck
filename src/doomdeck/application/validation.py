@@ -25,6 +25,7 @@ from doomdeck.application.validation_files import (
     validate_tool_executables,
 )
 from doomdeck.application.validation_items import (
+    VALIDATION_REPORT_TITLE,
     add_validation_item,
     format_validation_report,
     validation_has_failures,
@@ -47,6 +48,7 @@ from doomdeck.infrastructure.processes import run_command
 
 __all__ = [
     "APPID_DOOM_PLUS_DOOM_II",
+    "VALIDATION_REPORT_TITLE",
     "InstallationValidator",
     "ShellSyntaxChecker",
     "SteamOSDetector",

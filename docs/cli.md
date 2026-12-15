@@ -24,6 +24,14 @@ Available commands:
 | `restore` | Restores a backup archive. | Use this to roll back to a previous backed-up managed folder. |
 | `self-update` | Updates the DoomDeck command installed by `install.sh`. | Use this when you want the latest DoomDeck application code without rerunning the shell installer. |
 
+## Terminal output
+
+When stdout or stderr is an interactive terminal, DoomDeck colors the plan headings, each `[PASS]`, `[WARN]`, and `[FAIL]` in the validation report, and the level of each log line, and shows a progress bar during downloads. The words are the same as in plain output.
+
+- Set `NO_COLOR=1` to turn off color. Bold and dim text stay.
+- When the output goes to a pipe or a file, or `TERM` is `dumb`, DoomDeck prints plain text with no styling and no progress bar.
+- Log files under the managed folder's `logs/` are always plain text.
+
 ## Common options
 
 These options work with the managed Doom setup commands: `install`, `install-wads`, `validate`, `backup`, `clean`, and `restore`.
