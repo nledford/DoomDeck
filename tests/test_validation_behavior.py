@@ -25,6 +25,7 @@ from doomdeck.application.validation import (
     validate_installation,
     validation_has_failures,
 )
+from doomdeck.application.validation_content import validate_wads
 from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
 from doomdeck.domain.presets import PresetManifest
@@ -63,12 +64,9 @@ def test_wad_validation_accepts_non_doom_game_without_doom_warnings(tmp_path: Pa
     dirs = build_dirs(tmp_path / "Doom")
     dirs.iwads.mkdir(parents=True)
     (dirs.iwads / "Heretic.Wad").write_bytes(b"game")
-    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
-        steamos_detector=lambda: (True, "Linux"), shell_syntax_checker=lambda _path: True,
-    )
     items = []
 
-    validator._validate_wads(items, dirs)
+    validate_wads(items, dirs)
 
     assert any(item.level == "PASS" and "Heretic.Wad" in item.message for item in items)
     assert not any("No IWADs found" in item.message or "Expected common IWAD" in item.message for item in items)
@@ -85,11 +83,8 @@ def test_validation_explains_missing_expansion_base(tmp_path: Path, expansion: s
     dirs = build_dirs(tmp_path / "Doom")
     dirs.iwads.mkdir(parents=True)
     (dirs.iwads / expansion).touch()
-    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
-        steamos_detector=lambda: (True, "Linux"), shell_syntax_checker=lambda _path: True,
-    )
     items = []
-    validator._validate_wads(items, dirs)
+    validate_wads(items, dirs)
     assert any(item.level == "WARN" and name in item.message and base in item.message for item in items)
 
 
