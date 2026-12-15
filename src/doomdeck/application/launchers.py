@@ -70,14 +70,14 @@ def write_launchers_and_manifest(
             missing_hint = preset.missing_hint or "Install the required mod file, then rerun this launcher."
             for file_path in preset.files:
                 missing_guard += f"if [[ ! -f {shell_quote(str(file_path))} ]]; then\n"
-                missing_guard += f"  echo 'Missing required mod file: {file_path}' >&2\n"
+                missing_guard += f"  echo 'Missing required mod file: '{shell_quote(str(file_path))} >&2\n"
                 missing_guard += f"  echo {shell_quote(missing_hint)} >&2\n"
                 missing_guard += "  exit 2\nfi\n"
         content = f"""#!/usr/bin/env bash
 set -euo pipefail
 DOOMDECK_WINDOWS_PROTON_PRESET={shell_quote(preset.name)}
 if [[ ! -f {shell_quote(str(preset.iwad))} ]]; then
-  echo "Missing IWAD: {preset.iwad}" >&2
+  echo 'Missing IWAD: '{shell_quote(str(preset.iwad))} >&2
   exit 1
 fi
 {missing_guard}echo "Open the Steam shortcut 'Doom Runner' and select preset '$DOOMDECK_WINDOWS_PROTON_PRESET'." >&2
