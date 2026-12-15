@@ -6,6 +6,105 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.5.0 (2026-12-15)
+
+### Build System
+
+- Block network sockets in tests with pytest-socket
+  ([#86](https://github.com/nledford/DoomDeck/pull/86),
+  [`fff1238`](https://github.com/nledford/DoomDeck/commit/fff1238a6bdcc11b53da6bf59b388f9f58df83ee))
+
+- Guard tests with pytest-socket, pytest-timeout and pytest-randomly; add typos, dependabot and
+  deptry checks ([#86](https://github.com/nledford/DoomDeck/pull/86),
+  [`fff1238`](https://github.com/nledford/DoomDeck/commit/fff1238a6bdcc11b53da6bf59b388f9f58df83ee))
+
+- Lock zizmor as a dev dependency ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+### Continuous Integration
+
+- Audit workflows with zizmor ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Bump astral-sh/setup-uv from 7.6.0 to 10.4.2 ([#85](https://github.com/nledford/DoomDeck/pull/85),
+  [`de732ed`](https://github.com/nledford/DoomDeck/commit/de732ed1006b0d3110039e24325e12acb88643b3))
+
+- Check mutation survivors through just recipes
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Pass release step outputs to the shell through env
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Pin GitHub Actions to commit SHAs ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Pin the just version installed in workflows ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Preview the next release in the checks workflow
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Wait seven days before Dependabot proposes an update
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+### Documentation
+
+- Add an architecture page and ADRs for past design decisions
+  ([#83](https://github.com/nledford/DoomDeck/pull/83),
+  [`fcb3a9f`](https://github.com/nledford/DoomDeck/commit/fcb3a9fd116afa02714e7d79fbaedbcbfe484cc0))
+
+- Add an architecture page and link to it from AGENTS.md and CONTRIBUTING.md
+  ([#83](https://github.com/nledford/DoomDeck/pull/83),
+  [`fcb3a9f`](https://github.com/nledford/DoomDeck/commit/fcb3a9fd116afa02714e7d79fbaedbcbfe484cc0))
+
+- Move the CLI option reference to docs/cli.md ([#82](https://github.com/nledford/DoomDeck/pull/82),
+  [`9a031c2`](https://github.com/nledford/DoomDeck/commit/9a031c2424a2388ff320ef9c568ca4bf1a83efb1))
+
+### Features
+
+- Style output and show download progress on an interactive terminal
+  ([#87](https://github.com/nledford/DoomDeck/pull/87),
+  [`140698b`](https://github.com/nledford/DoomDeck/commit/140698ba2aa72fc9e0bd1d3d97897daf1fd64bb5))
+
+### Testing
+
+- Check CI runs existing just recipes and the aggregate covers every job
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Check every shell command in a CI step, not each line's prefix
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Delete the versioning test that restated configuration text
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Let the Ruff ratchet accept a stricter selection
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Pin plain piped output and require styling on a terminal
+  ([#87](https://github.com/nledford/DoomDeck/pull/87),
+  [`140698b`](https://github.com/nledford/DoomDeck/commit/140698ba2aa72fc9e0bd1d3d97897daf1fd64bb5))
+
+- Record the strictest check settings as ratchets
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- Replace the configuration-text test with policy, wiring and ratchet tests
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+- State the release rules as named policy tests
+  ([#84](https://github.com/nledford/DoomDeck/pull/84),
+  [`aa16f2c`](https://github.com/nledford/DoomDeck/commit/aa16f2c624b605af0a336986a79a651426d0c237))
+
+
 ## v1.4.10 (2026-12-15)
 
 ### Bug Fixes
