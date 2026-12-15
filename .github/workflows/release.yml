@@ -95,8 +95,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_COMMIT_AUTHOR: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          FORCE_PATCH: ${{ steps.release-plan.outputs.force_patch }}
         run: |
-          if [[ "${{ steps.release-plan.outputs.force_patch }}" == "true" ]]; then
+          if [[ "${FORCE_PATCH}" == "true" ]]; then
             uv run semantic-release version --patch
           else
             uv run semantic-release version
@@ -106,4 +107,5 @@ jobs:
         if: steps.release-plan.outputs.release_needed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: uv run semantic-release publish --tag "${{ steps.release-plan.outputs.tag }}"
+          RELEASE_TAG: ${{ steps.release-plan.outputs.tag }}
+        run: uv run semantic-release publish --tag "${RELEASE_TAG}"
