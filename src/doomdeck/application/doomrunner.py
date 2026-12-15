@@ -182,6 +182,12 @@ def _selected_video_options(
     return video
 
 
+def ensure_doomrunner_not_running(process_detector: ProcessDetector = is_process_running) -> None:
+    """Refuse to rewrite options.json that a running Doom Runner would overwrite on exit."""
+    if process_detector(["DoomRunner.exe", "DoomRunner "]):
+        raise DoomDeckError("Doom Runner appears to be running. Close it before rewriting options.json.")
+
+
 def write_doomrunner_live_config(
     dirs: Dirs,
     manifest: PresetManifest,
@@ -194,8 +200,7 @@ def write_doomrunner_live_config(
     if settings.skip:
         logger.info("Skipping Doom Runner generated options.json copies")
         return
-    if process_detector(["DoomRunner.exe", "DoomRunner "]):
-        raise DoomDeckError("Doom Runner appears to be running. Close it before rewriting options.json.")
+    ensure_doomrunner_not_running(process_detector)
 
     options = build_doomrunner_options(dirs, manifest, settings.deck)
     paths = list(dict.fromkeys([*doomrunner_options_paths(dirs), *settings.extra_options_paths]))

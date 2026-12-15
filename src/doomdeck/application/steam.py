@@ -11,7 +11,7 @@ from pathlib import Path
 
 from doomdeck.application.ports import SteamLibrary, Workspace
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo
-from doomdeck.domain.steam import compat_mapping_key
+from doomdeck.domain.steam import compat_mapping_key, steam_quote_path
 from doomdeck.infrastructure.processes import is_process_running
 
 ProcessDetector = Callable[[list[str]], bool]
@@ -46,6 +46,38 @@ def doomrunner_proton_options_path(steam: SteamInfo, appid: int) -> Path | None:
         / "DoomRunner"
         / "options.json"
     )
+
+
+def doomrunner_shortcut_proton_options_paths(
+    steam: SteamInfo,
+    dirs: Dirs,
+    steam_library: SteamLibrary,
+    logger: logging.Logger,
+) -> list[Path]:
+    """Return the Proton-prefix options.json paths of the Doom Runner shortcuts that run the managed install."""
+    if not steam.shortcuts_vdf or not steam.shortcuts_vdf.exists():
+        return []
+    try:
+        shortcuts = steam_library.read_shortcuts(steam.shortcuts_vdf)
+    except (DoomDeckError, OSError) as exc:
+        logger.warning("Could not read Steam shortcuts to find Doom Runner's Proton prefix: %s", exc)
+        return []
+    doomrunner_exe = dirs.doomrunner / "DoomRunner.exe"
+    target_exe = steam_quote_path(doomrunner_exe)
+    paths: list[Path] = []
+    for shortcut in shortcuts:
+        if shortcut.appname != DOOMRUNNER_SHORTCUT_NAME or shortcut.appid is None or shortcut.exe != target_exe:
+            continue
+        proton_options = doomrunner_proton_options_path(steam, shortcut.appid)
+        if proton_options is not None:
+            paths.append(proton_options)
+    if not paths:
+        logger.info(
+            "No Doom Runner Steam shortcut runs %s in %s; skipping its Proton-prefix options",
+            doomrunner_exe,
+            steam.shortcuts_vdf,
+        )
+    return paths
 
 
 def shutdown_steam(logger: logging.Logger, dry_run: bool) -> None:

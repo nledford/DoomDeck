@@ -143,7 +143,7 @@ class CLIBehaviorTests(unittest.TestCase):
                 patch("doomdeck.cli.build_upstream_sources", return_value=sources) as build_sources,
                 patch("doomdeck.cli.discover_steam") as discover_steam,
             ):
-                result = main(["install-wads", "--root", str(root), urls[0]])
+                result = main(["install-wads", "--root", str(root), "--steam-root", str(root.parent / "Steam"), urls[0]])
 
             self.assertFalse(build_sources.call_args.args[1])
             self.assertEqual(downloader.calls, [(mirror_url, root / "downloads" / "dtwid.zip")])

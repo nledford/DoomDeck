@@ -477,7 +477,7 @@ def _use_fake_moddb_sources(bdd_context: dict[str, Any], archive_bytes: bytes) -
 @when("the user runs DoomDeck install-wads for that archive")
 def user_runs_install_wads_for_archive(bdd_context: dict[str, Any]) -> None:
     _use_fake_moddb_sources(bdd_context, bdd_context["moddb_archive"].read_bytes())
-    result = cli.main(["install-wads", "--root", str(bdd_context["root"]), DTWID_PAGE_URL])
+    result = cli.main(["install-wads", "--root", str(bdd_context["root"]), "--steam-root", str(bdd_context["steam_root"]), DTWID_PAGE_URL])
     bdd_context["install_wads_result"] = result
     assert result == 0
 
@@ -497,7 +497,7 @@ def user_runs_install_wads(bdd_context: dict[str, Any]) -> None:
     _use_fake_moddb_sources(bdd_context, archive.getvalue())
     bdd_context["monkeypatch"].setattr(cli, "discover_steam", fake_discover_steam)
     bdd_context["monkeypatch"].setattr("doomdeck.application.install.add_or_update_doomrunner_shortcut", fake_shortcut_update)
-    result = cli.main(["install-wads", "--root", str(bdd_context["root"]), DTWID_PAGE_URL])
+    result = cli.main(["install-wads", "--root", str(bdd_context["root"]), "--steam-root", str(bdd_context["steam_root"]), DTWID_PAGE_URL])
     bdd_context["install_wads_result"] = result
     assert result == 0
 

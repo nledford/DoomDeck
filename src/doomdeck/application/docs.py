@@ -49,6 +49,59 @@ def render_content_group_guide(manifest: PresetManifest) -> str:
     return output if wrote_any else ""
 
 
+def write_doomrunner_setup_guide(dirs: Dirs, manifest: PresetManifest, workspace: Workspace) -> None:
+    live_options_primary = doomrunner_options_paths(dirs)[0]
+    doomrunner_guide = f"""# Doom Runner Setup Guide
+
+DoomDeck installs the Windows builds of Doom Runner and UZDoom, copies supported owned IWADs, creates one Doom Runner Steam shortcut that runs through Proton, writes Doom Runner's generated options file beside `DoomRunner.exe`, and writes a stable preset manifest:
+
+`{live_options_primary}`
+
+`{dirs.doomrunner_config / 'preset-manifest.json'}`
+
+DoomDeck also writes a Doom Runner options copy into the generated Steam shortcut's Proton prefix when Steam shortcut creation is enabled. The portable options file beside `DoomRunner.exe` is the primary file for DoomDeck's user-writable Windows install; the Proton prefix copy covers Doom Runner's fallback `%AppData%` behavior. All generated presets are launched from inside Doom Runner.
+
+Doom Runner should open through Steam/Proton with the generated UZDoom engine, IWADs, and presets already listed. Existing generated Doom Runner options are backed up under:
+
+`{dirs.backups}`
+
+## Initial Doom Runner check
+
+1. Launch `Doom Runner` from Steam Gaming Mode.
+
+2. Confirm this engine exists:
+
+   - Engine name: `UZDoom`
+   - Executable path: `{proton_windows_path(dirs.uzdoom / 'uzdoom.exe')}`
+   - Engine family: `UZDoom` if shown, otherwise `ZDoom` / `GZDoom-family`
+   - Config directory: `{proton_windows_path(dirs.uzdoom_config)}`
+   - Data directory: `{proton_windows_path(dirs.root)}`
+
+3. Confirm IWADs are listed from:
+
+   `{dirs.iwads}`
+
+4. Confirm the map directory is:
+
+   `{dirs.pwads}`
+
+   ModDB WAD archives installed with `doomdeck install-wads` are extracted here so they can be selected inside a preset.
+
+5. Confirm these presets are listed:
+
+"""
+    for preset in manifest.presets:
+        files = ", ".join(str(file_path) for file_path in preset.files) or "none"
+        doomrunner_guide += f"- `{preset.name}`\n  - IWAD: `{preset.iwad}`\n  - Config: `{preset.config}`\n  - Autoexec: `{preset.autoexec}`\n  - Files/mods: `{files}`\n"
+    doomrunner_guide += render_content_group_guide(manifest)
+    doomrunner_guide += """
+## Preset launchers
+
+DoomDeck creates helper scripts in `launchers/` for each preset. These scripts are not added to Steam. Open the single `Doom Runner` Steam shortcut and choose a generated preset there so Windows UZDoom runs through Proton with Steam Input.
+"""
+    workspace.write_text(dirs.docs / "DOOM_RUNNER_SETUP.md", doomrunner_guide)
+
+
 def write_docs(
     dirs: Dirs,
     manifest: PresetManifest,
@@ -150,55 +203,6 @@ These keys are on the left-trackpad radial menu in the Deck layout. Each game's 
 
 For mods with a verified flashlight key, use the left-trackpad radial `F` key. Stock UZDoom/GZDoom-family configs use `F` as zoom where no first-party flashlight binding was found.
 """
-    live_options_primary = doomrunner_options_paths(dirs)[0]
-    doomrunner_guide = f"""# Doom Runner Setup Guide
-
-DoomDeck installs the Windows builds of Doom Runner and UZDoom, copies supported owned IWADs, creates one Doom Runner Steam shortcut that runs through Proton, writes Doom Runner's generated options file beside `DoomRunner.exe`, and writes a stable preset manifest:
-
-`{live_options_primary}`
-
-`{dirs.doomrunner_config / 'preset-manifest.json'}`
-
-DoomDeck also writes a Doom Runner options copy into the generated Steam shortcut's Proton prefix when Steam shortcut creation is enabled. The portable options file beside `DoomRunner.exe` is the primary file for DoomDeck's user-writable Windows install; the Proton prefix copy covers Doom Runner's fallback `%AppData%` behavior. All generated presets are launched from inside Doom Runner.
-
-Doom Runner should open through Steam/Proton with the generated UZDoom engine, IWADs, and presets already listed. Existing generated Doom Runner options are backed up under:
-
-`{dirs.backups}`
-
-## Initial Doom Runner check
-
-1. Launch `Doom Runner` from Steam Gaming Mode.
-
-2. Confirm this engine exists:
-
-   - Engine name: `UZDoom`
-   - Executable path: `{proton_windows_path(dirs.uzdoom / 'uzdoom.exe')}`
-   - Engine family: `UZDoom` if shown, otherwise `ZDoom` / `GZDoom-family`
-   - Config directory: `{proton_windows_path(dirs.uzdoom_config)}`
-   - Data directory: `{proton_windows_path(dirs.root)}`
-
-3. Confirm IWADs are listed from:
-
-   `{dirs.iwads}`
-
-4. Confirm the map directory is:
-
-   `{dirs.pwads}`
-
-   ModDB WAD archives installed with `doomdeck install-wads` are extracted here so they can be selected inside a preset.
-
-5. Confirm these presets are listed:
-
-"""
-    for preset in manifest.presets:
-        files = ", ".join(str(file_path) for file_path in preset.files) or "none"
-        doomrunner_guide += f"- `{preset.name}`\n  - IWAD: `{preset.iwad}`\n  - Config: `{preset.config}`\n  - Autoexec: `{preset.autoexec}`\n  - Files/mods: `{files}`\n"
-    doomrunner_guide += render_content_group_guide(manifest)
-    doomrunner_guide += """
-## Preset launchers
-
-DoomDeck creates helper scripts in `launchers/` for each preset. These scripts are not added to Steam. Open the single `Doom Runner` Steam shortcut and choose a generated preset there so Windows UZDoom runs through Proton with Steam Input.
-"""
     brutal = f"""# Brutal Doom
 
 Brutal Doom is checked from the official ModDB project/download pages when you rerun:
@@ -263,6 +267,6 @@ Source repository:
 """
     workspace.write_text(dirs.docs / "DIRECTORY_LAYOUT.md", layout)
     workspace.write_text(dirs.docs / "STEAM_INPUT_PROFILES.md", steam_input)
-    workspace.write_text(dirs.docs / "DOOM_RUNNER_SETUP.md", doomrunner_guide)
+    write_doomrunner_setup_guide(dirs, manifest, workspace)
     workspace.write_text(dirs.brutal / "README.md", brutal)
     workspace.write_text(dirs.project_brutality / "README.md", project_brutality)
