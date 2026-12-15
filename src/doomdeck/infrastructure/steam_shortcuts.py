@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import cast
 
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.steam import steam_quote_path
 from doomdeck.infrastructure.binary_vdf import (
     BKV_INT32,
     BKV_OBJECT,
@@ -22,10 +23,6 @@ class ShortcutUpsertResult:
     key: str
     created: bool
     appid: int
-
-
-def steam_quote_path(path: Path) -> str:
-    return f'"{path}"'
 
 
 def generate_shortcut_appid(exe_value: str, appname: str) -> int:

@@ -2,6 +2,12 @@
 from __future__ import annotations
 
 import dataclasses
+from pathlib import Path
+
+
+def steam_quote_path(path: Path) -> str:
+    """Return a path as Steam stores it in a shortcut's exe and StartDir values."""
+    return f'"{path}"'
 
 
 def compat_mapping_key(appid: int) -> str:
