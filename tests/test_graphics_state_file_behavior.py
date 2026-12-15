@@ -122,3 +122,20 @@ def test_unreadable_graphics_state_is_rejected(tmp_path: Path, content: bytes) -
 
     with pytest.raises(DoomDeckError, match=f"^Invalid graphics settings: {re.escape(str(path))}: "):
         load_graphics_state(path)
+
+
+@pytest.mark.parametrize(
+    ("settings", "problem"),
+    [
+        ({"preset": "custom", "width": None, "height": 1080, "fps": None, "monitor": 0}, "resolution requires both width and height"),
+        ([], "Input should be an object"),
+    ],
+    ids=["half-resolution", "settings-not-object"],
+)
+def test_malformed_graphics_settings_are_described_plainly(tmp_path: Path, settings: object, problem: str) -> None:
+    path = _write(tmp_path, {**_graphics_document(), "settings": settings})
+
+    with pytest.raises(DoomDeckError) as error:
+        load_graphics_state(path)
+
+    assert str(error.value) == f"Invalid graphics settings: {path}: settings: {problem}"
