@@ -418,12 +418,11 @@ def test_preset_manifest_content_groups_keep_every_other_field() -> None:
     assert updated == manifest.model_copy(update={"content_groups": {"wads": []}})
 
 
-def test_preset_manifest_built_in_code_rejects_an_unsupported_schema() -> None:
-    manifest_json = _without(_manifest_json(), "schema")
+@pytest.mark.parametrize("schema", [PRESET_MANIFEST_SCHEMA, "other/v2"])
+def test_preset_manifest_reads_its_schema_only_from_the_schema_key(schema: str) -> None:
+    manifest_json = {**_without(_manifest_json(), "schema"), "manifest_schema": schema}
 
-    assert _parse_error(PresetManifest.model_validate, {**manifest_json, "manifest_schema": "other/v2"}) == (
-        "Unsupported preset manifest schema: other/v2"
-    )
+    assert _parse_error(parse_preset_manifest, manifest_json) == "Preset manifest schema is missing"
 
 
 @pytest.mark.parametrize("key", ["pwad_display_names", "wad_display_names"])
