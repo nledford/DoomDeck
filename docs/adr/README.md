@@ -51,3 +51,4 @@ Keep each ADR short and factual. Cite the pull requests and issues it comes from
 | [0009](0009-red-first-for-behavior-prs.md) | Red-first TDD check for PRs labeled `behavior` |
 | [0010](0010-squash-merges-and-semantic-release.md) | Squash-only merges that keep commit subjects for semantic-release |
 | [0011](0011-isolated-tests-in-random-order.md) | Tests run offline, time-limited, and in random order |
+| [0012](0012-styled-output-only-on-a-terminal.md) | Styled output and download progress only on an interactive terminal; pipes and log files stay plain |

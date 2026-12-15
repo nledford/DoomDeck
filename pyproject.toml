@@ -268,5 +268,11 @@ forbidden_modules = [
     "doomdeck.infrastructure.moddb",
 ]
 
+[[tool.importlinter.contracts]]
+name = "Only the CLI and infrastructure render to the terminal"
+type = "forbidden"
+source_modules = ["doomdeck.application", "doomdeck.domain"]
+forbidden_modules = ["rich"]
+
 [tool.ty.environment]
 extra-paths = ["tests"]

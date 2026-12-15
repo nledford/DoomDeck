@@ -6,7 +6,7 @@ import http.client
 import logging
 import urllib.error
 import urllib.request
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import IO, BinaryIO, Protocol, cast
 
@@ -22,6 +22,20 @@ DOWNLOAD_CHUNK_SIZE = 1024 * 1024
 
 class ReadableStream(Protocol):
     def read(self, size: int = -1) -> bytes: ...
+
+
+class DownloadProgress(Protocol):
+    """Observe one download at a time: its file name, expected total, and the size of each chunk written.
+
+    It sees byte counts only, never the bytes, so it cannot change what is downloaded or checked.
+    `finish` is called once after `start`, whether the download completes or fails.
+    """
+
+    def start(self, name: str, total: int | None) -> None: ...
+
+    def advance(self, size: int) -> None: ...
+
+    def finish(self) -> None: ...
 
 
 class DownloadResponse(ReadableStream, Protocol):
@@ -84,13 +98,37 @@ def _content_length(response: object) -> int | None:
         return None
 
 
-def _copy_response_bounded(response: ReadableStream, dest_handle: BinaryIO, url: str, max_bytes: int | None) -> None:
+def _copy_response_bounded(
+    response: ReadableStream,
+    dest_handle: BinaryIO,
+    url: str,
+    max_bytes: int | None,
+    progress: DownloadProgress | None,
+    name: str,
+) -> None:
     content_length = _content_length(response)
     if max_bytes is not None and content_length is not None and content_length > max_bytes:
         raise DoomDeckError(
             f"Download for {url} exceeds maximum allowed size: expected at most {max_bytes} bytes, got {content_length} bytes"
         )
 
+    if progress is None:
+        _copy_chunks(response, dest_handle, url, max_bytes, lambda _size: None)
+        return
+    progress.start(name, content_length)
+    try:
+        _copy_chunks(response, dest_handle, url, max_bytes, progress.advance)
+    finally:
+        progress.finish()
+
+
+def _copy_chunks(
+    response: ReadableStream,
+    dest_handle: BinaryIO,
+    url: str,
+    max_bytes: int | None,
+    written: Callable[[int], None],
+) -> None:
     total = 0
     while True:
         chunk = response.read(DOWNLOAD_CHUNK_SIZE)
@@ -100,6 +138,7 @@ def _copy_response_bounded(response: ReadableStream, dest_handle: BinaryIO, url:
         if max_bytes is not None and total > max_bytes:
             raise DoomDeckError(f"Download for {url} exceeds maximum allowed size: expected at most {max_bytes} bytes")
         dest_handle.write(chunk)
+        written(len(chunk))
 
 
 def download_url(
@@ -115,6 +154,7 @@ def download_url(
     expected_md5: str | None = None,
     max_bytes: int | None = None,
     user_agent: str = DEFAULT_USER_AGENT,
+    progress: DownloadProgress | None = None,
 ) -> Path:
     policy = DownloadPolicy.for_hosts(allowed_hosts)
     policy.validate_url(url)
@@ -142,7 +182,7 @@ def download_url(
         with _open_url(request, policy, timeout=60) as response:
             policy.validate_url(response.geturl())
             with tmp.open("wb") as handle:
-                _copy_response_bounded(response, handle, url, max_allowed_bytes)
+                _copy_response_bounded(response, handle, url, max_allowed_bytes, progress, dest.name)
         verify_download(tmp, url, verification)
         tmp.replace(dest)
     except DoomDeckError:
@@ -157,12 +197,23 @@ def download_url(
 
 
 class HttpDownloader:
-    """Download files over HTTPS with host and integrity checks; a dry run only logs new downloads."""
+    """Download files over HTTPS with host and integrity checks; a dry run only logs new downloads.
 
-    def __init__(self, logger: logging.Logger, user_agent: str, *, dry_run: bool = False) -> None:
+    `progress`, when given, observes the bytes of each download, for example to draw a progress bar.
+    """
+
+    def __init__(
+        self,
+        logger: logging.Logger,
+        user_agent: str,
+        *,
+        dry_run: bool = False,
+        progress: DownloadProgress | None = None,
+    ) -> None:
         self.logger = logger
         self.user_agent = user_agent
         self.dry_run = dry_run
+        self.progress = progress
 
     def download(
         self,
@@ -188,4 +239,5 @@ class HttpDownloader:
             expected_sha256=expected_sha256,
             expected_md5=expected_md5,
             user_agent=self.user_agent,
+            progress=self.progress,
         )

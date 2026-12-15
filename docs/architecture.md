@@ -10,7 +10,7 @@ Decide where code goes by what it knows about.
 | --- | --- | --- |
 | `src/doomdeck/domain/` | Rules that need no I/O. | `Dirs` and the managed folder layout, WAD names, presets and the preset manifest, managed mod identity, the download trust policy, Steam identifiers, Proton paths, timestamp formats, the Pydantic schemas for DoomDeck's own JSON files, and the value types that ports return. |
 | `src/doomdeck/application/` | What to do, in what order, and with which messages. | The install, install-wads, validate, backup, clean, restore, and self-update use cases; managed mod resolution; content groups; Doom Runner and UZDoom config generation; and the ports in `application/ports.py`. |
-| `src/doomdeck/infrastructure/` | A file format, a website, a protocol, or an operating system detail. | Binary and text VDF, Steam Input layouts, the GitHub API, ModDB pages, HTTP downloads, archives, `/proc` process detection, hardware probes, the system clock, and filesystem writes. |
+| `src/doomdeck/infrastructure/` | A file format, a website, a protocol, or an operating system detail. | Binary and text VDF, Steam Input layouts, the GitHub API, ModDB pages, HTTP downloads, archives, `/proc` process detection, hardware probes, the system clock, filesystem writes, and terminal styling and download progress bars. |
 | `src/doomdeck/cli.py` | Command-line arguments and which adapter to use. | Argument parsing, request objects, adapter construction, and printing plans, reports, and errors. |
 
 - Rules and invariants live in `domain/` on the type that owns them. Outside input (arguments, JSON and VDF files, HTTP responses, archive members) is parsed into typed values where it enters, and inner layers take those types.
@@ -45,7 +45,9 @@ Two rules follow from the ports:
 
 ## Composition root
 
-`src/doomdeck/cli.py` is the only module that imports `argparse` or wires adapters together. For each command it parses arguments into typed requests and builds the adapters: `build_workspace` picks `DryRunWorkspace` for `--dry-run` and `FileWorkspace` otherwise, and `build_upstream_sources` builds `HttpDownloader`, `GitHubReleaseSource`, and `ModDBPageSource`. It also builds `VdfSteamLibrary` and `SystemClock`. It passes those, `is_process_running` as `process_detector`, and `detect_steamos` as `steamos_detector` to the use cases, then prints the plan or report and chooses the exit code.
+`src/doomdeck/cli.py` is the only module that imports `argparse` or wires adapters together. For each command it parses arguments into typed requests and builds the adapters: `build_workspace` picks `DryRunWorkspace` for `--dry-run` and `FileWorkspace` otherwise, and `build_upstream_sources` builds `HttpDownloader` (through `build_downloader`), `GitHubReleaseSource`, and `ModDBPageSource`. It also builds `VdfSteamLibrary` and `SystemClock`. It passes those, `is_process_running` as `process_detector`, and `detect_steamos` as `steamos_detector` to the use cases, then prints the plan or report and chooses the exit code.
+
+`cli.py` also decides how output looks. When stdout or stderr is an interactive terminal, `terminal_console` in `infrastructure/terminal.py` returns a rich `Console` for it: plans and reports go through `render_plan` and `render_validation_report`, log lines through `ConsoleLogHandler`, and `build_downloader` gives `HttpDownloader` a `TerminalDownloadProgress` bar. Otherwise it prints plain text. [ADR 0012](adr/0012-styled-output-only-on-a-terminal.md) records the rules.
 
 ## Enforced boundaries
 
@@ -58,6 +60,7 @@ Two rules follow from the ports:
 | Only the CLI adapter parses command-line arguments | `application`, `domain`, and `infrastructure` do not import `argparse`. |
 | Application reaches Steam VDF files only through the SteamLibrary port | `application` does not import `binary_vdf`, `steam_compat`, `steam_input_vdf`, `steam_library`, or `steam_shortcuts`. |
 | Application reaches GitHub, ModDB, and downloads only through source ports | `application` does not import `downloads`, `github_api`, `github_releases`, or `moddb`. |
+| Only the CLI and infrastructure render to the terminal | `application` and `domain` do not import `rich`. |
 
 Fix a broken contract by moving the code to the right layer. Do not add `ignore_imports` or narrow a layer list.
 
