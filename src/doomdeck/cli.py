@@ -83,26 +83,26 @@ SCRIPT_VERSION = "2026.05.31"
 GITHUB_USER_AGENT = f"doomdeck/{SCRIPT_VERSION}"
 
 
-def configure_logging(dirs: Dirs, verbose: bool, dry_run: bool) -> logging.Logger:
-    logger = logging.getLogger("doom_deck_setup")
-    logger.setLevel(logging.DEBUG)
-    logger.handlers.clear()
+def configure_logging(dirs: Dirs, verbose: bool, dry_run: bool, *, creates_root: bool) -> logging.Logger:
+    """Log to the console and to a file under the managed root.
 
-    console = logging.StreamHandler()
-    console.setLevel(logging.DEBUG if verbose else logging.INFO)
-    console.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
-    logger.addHandler(console)
-
-    if not dry_run:
-        dirs.logs.mkdir(parents=True, exist_ok=True)
-        logfile = dirs.logs / f"doom-deck-setup-{unique_stamp(SystemClock().now())}.log"
-        file_handler = logging.FileHandler(logfile, encoding="utf-8")
-        file_handler.setLevel(logging.DEBUG)
-        file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-        logger.addHandler(file_handler)
-        logger.info("Logging to %s", logfile)
-    else:
+    A command that does not create the managed root (`creates_root=False`) logs to the console only
+    while the root is missing, so that logging does not create the folder the command checks for.
+    """
+    logger = configure_console_logging(verbose)
+    if dry_run:
         logger.info("Dry run: no log file will be written")
+        return logger
+    if not creates_root and not dirs.root.exists():
+        logger.info("No log file will be written; managed root does not exist: %s", dirs.root)
+        return logger
+    dirs.logs.mkdir(parents=True, exist_ok=True)
+    logfile = dirs.logs / f"doom-deck-setup-{unique_stamp(SystemClock().now())}.log"
+    file_handler = logging.FileHandler(logfile, encoding="utf-8")
+    file_handler.setLevel(logging.DEBUG)
+    file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(file_handler)
+    logger.info("Logging to %s", logfile)
     return logger
 
 
@@ -221,7 +221,7 @@ def install_request_from_args(args: argparse.Namespace) -> InstallRequest:
 def install(args: argparse.Namespace) -> int:
     request = install_request_from_args(args)
     dirs = build_dirs(expand_path(args.root))
-    logger = configure_logging(dirs, args.verbose, args.dry_run)
+    logger = configure_logging(dirs, args.verbose, args.dry_run, creates_root=True)
     device = detect_device(args.device)
     graphics, apply_graphics = resolve_graphics(request.graphics, dirs.configs, device)
     steamos_ok, steamos_msg = detect_steamos()
@@ -247,7 +247,7 @@ def install(args: argparse.Namespace) -> int:
 
 def install_wads(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
-    logger = configure_logging(dirs, args.verbose, args.dry_run)
+    logger = configure_logging(dirs, args.verbose, args.dry_run, creates_root=True)
     print_plan(
         "Planned WAD install actions",
         [
@@ -273,7 +273,7 @@ def install_wads(args: argparse.Namespace) -> int:
 
 def validate(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
-    logger = configure_logging(dirs, args.verbose, args.dry_run)
+    logger = configure_logging(dirs, args.verbose, args.dry_run, creates_root=False)
     steam = discover_steam(SteamDiscoverySettings(args.steam_root, args.steam_user_id), logger)
     report = validate_installation(
         dirs,
@@ -289,7 +289,7 @@ def validate(args: argparse.Namespace) -> int:
 
 def create_backup_archive(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
-    logger = configure_logging(dirs, args.verbose, args.dry_run)
+    logger = configure_logging(dirs, args.verbose, args.dry_run, creates_root=False)
     plan = plan_backup(dirs, SystemClock())
     print_plan("Planned backup actions", plan.render_actions())
     if args.dry_run:
@@ -300,7 +300,7 @@ def create_backup_archive(args: argparse.Namespace) -> int:
 
 def clean(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
-    logger = configure_logging(dirs, args.verbose, args.dry_run)
+    logger = configure_logging(dirs, args.verbose, args.dry_run, creates_root=False)
     plan = plan_clean(dirs, args.yes_delete, logger, SystemClock())
     if plan is None:
         return 0
@@ -313,7 +313,7 @@ def clean(args: argparse.Namespace) -> int:
 
 def restore(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
-    logger = configure_logging(dirs, args.verbose, args.dry_run)
+    logger = configure_logging(dirs, args.verbose, args.dry_run, creates_root=False)
     plan = plan_restore(dirs, expand_path(args.backup_archive), SystemClock())
     print_plan("Planned restore actions", plan.render_actions())
     if args.dry_run:

@@ -15,7 +15,7 @@ from bdd_support import (
     scenario_steam,
     shortcut_names,
 )
-from pytest_bdd import given, then, when
+from pytest_bdd import given, parsers, then, when
 
 from doomdeck import cli
 from doomdeck.application.doomrunner import doomrunner_options_paths
@@ -60,6 +60,11 @@ def user_has_managed_folder_with_iwad_and_settings(bdd_context: dict[str, Any]) 
     ini.write_text(USER_UZDOOM_SETTINGS, encoding="utf-8")
 
 
+@given("the user has no managed folder")
+def user_has_no_managed_folder(bdd_context: dict[str, Any]) -> None:
+    assert not bdd_context["root"].exists()
+
+
 @when("the user runs DoomDeck install")
 def user_runs_doomdeck_install(bdd_context: dict[str, Any]) -> None:
     run_install(bdd_context)
@@ -87,6 +92,28 @@ def user_restores_backup_archive(bdd_context: dict[str, Any], capsys: pytest.Cap
     capsys.readouterr()
     bdd_context["restore_result"] = cli.main(["restore", "--root", str(bdd_context["root"]), str(bdd_context["backup_archive"])])
     bdd_context["restore_errors"] = capsys.readouterr().err
+
+
+@then(parsers.parse('DoomDeck reports "{message}"'))
+def doomdeck_reports(bdd_context: dict[str, Any], message: str) -> None:
+    assert message in bdd_context["stderr"]
+
+
+@then(parsers.parse('DoomDeck stops with the error "{message}"'))
+def doomdeck_stops_with_error(bdd_context: dict[str, Any], message: str) -> None:
+    assert bdd_context["exit_code"] == 2
+    assert f"ERROR: {message}" in bdd_context["stderr"]
+
+
+@then("there is still no managed folder")
+def there_is_still_no_managed_folder(bdd_context: dict[str, Any]) -> None:
+    assert not bdd_context["root"].exists()
+
+
+@then("no backup archive is written")
+def no_backup_archive_is_written(bdd_context: dict[str, Any]) -> None:
+    root = bdd_context["root"]
+    assert list(root.parent.rglob("*.tar.gz")) == []
 
 
 @then("Steam has exactly one Doom Runner shortcut")

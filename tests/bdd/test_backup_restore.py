@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import io
+import shutil
 import tarfile
 from pathlib import Path
 from typing import Any
 
-from bdd_support import FEATURES_DIR, file_snapshot, managed_dirs
+from bdd_support import FEATURES_DIR, file_snapshot, managed_dirs, run_cli
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from doomdeck import cli
@@ -62,6 +63,26 @@ def user_runs_doomdeck_backup(bdd_context: dict[str, Any]) -> None:
     assert cli.main(["backup", "--root", str(bdd_context["root"])]) == 0
     [archive] = managed_dirs(bdd_context).backups.glob("doom-deck-backup-*.tar.gz")
     bdd_context["backup_archive"] = archive
+
+
+@when("the user tries to back up with DoomDeck")
+def user_tries_doomdeck_backup(bdd_context: dict[str, Any]) -> None:
+    run_cli(bdd_context, "backup", "--root", str(bdd_context["root"]))
+
+
+@when("the user keeps the backup archive elsewhere and deletes the managed folder")
+def user_keeps_archive_elsewhere_and_deletes_managed_folder(bdd_context: dict[str, Any]) -> None:
+    root = bdd_context["root"]
+    kept = root.parent / bdd_context["backup_archive"].name
+    shutil.move(str(bdd_context["backup_archive"]), str(kept))
+    shutil.rmtree(root)
+    bdd_context["backup_archive"] = kept
+
+
+@then("no managed folder from before the restore is kept beside it")
+def no_managed_folder_before_restore_is_kept(bdd_context: dict[str, Any]) -> None:
+    root = bdd_context["root"]
+    assert list(root.parent.glob(f"{root.name}.pre-restore-*")) == []
 
 
 @when("the user loses their IWAD and changes their UZDoom settings")

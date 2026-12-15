@@ -167,7 +167,7 @@ Important subfolders include:
 - `screenshots/` - Screenshot folders used by presets.
 - `downloads/` - Downloaded upstream files.
 - `backups/` - Backups made before replacements.
-- `logs/` - Script log files.
+- `logs/` - Script log files. `validate`, `backup`, `clean`, and `restore` write no log file when the managed folder does not exist, so they do not create it.
 - `docs/` - Extra generated setup notes.
 
 ## Commands

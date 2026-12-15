@@ -5,6 +5,14 @@ Feature: Validate a DoomDeck setup
     When the user runs DoomDeck validate
     Then validation passes
 
+  Scenario: Validation without a managed folder fails and does not create one
+    Given a Steam user has DOOM + DOOM II installed
+    And the user has no managed folder
+    When the user runs DoomDeck validate
+    Then validation fails
+    And the validation report has the failure "No IWADs found"
+    And there is still no managed folder
+
   Scenario: Validation fails when the managed folder has no IWAD
     Given the user has installed DoomDeck on a Steam Deck
     And the user's IWADs are removed from the managed folder
