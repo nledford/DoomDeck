@@ -6,6 +6,38 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.5 (2026-12-15)
+
+### Bug Fixes
+
+- Back up only files whose content changes ([#63](https://github.com/nledford/DoomDeck/pull/63),
+  [`6276968`](https://github.com/nledford/DoomDeck/commit/6276968d3ac6f6fe049c4bda11e01bf57c290081))
+
+- Make install-wads dry-run safe and refresh the Proton-prefix options
+  ([#65](https://github.com/nledford/DoomDeck/pull/65),
+  [`6e8a9d8`](https://github.com/nledford/DoomDeck/commit/6e8a9d8086b51596ec40806c55e7be0bdeb3a30a))
+
+### Continuous Integration
+
+- Add a red-first check and a diff coverage report
+  ([#64](https://github.com/nledford/DoomDeck/pull/64),
+  [`6f3fa67`](https://github.com/nledford/DoomDeck/commit/6f3fa6723ee18b554d8a336f4988e994cfdb7248))
+
+- Report diff coverage in the pull request summary
+  ([#64](https://github.com/nledford/DoomDeck/pull/64),
+  [`6f3fa67`](https://github.com/nledford/DoomDeck/commit/6f3fa6723ee18b554d8a336f4988e994cfdb7248))
+
+### Testing
+
+- Expect install-wads --dry-run to succeed before the WAD is downloaded
+  ([#65](https://github.com/nledford/DoomDeck/pull/65),
+  [`6e8a9d8`](https://github.com/nledford/DoomDeck/commit/6e8a9d8086b51596ec40806c55e7be0bdeb3a30a))
+
+- Require backups only for files whose content changes
+  ([#63](https://github.com/nledford/DoomDeck/pull/63),
+  [`6276968`](https://github.com/nledford/DoomDeck/commit/6276968d3ac6f6fe049c4bda11e01bf57c290081))
+
+
 ## v1.4.4 (2026-12-15)
 
 ### Bug Fixes
