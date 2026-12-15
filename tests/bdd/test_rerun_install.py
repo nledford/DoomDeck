@@ -4,27 +4,13 @@ import datetime
 from pathlib import Path
 from typing import Any
 
-import pytest
 from bdd_support import FEATURES_DIR, file_snapshot, managed_dirs, run_install
 from fakes import FakeClock
-from pytest_bdd import scenario, scenarios, then, when
+from pytest_bdd import scenarios, then, when
 
 from doomdeck import cli
 
 FEATURE = str(FEATURES_DIR / "rerun_install.feature")
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Bug: rerunning install rewrites preset-manifest.json with a new generated_at timestamp "
-        "although no preset changed"
-    ),
-)
-@scenario(FEATURE, "Rerunning install leaves the preset manifest unchanged")
-def test_rerunning_install_leaves_the_preset_manifest_unchanged() -> None:
-    pass
-
 
 scenarios(FEATURE)
 
