@@ -66,6 +66,8 @@ MANIFESTS = st.builds(
     # An empty warning is read back as the default warning.
     warning=st.text(TEXT_CHARS, min_size=1, max_size=20),
     content_groups=st.none() | st.dictionaries(ANY_TEXT, JSON_VALUES, max_size=3),
+    pwad_display_names=st.none() | st.dictionaries(ANY_TEXT, JSON_VALUES, max_size=3),
+    wad_display_names=st.none() | st.dictionaries(ANY_TEXT, JSON_VALUES, max_size=3),
 )
 
 
