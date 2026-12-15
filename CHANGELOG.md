@@ -6,6 +6,21 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.4.9 (2026-12-15)
+
+### Bug Fixes
+
+- Keep maintenance commands from creating a missing managed folder
+  ([#77](https://github.com/nledford/DoomDeck/pull/77),
+  [`ae415f8`](https://github.com/nledford/DoomDeck/commit/ae415f81469975c6fbbe95d6b328b68748283f59))
+
+### Testing
+
+- Cover maintenance commands run without a managed folder
+  ([#77](https://github.com/nledford/DoomDeck/pull/77),
+  [`ae415f8`](https://github.com/nledford/DoomDeck/commit/ae415f81469975c6fbbe95d6b328b68748283f59))
+
+
 ## v1.4.8 (2026-12-15)
 
 ### Bug Fixes
