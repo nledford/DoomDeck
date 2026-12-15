@@ -68,8 +68,6 @@ class _ManifestModel(BaseModel):
     model_config = ConfigDict(
         frozen=True,
         extra="ignore",
-        validate_by_name=True,
-        validate_by_alias=True,
         serialize_by_alias=True,
     )
 
@@ -80,7 +78,7 @@ class _ManifestModel(BaseModel):
             raise DoomDeckError(f"{cls.model_config.get('title')} must be an object")
         cls._check_sections(data)
         for name, field in cls.model_fields.items():
-            if field.is_required() and name not in data and field.alias not in data:
+            if field.is_required() and (field.alias or name) not in data:
                 raise DoomDeckError(f"{field.title} is missing")
         return data
 
@@ -186,10 +184,8 @@ class PresetManifest(_ManifestModel):
         # The schema decides how to read the rest, and a malformed section is reported before any problem
         # inside the engine or a preset.
         schema_field = cls.model_fields["manifest_schema"]
-        for key in (schema_field.alias, "manifest_schema"):
-            if key not in data:
-                continue
-            schema = _required_text(data[key], str(schema_field.title))
+        if schema_field.alias in data:
+            schema = _required_text(data[schema_field.alias], str(schema_field.title))
             if schema != PRESET_MANIFEST_SCHEMA:
                 raise DoomDeckError(f"Unsupported preset manifest schema: {schema}")
         for name, expected, problem in [
