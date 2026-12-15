@@ -67,3 +67,10 @@ def test_content_groups_ignore_untrusted_mod_metadata(tmp_path: Path, content: b
     dirs, payload, _ = _installed_brutal_doom(tmp_path, content)
 
     assert "source_type" not in _brutal_doom_item_metadata(dirs, payload)
+
+
+def test_mod_metadata_absent_and_empty_values_match_each_other(tmp_path: Path) -> None:
+    _, _, metadata_path = _installed_brutal_doom(tmp_path, json.dumps({"source_type": "moddb", "source_md5": ""}).encode())
+
+    assert metadata_matches(metadata_path, {"source_type": "moddb", "source_channel": ""}, ["source_type", "source_channel", "source_md5"])
+    assert not metadata_matches(metadata_path, {"source_type": "moddb", "source_channel": "stable"}, ["source_type", "source_channel"])
