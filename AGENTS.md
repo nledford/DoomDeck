@@ -17,7 +17,7 @@ Use `uv sync --dev` to prepare the development environment. `just --list` lists 
 | Mutation testing of `src/doomdeck/domain/` and its survivors (takes minutes; not in `just check`) | `just mutation`, then `just mutation-check` (or `just mutation-results` to list all) |
 | Mutation testing of only the domain modules changed on a branch | `just mutation-diff` (pass another base ref if needed) |
 | Preview an install without downloads or Steam shortcut changes | `just install-plan` |
-| GitHub Actions workflow changes | `just actionlint` |
+| GitHub Actions workflow or Dependabot changes | `just actionlint` and `just zizmor` |
 
 Choose focused tests while iterating; run the checks required by CONTRIBUTING.md before submitting. Report the commands and results, including any skipped or unavailable checks. Do not weaken checks or tests to make a change pass (see "Checks and evidence").
 
@@ -55,7 +55,7 @@ Decide the layer by what the code knows about. `just architecture-check` enforce
 
 A failing check stands for unfinished work. None of these makes it pass:
 
-- `# noqa`, `# type: ignore`, or `# pragma: no cover` without a comment that proves the case;
+- `# noqa`, `# type: ignore`, `# pragma: no cover`, or `# zizmor: ignore[...]` without a comment that proves the case;
 - `ignore_imports` or a narrowed layer list in the import-linter contracts in `pyproject.toml`;
 - raising Ruff's `max-complexity`, or regenerating `maintainability-baseline.txt` to absorb a regression;
 - regenerating golden or expected output to match new output without saying in the pull request why the output changed;

@@ -15,7 +15,8 @@ concurrency:
 jobs:
   test:
     name: Checks
-    uses: ./.github/workflows/checks.yml
+    # The `$/` self-repository form zizmor suggests is rejected by actionlint 1.7.12.
+    uses: ./.github/workflows/checks.yml # zizmor: ignore[self-repository]
     with:
       fetch-depth: 0
 
@@ -29,7 +30,9 @@ jobs:
       contents: write
 
     steps:
-      - name: Checkout
+      # semantic-release pushes the release commit and tag over SSH with the deploy key, so the
+      # checkout must keep it; this job uploads no workflow artifacts that could leak it.
+      - name: Checkout # zizmor: ignore[artipacked]
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

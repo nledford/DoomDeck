@@ -71,6 +71,11 @@ installer-lint:
 actionlint:
     {{ uv }} tool run --from actionlint-py==1.7.12.25 actionlint .github/workflows/*.yml
 
+# Audit GitHub Actions workflows and Dependabot settings for security issues; online audits are off so results depend only on the files.
+[group("check")]
+zizmor:
+    {{ uv }} tool run --from zizmor==1.33.1 zizmor --offline .github
+
 # Verify the checked-in runtime dependency export matches uv.lock.
 [group("check")]
 runtime-lock-check:

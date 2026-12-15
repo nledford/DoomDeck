@@ -14,7 +14,8 @@ concurrency:
 jobs:
   checks:
     name: Checks
-    uses: ./.github/workflows/checks.yml
+    # The `$/` self-repository form zizmor suggests is rejected by actionlint 1.7.12.
+    uses: ./.github/workflows/checks.yml # zizmor: ignore[self-repository]
 
   # Report only: outside the required `CI passed` aggregate, and diff-cover has no threshold here.
   diff-coverage:

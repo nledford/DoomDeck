@@ -65,6 +65,9 @@ jobs:
       - name: Lint workflows
         run: just actionlint
 
+      - name: Audit workflow security
+        run: just zizmor
+
   test:
     name: Test and package (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
