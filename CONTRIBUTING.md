@@ -41,15 +41,9 @@ Make focused, atomic Conventional Commits and open a pull request against `maste
 
 ## Project Layout
 
-- `src/doomdeck/domain/` contains rules that need no I/O: domain models, Doom/Steam Deck defaults, path layout, WAD naming policy, download trust policy, managed mod identity, Steam identifiers, and the value types that ports return.
-- `src/doomdeck/application/` contains use cases, such as the install and maintenance workflows, managed mod resolution, preset manifest generation, WAD discovery, and Doom Runner options generation, plus the `typing.Protocol` ports they call in `application/ports.py` (`Clock`, `Workspace`, `SteamLibrary`, `Downloader`, `ReleaseSource`, `ModDBSource`).
-- `src/doomdeck/infrastructure/` contains the adapters: Steam VDF formats, GitHub, ModDB, downloads, archives, processes, hardware probes, the system clock, and the filesystem workspace. Adapters satisfy ports structurally and do not import `application`.
-- `src/doomdeck/cli.py` parses arguments into typed request objects, builds the adapters, passes them to the application use cases, and prints plans, reports, and errors. It is the only module that imports `argparse` or wires adapters together.
-- `tests/` contains behavior-focused pytest tests. `tests/fakes.py` holds the test doubles for ports, and `tests/test_port_contracts.py` runs the same assertions against each fake and its real adapter.
+DoomDeck has four layers: `src/doomdeck/domain/` (rules with no I/O), `src/doomdeck/application/` (use cases and the ports they call), `src/doomdeck/infrastructure/` (file formats, websites, and operating system details), and `src/doomdeck/cli.py` (argument parsing and adapter wiring). Decide where code goes by what it knows about. `just architecture-check` enforces the boundaries; fix a broken contract by moving the code, not by adding an ignore. [docs/architecture.md](docs/architecture.md) describes the layers, the ports and their adapters and test doubles, and the import-linter contracts.
 
-Decide where code goes by what it knows about: rules go in `domain`, use cases and ports in `application`, file formats and external services in `infrastructure`, and argument parsing and adapter wiring in `cli.py`. Use cases write files only through the `Workspace` port, so `--dry-run` uses `DryRunWorkspace` instead of `dry_run` checks around each write. Test doubles replace ports only, and a new port needs a contract test against its fake and its real adapter.
-
-`just architecture-check` (part of `just check` and CI) enforces this with import-linter contracts in `pyproject.toml`: imports must point inward (`cli` → `application` → `infrastructure` → `domain`), `domain` must not import process, network, archive, or filesystem-mutation modules, only `cli` may import `argparse`, and `application` must not import the Steam VDF, GitHub, ModDB, or download modules directly. Fix a broken contract by moving the code to the right layer; do not add an ignore.
+Behavior-focused pytest tests live in `tests/`, and Given/When/Then scenarios live in `features/` with step definitions in `tests/bdd/`.
 
 ## Glossary
 
