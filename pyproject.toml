@@ -113,6 +113,7 @@ also_copy = [
     "README.md",
     "doom_deck_setup.py",
     "install.sh",
+    "maintainability-baseline.txt",
     "requirements-runtime.lock",
     "scripts/",
 ]
