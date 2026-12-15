@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from fakes import file_workspace
 
 from doomdeck.application.control_mapping import (
     build_default_control_scheme,
@@ -88,7 +89,7 @@ def test_profile_variants_preserve_mod_specific_keys() -> None:
 )
 def test_game_radial_keys_emit_inventory_and_utility_commands(tmp_path, game, commands) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    write_uzdoom_configs(dirs, dry_run=False, logger=logging.getLogger("test"))
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups), logging.getLogger("test"))
 
     radial = {
         binding.output.value: binding.output.steam_input_binding()
@@ -114,7 +115,7 @@ def test_game_radial_keys_emit_inventory_and_utility_commands(tmp_path, game, co
 
 def test_chex_profiles_use_classic_doom_controls_and_all_games_have_profiles(tmp_path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    write_uzdoom_configs(dirs, dry_run=False, logger=logging.getLogger("test"))
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups), logging.getLogger("test"))
     classic = (dirs.uzdoom_config / "classic" / "autoexec.cfg").read_text()
     profiles = build_uzdoom_control_profiles()
     names = [profile.directory_name for profile in profiles]

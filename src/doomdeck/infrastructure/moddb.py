@@ -10,26 +10,13 @@ import urllib.parse
 import urllib.request
 from collections import OrderedDict
 
-from doomdeck.domain.downloads import DownloadPolicy
+from doomdeck.domain.downloads import DownloadPolicy, ModDBDownload, safe_download_name
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.mods import BRUTAL_DOOM_MODDB_URL
 from doomdeck.infrastructure.downloads import DEFAULT_USER_AGENT
 
 MODDB_BASE_URL = "https://www.moddb.com"
-MODDB_DOWNLOAD_HOSTS = {"moddb.com", "dl.dbolical.com"}
-BRUTAL_DOOM_MODDB_URL = "https://www.moddb.com/mods/brutal-doom"
 BRUTAL_DOOM_DOWNLOADS_URL = "https://www.moddb.com/mods/brutal-doom/downloads"
-
-
-@dataclasses.dataclass
-class ModDBDownload:
-    """A ModDB file selected from a mod or addon download page."""
-
-    title: str
-    page_url: str
-    filename: str
-    download_url: str
-    updated: str
-    md5: str
 
 
 def fetch_text_url(
@@ -52,12 +39,6 @@ def fetch_text_url(
     with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310
         content_type = response.headers.get_content_charset() or "utf-8"
         return response.read().decode(content_type, errors="replace")
-
-
-def safe_download_name(value: str, fallback: str) -> str:
-    name = value.rstrip("/").split("/")[-1].split("?")[0]
-    name = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip(".-")
-    return name or fallback
 
 
 def strip_html(text: str) -> str:
@@ -305,3 +286,17 @@ def select_moddb_wad_download(page_url: str, logger: logging.Logger, user_agent:
         updated=updated,
         md5=md5,
     )
+
+
+class ModDBPageSource:
+    """Select downloads by reading ModDB pages."""
+
+    def __init__(self, logger: logging.Logger, user_agent: str) -> None:
+        self.logger = logger
+        self.user_agent = user_agent
+
+    def brutal_doom_download(self, channel: str) -> ModDBDownload:
+        return select_brutal_doom_download(channel, self.logger, user_agent=self.user_agent)
+
+    def wad_download(self, page_url: str) -> ModDBDownload:
+        return select_moddb_wad_download(page_url, self.logger, user_agent=self.user_agent)

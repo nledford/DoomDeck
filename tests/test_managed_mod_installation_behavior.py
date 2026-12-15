@@ -3,9 +3,9 @@ from __future__ import annotations
 import json
 import logging
 import zipfile
-from unittest.mock import patch
 
 import pytest
+from fakes import FakeClock, RecordingWorkspace, file_workspace
 
 from doomdeck.application.managed_mods import (
     install_brutal_doom_archive,
@@ -45,11 +45,11 @@ def test_brutal_doom_archive_installs_selected_payload_and_records_provenance(tm
     installed = install_brutal_doom_archive(
         archive_path,
         dest,
-        tmp_path / "backups",
         metadata_path,
-        dry_run=False,
+        file_workspace(tmp_path / "backups"),
         logger=logging.getLogger("test"),
         source=brutal_source(),
+        clock=FakeClock(),
     )
 
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -60,6 +60,7 @@ def test_brutal_doom_archive_installs_selected_payload_and_records_provenance(tm
     assert metadata["source_channel"] == "stable"
     assert metadata["source_download_url"] == "https://www.moddb.com/downloads/mirror/123"
     assert metadata["payload_member"] == "release/BrutalDoom.pk3"
+    assert metadata["generated_at"] == "2026-06-12T12:00:00"
     assert metadata["installed_sha256"] == sha256_file(dest)
 
 
@@ -70,16 +71,12 @@ def test_identical_brutal_doom_rerun_skips_backup_and_payload_replacement(tmp_pa
     metadata_path = tmp_path / "mods" / "brutal-doom.json"
     backups = tmp_path / "backups"
     logger = logging.getLogger("test")
-    install_brutal_doom_archive(archive_path, dest, backups, metadata_path, False, logger, brutal_source())
+    install_brutal_doom_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, brutal_source(), clock=FakeClock())
 
-    with (
-        patch("doomdeck.application.managed_mods.backup_path") as backup,
-        patch("doomdeck.application.managed_mods._install_brutal_doom_payload") as install_payload,
-    ):
-        install_brutal_doom_archive(archive_path, dest, backups, metadata_path, False, logger, brutal_source())
+    workspace = RecordingWorkspace(file_workspace(backups, logger))
+    install_brutal_doom_archive(archive_path, dest, metadata_path, workspace, logger, brutal_source(), clock=FakeClock())
 
-    backup.assert_not_called()
-    install_payload.assert_not_called()
+    assert workspace.calls == []
 
 
 def test_same_brutal_doom_payload_refreshes_changed_source_metadata_without_backup(tmp_path) -> None:
@@ -89,20 +86,20 @@ def test_same_brutal_doom_payload_refreshes_changed_source_metadata_without_back
     metadata_path = tmp_path / "mods" / "brutal-doom.json"
     backups = tmp_path / "backups"
     logger = logging.getLogger("test")
-    install_brutal_doom_archive(archive_path, dest, backups, metadata_path, False, logger, brutal_source())
+    install_brutal_doom_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, brutal_source(), clock=FakeClock())
 
-    with patch("doomdeck.application.managed_mods.backup_path") as backup:
-        install_brutal_doom_archive(
-            archive_path,
-            dest,
-            backups,
-            metadata_path,
-            False,
-            logger,
-            brutal_source(updated="2026-07-01"),
-        )
+    workspace = RecordingWorkspace(file_workspace(backups, logger))
+    install_brutal_doom_archive(
+        archive_path,
+        dest,
+        metadata_path,
+        workspace,
+        logger,
+        brutal_source(updated="2026-07-01"),
+        clock=FakeClock(),
+    )
 
-    backup.assert_not_called()
+    assert workspace.calls == [("write_text", metadata_path)]
     assert json.loads(metadata_path.read_text(encoding="utf-8"))["source_updated"] == "2026-07-01"
 
 
@@ -118,19 +115,19 @@ def test_brutal_doom_forced_or_malformed_rerun_replaces_with_backup(
     metadata_path = tmp_path / "mods" / "brutal-doom.json"
     backups = tmp_path / "backups"
     logger = logging.getLogger("test")
-    install_brutal_doom_archive(archive_path, dest, backups, metadata_path, False, logger, brutal_source())
+    install_brutal_doom_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, brutal_source(), clock=FakeClock())
     if malformed_metadata:
         metadata_path.write_text("{", encoding="utf-8")
 
     install_brutal_doom_archive(
         archive_path,
         dest,
-        backups,
         metadata_path,
-        False,
+        file_workspace(backups, logger),
         logger,
         brutal_source(),
         force=force,
+        clock=FakeClock(),
     )
 
     assert any(backups.iterdir())
@@ -144,10 +141,10 @@ def test_changed_brutal_doom_payload_replaces_content_with_backup(tmp_path) -> N
     metadata_path = tmp_path / "mods" / "brutal-doom.json"
     backups = tmp_path / "backups"
     logger = logging.getLogger("test")
-    install_brutal_doom_archive(archive_path, dest, backups, metadata_path, False, logger, brutal_source())
+    install_brutal_doom_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, brutal_source(), clock=FakeClock())
     write_brutal_archive(archive_path, b"new bytes")
 
-    install_brutal_doom_archive(archive_path, dest, backups, metadata_path, False, logger, brutal_source())
+    install_brutal_doom_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, brutal_source(), clock=FakeClock())
 
     assert dest.read_bytes() == b"new bytes"
     assert any(backups.iterdir())
@@ -161,10 +158,10 @@ def test_corrupt_installed_brutal_doom_payload_is_replaced_from_current_source(t
     metadata_path = tmp_path / "mods" / "brutal-doom.json"
     backups = tmp_path / "backups"
     logger = logging.getLogger("test")
-    install_brutal_doom_archive(archive_path, dest, backups, metadata_path, False, logger, brutal_source())
+    install_brutal_doom_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, brutal_source(), clock=FakeClock())
     dest.write_bytes(b"corrupt")
 
-    install_brutal_doom_archive(archive_path, dest, backups, metadata_path, False, logger, brutal_source())
+    install_brutal_doom_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, brutal_source(), clock=FakeClock())
 
     assert dest.read_bytes() == b"expected bytes"
     assert any(backups.iterdir())
@@ -180,11 +177,11 @@ def test_failed_brutal_doom_payload_install_removes_temporary_file(tmp_path) -> 
         install_brutal_doom_archive(
             archive_path,
             dest,
-            tmp_path / "backups",
             tmp_path / "mods" / "brutal-doom.json",
-            False,
+            file_workspace(tmp_path / "backups"),
             logging.getLogger("test"),
             brutal_source(),
+            clock=FakeClock(),
         )
 
     assert not dest.with_suffix(dest.suffix + ".tmp").exists()
@@ -202,11 +199,11 @@ def test_project_brutality_archive_normalizes_common_folder_and_records_provenan
     installed = install_project_brutality_archive(
         archive_path,
         dest,
-        tmp_path / "backups",
         metadata_path,
-        dry_run=False,
+        file_workspace(tmp_path / "backups"),
         logger=logging.getLogger("test"),
         source=ModSource.github(url="https://api.github.com/repos/example/project/zipball/main", tag="main"),
+        clock=FakeClock(),
     )
 
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -231,10 +228,10 @@ def test_corrupt_installed_project_brutality_payload_is_replaced_from_current_so
     backups = tmp_path / "backups"
     logger = logging.getLogger("test")
     source = ModSource.github(url="https://api.github.com/repos/example/project/zipball/main", tag="main")
-    install_project_brutality_archive(archive_path, dest, backups, metadata_path, False, logger, source)
+    install_project_brutality_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, source, clock=FakeClock())
     dest.write_bytes(b"corrupt")
 
-    install_project_brutality_archive(archive_path, dest, backups, metadata_path, False, logger, source)
+    install_project_brutality_archive(archive_path, dest, metadata_path, file_workspace(backups, logger), logger, source, clock=FakeClock())
 
     assert zipfile.is_zipfile(dest)
     assert any(backups.iterdir())

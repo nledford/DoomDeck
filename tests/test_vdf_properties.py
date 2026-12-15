@@ -6,6 +6,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 import pytest
+from fakes import file_workspace
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -18,7 +19,6 @@ from doomdeck.infrastructure.binary_vdf import (
     BinaryVDF,
     BKVValue,
 )
-from doomdeck.infrastructure.files import atomic_write_text
 from doomdeck.infrastructure.steam_compat import (
     TextVDFObject,
     dumps_text_vdf,
@@ -71,7 +71,7 @@ def test_text_vdf_round_trips_nested_string_maps(root: OrderedDict[str, object])
 def test_text_vdf_written_file_loads_back_unchanged(root: OrderedDict[str, object]) -> None:
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "localconfig.vdf"
-        atomic_write_text(path, dumps_text_vdf(root), dry_run=False, logger=logging.getLogger(__name__))
+        file_workspace(path.parent / "backups", logging.getLogger(__name__)).write_text(path, dumps_text_vdf(root))
 
         assert load_text_vdf(path) == root
 
@@ -79,7 +79,7 @@ def test_text_vdf_written_file_loads_back_unchanged(root: OrderedDict[str, objec
 def test_text_vdf_file_preserves_carriage_return_in_values(tmp_path: Path) -> None:
     root: TextVDFObject = OrderedDict({"UserLocalConfigStore": OrderedDict({"note": "line one\r\nline two"})})
     path = tmp_path / "localconfig.vdf"
-    atomic_write_text(path, dumps_text_vdf(root), dry_run=False, logger=logging.getLogger(__name__))
+    file_workspace(tmp_path / "backups", logging.getLogger(__name__)).write_text(path, dumps_text_vdf(root))
 
     assert load_text_vdf(path) == root
 

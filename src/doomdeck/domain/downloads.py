@@ -2,11 +2,48 @@
 from __future__ import annotations
 
 import dataclasses
+import re
 import urllib.parse
 from collections.abc import Iterable
 from pathlib import Path
 
 from doomdeck.domain.models import DoomDeckError
+
+GITHUB_API_HOSTS = frozenset({"api.github.com"})
+GITHUB_RELEASE_ASSET_HOSTS = frozenset(
+    {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
+)
+GITHUB_RELEASE_OR_ZIPBALL_HOSTS = GITHUB_API_HOSTS | GITHUB_RELEASE_ASSET_HOSTS
+MODDB_DOWNLOAD_HOSTS = {"moddb.com", "dl.dbolical.com"}
+
+
+def safe_download_name(value: str, fallback: str) -> str:
+    name = value.rstrip("/").split("/")[-1].split("?")[0]
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip(".-")
+    return name or fallback
+
+
+@dataclasses.dataclass(frozen=True)
+class ReleaseAsset:
+    """A downloadable release asset or source archive selected for installation."""
+
+    name: str
+    url: str
+    size: int | None
+    tag_name: str
+    sha256: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class ModDBDownload:
+    """A ModDB file selected from a mod or addon download page."""
+
+    title: str
+    page_url: str
+    filename: str
+    download_url: str
+    updated: str
+    md5: str
 
 
 @dataclasses.dataclass(frozen=True)

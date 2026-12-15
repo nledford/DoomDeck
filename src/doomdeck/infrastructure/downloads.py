@@ -154,3 +154,38 @@ def download_url(
             tmp.unlink()
         raise DoomDeckError(f"Failed to download {url}: {exc}") from exc
     return dest
+
+
+class HttpDownloader:
+    """Download files over HTTPS with host and integrity checks; a dry run only logs new downloads."""
+
+    def __init__(self, logger: logging.Logger, user_agent: str, *, dry_run: bool = False) -> None:
+        self.logger = logger
+        self.user_agent = user_agent
+        self.dry_run = dry_run
+
+    def download(
+        self,
+        url: str,
+        dest: Path,
+        *,
+        force: bool = False,
+        headers: dict[str, str] | None = None,
+        allowed_hosts: Iterable[str] | None = None,
+        expected_size: int | None = None,
+        expected_sha256: str | None = None,
+        expected_md5: str | None = None,
+    ) -> Path:
+        return download_url(
+            url,
+            dest,
+            self.dry_run,
+            self.logger,
+            force=force,
+            headers=headers,
+            allowed_hosts=allowed_hosts,
+            expected_size=expected_size,
+            expected_sha256=expected_sha256,
+            expected_md5=expected_md5,
+            user_agent=self.user_agent,
+        )

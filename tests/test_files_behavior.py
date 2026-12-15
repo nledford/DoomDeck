@@ -1,20 +1,18 @@
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
-from doomdeck.infrastructure import files as file_helpers
+from fakes import file_workspace
 
 
-def test_backup_path_uses_unique_destination_for_repeated_labels(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(file_helpers, "now_stamp", lambda: "20260612-120000")
+def test_backup_uses_unique_destination_for_repeated_labels(tmp_path: Path) -> None:
     source = tmp_path / "options.json"
-    backups = tmp_path / "backups"
+    workspace = file_workspace(tmp_path / "backups")
     source.write_text("first\n", encoding="utf-8")
 
-    first = file_helpers.backup_path(source, backups, dry_run=False, logger=logging.getLogger("test"))
+    first = workspace.backup(source)
     source.write_text("second\n", encoding="utf-8")
-    second = file_helpers.backup_path(source, backups, dry_run=False, logger=logging.getLogger("test"))
+    second = workspace.backup(source)
 
     assert first is not None
     assert second is not None

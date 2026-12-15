@@ -10,10 +10,10 @@ from doomdeck.application.content_groups import (
     content_groups_from_manifest,
 )
 from doomdeck.application.doomrunner import doomrunner_options_paths
+from doomdeck.application.ports import Clock, Workspace
 from doomdeck.application.presets import build_preset_manifest
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.presets import PresetManifest
-from doomdeck.infrastructure.files import atomic_write_text, backup_path
 
 
 def shell_quote(value: str) -> str:
@@ -35,7 +35,7 @@ def is_generated_preset_launcher(path: Path) -> bool:
     )
 
 
-def remove_stale_generated_launchers(dirs: Dirs, keep_launchers: set[Path], dry_run: bool, logger: logging.Logger) -> None:
+def remove_stale_generated_launchers(dirs: Dirs, keep_launchers: set[Path], workspace: Workspace, logger: logging.Logger) -> None:
     keep = {path.resolve() for path in keep_launchers if path.exists()}
     keep.add((dirs.launchers / "doom-runner.sh").resolve())
     for script in sorted(dirs.launchers.glob("*.sh")):
@@ -45,20 +45,21 @@ def remove_stale_generated_launchers(dirs: Dirs, keep_launchers: set[Path], dry_
             continue
         if resolved in keep or not is_generated_preset_launcher(script):
             continue
-        backup_path(script, dirs.backups, dry_run, logger, label=script.name)
+        workspace.backup(script, label=script.name)
         logger.info("Remove stale generated launcher: %s", script)
-        if not dry_run:
-            script.unlink()
+        workspace.remove(script)
 
 
 def write_launchers_and_manifest(
     dirs: Dirs,
     brutal_path: Path | None,
     project_brutality_path: Path | None,
-    dry_run: bool,
+    workspace: Workspace,
     logger: logging.Logger,
+    *,
+    clock: Clock,
 ) -> PresetManifest:
-    manifest = build_preset_manifest(dirs, brutal_path, project_brutality_path)
+    manifest = build_preset_manifest(dirs, brutal_path, project_brutality_path, clock)
     written_launchers: set[Path] = set()
     for preset in manifest.presets:
         launcher = preset.launcher
@@ -81,17 +82,17 @@ fi
 {missing_guard}echo "Open the Steam shortcut 'Doom Runner' and select preset '$DOOMDECK_WINDOWS_PROTON_PRESET'." >&2
 exit 2
 """
-        atomic_write_text(launcher, content, dry_run, logger, mode=0o755)
+        workspace.write_text(launcher, content, mode=0o755)
 
-    remove_stale_generated_launchers(dirs, written_launchers, dry_run, logger)
-    manifest = manifest.with_content_groups(write_content_group_metadata(dirs, manifest, dry_run, logger))
-    write_preset_manifest(dirs, manifest, dry_run, logger)
+    remove_stale_generated_launchers(dirs, written_launchers, workspace, logger)
+    manifest = manifest.with_content_groups(write_content_group_metadata(dirs, manifest, workspace, logger))
+    write_preset_manifest(dirs, manifest, workspace, logger)
     return manifest
 
 
-def write_preset_manifest(dirs: Dirs, manifest: PresetManifest, dry_run: bool, logger: logging.Logger) -> None:
+def write_preset_manifest(dirs: Dirs, manifest: PresetManifest, workspace: Workspace, logger: logging.Logger) -> None:
     manifest_path = dirs.doomrunner_config / "preset-manifest.json"
-    atomic_write_text(manifest_path, json.dumps(manifest.as_json_object(), indent=2) + "\n", dry_run, logger)
+    workspace.write_text(manifest_path, json.dumps(manifest.as_json_object(), indent=2) + "\n")
 
 
 def read_existing_preset_manifest(dirs: Dirs) -> PresetManifest | None:
@@ -107,19 +108,19 @@ def read_existing_preset_manifest(dirs: Dirs) -> PresetManifest | None:
 def write_content_group_metadata(
     dirs: Dirs,
     manifest: PresetManifest | None,
-    dry_run: bool,
+    workspace: Workspace,
     logger: logging.Logger,
 ) -> dict[str, list[dict[str, object]]]:
     content_groups = content_groups_from_manifest(dirs, manifest)
     document = content_group_document(dirs, content_groups)
-    atomic_write_text(dirs.doomrunner_config / "content-groups.json", json.dumps(document, indent=2) + "\n", dry_run, logger)
+    workspace.write_text(dirs.doomrunner_config / "content-groups.json", json.dumps(document, indent=2) + "\n")
     return content_groups
 
 
 def refresh_existing_doomrunner_content_groups(
     dirs: Dirs,
     groups: object,
-    dry_run: bool,
+    workspace: Workspace,
     logger: logging.Logger,
 ) -> None:
     for options_path in doomrunner_options_paths(dirs):
@@ -136,6 +137,6 @@ def refresh_existing_doomrunner_content_groups(
         if options.get("content_groups") == groups:
             logger.info("Doom Runner content groups already current: %s", options_path)
             continue
-        backup_path(options_path, dirs.backups, dry_run, logger, label=f"doomrunner-content-groups-{options_path.parent.parent.name}.json")
+        workspace.backup(options_path, label=f"doomrunner-content-groups-{options_path.parent.parent.name}.json")
         options["content_groups"] = groups
-        atomic_write_text(options_path, json.dumps(options, indent=4) + "\n", dry_run, logger)
+        workspace.write_text(options_path, json.dumps(options, indent=4) + "\n")

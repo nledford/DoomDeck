@@ -6,12 +6,13 @@ import zipfile
 from unittest.mock import patch
 
 import pytest
+from fakes import file_workspace
 
 from doomdeck.application.moddb_wads import install_moddb_wad_archive
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.mods import BRUTAL_DOOM_MODDB_URL
 from doomdeck.infrastructure.moddb import (
     BRUTAL_DOOM_DOWNLOADS_URL,
-    BRUTAL_DOOM_MODDB_URL,
     BrutalDoomSelectionPolicy,
     ModDBPageCandidate,
     extract_moddb_download_link,
@@ -28,8 +29,7 @@ def test_moddb_wad_archive_extracts_playable_files_to_pwad_directory(tmp_path) -
     installed = install_moddb_wad_archive(
         archive_path,
         tmp_path / "pwads",
-        tmp_path / "backups",
-        dry_run=False,
+        file_workspace(tmp_path / "backups"),
         logger=logging.getLogger("test"),
     )
 
@@ -47,8 +47,7 @@ def test_moddb_wad_archive_rejects_unsafe_payload_paths(tmp_path) -> None:
         install_moddb_wad_archive(
             archive_path,
             tmp_path / "pwads",
-            tmp_path / "backups",
-            dry_run=False,
+            file_workspace(tmp_path / "backups"),
             logger=logging.getLogger("test"),
         )
 

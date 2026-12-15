@@ -1,7 +1,6 @@
 """Validated GitHub API payload schemas."""
 from __future__ import annotations
 
-import dataclasses
 import json
 import urllib.error
 import urllib.request
@@ -10,29 +9,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, ValidationError
 
-from doomdeck.domain.downloads import DownloadPolicy
+from doomdeck.domain.downloads import GITHUB_API_HOSTS, DownloadPolicy
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.infrastructure.downloads import ValidatingRedirectHandler
 
 PYDANTIC_MODEL_CONFIG = ConfigDict(frozen=True, extra="ignore")
-
-GITHUB_API_HOSTS = frozenset({"api.github.com"})
-GITHUB_RELEASE_ASSET_HOSTS = frozenset(
-    {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
-)
-GITHUB_RELEASE_OR_ZIPBALL_HOSTS = GITHUB_API_HOSTS | GITHUB_RELEASE_ASSET_HOSTS
-
-
-@dataclasses.dataclass
-class GitHubAsset:
-    """A downloadable GitHub release asset or source archive selected for installation."""
-
-    name: str
-    url: str
-    size: int | None
-    tag_name: str
-    sha256: str | None = None
-
 
 class GitHubCommitPayload(BaseModel):
     """Git commit identity returned by GitHub's commits API."""

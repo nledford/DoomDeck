@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import logging
-import shutil
 from pathlib import Path
 
+from doomdeck.application.ports import Workspace
 from doomdeck.application.steam_discovery import find_steam_app_install_dir
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.models import Dirs, SteamInfo
@@ -13,7 +13,7 @@ from doomdeck.domain.wads import (
     IWAD_CANONICAL_NAMES,
     is_excluded_wad_name,
 )
-from doomdeck.infrastructure.files import backup_path, files_equal
+from doomdeck.infrastructure.files import files_equal
 
 
 def score_iwad_candidate(path: Path) -> tuple[int, float]:
@@ -90,8 +90,7 @@ def find_managed_iwad(directory: Path, name: str) -> Path | None:
 def copy_wads(
     wads: dict[str, Path],
     dest_dir: Path,
-    backups_dir: Path,
-    dry_run: bool,
+    workspace: Workspace,
     logger: logging.Logger,
     label: str,
     overwrite_existing: bool = True,
@@ -108,26 +107,24 @@ def copy_wads(
             logger.warning("Preserving existing %s with same name; skipping copy from %s: %s", label, src, dest)
             continue
         if dest.exists():
-            backup_path(dest, backups_dir, dry_run, logger, label=dest.name)
+            workspace.backup(dest, label=dest.name)
         logger.info("Copy %s: %s -> %s", label, src, dest)
-        if not dry_run:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dest)
+        workspace.copy_file(src, dest)
 
 
-def copy_iwads(iwads: dict[str, Path], dirs: Dirs, dry_run: bool, logger: logging.Logger) -> None:
-    copy_wads(iwads, dirs.iwads, dirs.backups, dry_run, logger, "IWAD")
+def copy_iwads(iwads: dict[str, Path], dirs: Dirs, workspace: Workspace, logger: logging.Logger) -> None:
+    copy_wads(iwads, dirs.iwads, workspace, logger, "IWAD")
 
 
-def copy_addon_wads(wads: dict[str, Path], dirs: Dirs, dry_run: bool, logger: logging.Logger) -> None:
-    copy_wads(wads, dirs.pwads, dirs.backups, dry_run, logger, "add-on WAD", overwrite_existing=False)
+def copy_addon_wads(wads: dict[str, Path], dirs: Dirs, workspace: Workspace, logger: logging.Logger) -> None:
+    copy_wads(wads, dirs.pwads, workspace, logger, "add-on WAD", overwrite_existing=False)
 
 
 def import_game_sources(
     steam: SteamInfo,
     game_dirs: list[Path],
     dirs: Dirs,
-    dry_run: bool,
+    workspace: Workspace,
     logger: logging.Logger,
 ) -> None:
     """Import owned game data, keeping add-ons exclusive to the Doom Steam install."""
@@ -165,16 +162,16 @@ def import_game_sources(
                 selected_strife[name] = candidate
         doom_iwads = {name: path for name, path in iwads.items() if include_addons and name in DEFAULT_PRESET_IWADS}
         other_iwads = {name: path for name, path in iwads.items() if name not in doom_iwads}
-        copy_iwads(doom_iwads, dirs, dry_run, logger)
-        copy_wads(other_iwads, dirs.iwads, dirs.backups, dry_run, logger, "IWAD", overwrite_existing=False)
+        copy_iwads(doom_iwads, dirs, workspace, logger)
+        copy_wads(other_iwads, dirs.iwads, workspace, logger, "IWAD", overwrite_existing=False)
         if include_addons:
-            copy_addon_wads(addons, dirs, dry_run, logger)
-    _copy_strife_voices(selected_strife, dirs, dry_run, logger)
+            copy_addon_wads(addons, dirs, workspace, logger)
+    _copy_strife_voices(selected_strife, dirs, workspace, logger)
     if not found_any:
         logger.warning("No supported game IWADs found in Steam or supplied game directories.")
 
 
-def _copy_strife_voices(selected_strife: dict[str, Path], dirs: Dirs, dry_run: bool, logger: logging.Logger) -> None:
+def _copy_strife_voices(selected_strife: dict[str, Path], dirs: Dirs, workspace: Workspace, logger: logging.Logger) -> None:
     # Prefer the base game's voices even when the expansion was discovered first.
     for name in ("strife1.wad", "sve.wad"):
         selected = selected_strife.get(name)
@@ -186,7 +183,7 @@ def _copy_strife_voices(selected_strife: dict[str, Path], dirs: Dirs, dry_run: b
             None,
         )
         if voices:
-            copy_wads({"voices.wad": voices}, dirs.iwads, dirs.backups, dry_run, logger,
+            copy_wads({"voices.wad": voices}, dirs.iwads, workspace, logger,
                       "game companion", overwrite_existing=False)
             return
     if selected_strife:

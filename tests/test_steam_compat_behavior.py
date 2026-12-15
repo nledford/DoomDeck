@@ -7,9 +7,9 @@ from typing import cast
 import pytest
 
 from doomdeck.domain.models import DoomDeckError
+from doomdeck.domain.steam import compat_mapping_key
 from doomdeck.infrastructure.steam_compat import (
     TextVDFObject,
-    compat_mapping_key,
     dumps_text_vdf,
     load_text_vdf,
     loads_text_vdf,

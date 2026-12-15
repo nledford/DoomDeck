@@ -1,10 +1,10 @@
 """Build DoomDeck preset manifests from managed domain state."""
 from __future__ import annotations
 
-import datetime as _dt
 from pathlib import Path
 
 from doomdeck.application.content_groups import content_groups_from_manifest
+from doomdeck.application.ports import Clock
 from doomdeck.application.wads import find_managed_iwad
 from doomdeck.domain.games import GAMES
 from doomdeck.domain.models import Dirs
@@ -26,7 +26,12 @@ def _existing_mod_path(explicit_path: Path | None, fallback_path: Path) -> Path 
     return path if path.exists() else None
 
 
-def build_preset_manifest(dirs: Dirs, brutal_path: Path | None, project_brutality_path: Path | None) -> PresetManifest:
+def build_preset_manifest(
+    dirs: Dirs,
+    brutal_path: Path | None,
+    project_brutality_path: Path | None,
+    clock: Clock,
+) -> PresetManifest:
     presets: list[Preset] = []
     default_iwad = choose_default_preset_iwad(dirs)
     if default_iwad:
@@ -107,7 +112,7 @@ def build_preset_manifest(dirs: Dirs, brutal_path: Path | None, project_brutalit
             )
         )
     manifest = PresetManifest(
-        generated_at=_dt.datetime.now().isoformat(timespec="seconds"),
+        generated_at=clock.now().isoformat(timespec="seconds"),
         root=dirs.root,
         engine=EngineSpec(
             name="UZDoom",

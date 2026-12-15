@@ -78,6 +78,7 @@ constraint-dependencies = ["click>=8.3.3", "msgpack>=1.2.1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = [
     "--strict-config",
     "--strict-markers",
@@ -200,3 +201,29 @@ source_modules = [
     "doomdeck.infrastructure",
 ]
 forbidden_modules = ["argparse"]
+
+[[tool.importlinter.contracts]]
+name = "Application reaches Steam VDF files only through the SteamLibrary port"
+type = "forbidden"
+source_modules = ["doomdeck.application"]
+forbidden_modules = [
+    "doomdeck.infrastructure.binary_vdf",
+    "doomdeck.infrastructure.steam_compat",
+    "doomdeck.infrastructure.steam_input_vdf",
+    "doomdeck.infrastructure.steam_library",
+    "doomdeck.infrastructure.steam_shortcuts",
+]
+
+[[tool.importlinter.contracts]]
+name = "Application reaches GitHub, ModDB, and downloads only through source ports"
+type = "forbidden"
+source_modules = ["doomdeck.application"]
+forbidden_modules = [
+    "doomdeck.infrastructure.downloads",
+    "doomdeck.infrastructure.github_api",
+    "doomdeck.infrastructure.github_releases",
+    "doomdeck.infrastructure.moddb",
+]
+
+[tool.ty.environment]
+extra-paths = ["tests"]

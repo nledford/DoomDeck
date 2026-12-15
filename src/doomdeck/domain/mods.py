@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import dataclasses
-import datetime as _dt
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -77,6 +76,7 @@ class InstalledModMetadata:
     installed: Path
     source_sha256: str
     source: Mapping[str, str] | ModSource
+    generated_at: str
     installed_sha256: str | None = None
     payload_member: str = ""
 
@@ -87,7 +87,7 @@ class InstalledModMetadata:
             "installed": str(self.installed),
             "source_sha256": self.source_sha256,
             **source,
-            "generated_at": _dt.datetime.now().isoformat(timespec="seconds"),
+            "generated_at": self.generated_at,
         }
         if self.installed_sha256 is not None:
             metadata["installed_sha256"] = self.installed_sha256
@@ -95,6 +95,8 @@ class InstalledModMetadata:
             metadata["payload_member"] = self.payload_member
         return metadata
 
+
+BRUTAL_DOOM_MODDB_URL = "https://www.moddb.com/mods/brutal-doom"
 
 BRUTAL_DOOM_MOD = ManagedMod(
     name="Brutal Doom",

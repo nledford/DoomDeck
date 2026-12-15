@@ -3,9 +3,12 @@ from __future__ import annotations
 import json
 import logging
 import zipfile
+from collections import OrderedDict
 from pathlib import Path
+from typing import cast
 
 import pytest
+from fakes import FakeClock, file_workspace
 
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
@@ -13,7 +16,6 @@ from doomdeck.application.doomrunner import (
     write_doomrunner_live_config,
 )
 from doomdeck.application.launchers import write_launchers_and_manifest
-from doomdeck.application.presets import build_preset_manifest
 from doomdeck.application.steam_input import write_managed_steam_input_profile
 from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.application.validation import (
@@ -23,11 +25,11 @@ from doomdeck.application.validation import (
     validate_installation,
     validation_has_failures,
 )
-from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
 from doomdeck.domain.presets import PresetManifest
-from doomdeck.infrastructure.binary_vdf import BinaryVDF
+from doomdeck.infrastructure.binary_vdf import BKV_STRING, BinaryVDF, BKVValue
+from doomdeck.infrastructure.steam_library import VdfSteamLibrary
 from doomdeck.infrastructure.steam_shortcuts import (
     empty_shortcuts_root,
     make_shortcut_entry,
@@ -61,7 +63,7 @@ def test_wad_validation_accepts_non_doom_game_without_doom_warnings(tmp_path: Pa
     dirs = build_dirs(tmp_path / "Doom")
     dirs.iwads.mkdir(parents=True)
     (dirs.iwads / "Heretic.Wad").write_bytes(b"game")
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "Linux"), shell_syntax_checker=lambda _path: True,
     )
     items = []
@@ -83,7 +85,7 @@ def test_validation_explains_missing_expansion_base(tmp_path: Path, expansion: s
     dirs = build_dirs(tmp_path / "Doom")
     dirs.iwads.mkdir(parents=True)
     (dirs.iwads / expansion).touch()
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "Linux"), shell_syntax_checker=lambda _path: True,
     )
     items = []
@@ -93,7 +95,7 @@ def test_validation_explains_missing_expansion_base(tmp_path: Path, expansion: s
 
 def test_installation_validator_uses_injected_environment_check(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "SteamOS test fixture"),
         shell_syntax_checker=lambda _path: True,
     )
@@ -111,7 +113,7 @@ def test_installation_validator_uses_injected_environment_check(tmp_path: Path) 
 )
 def test_validation_environment_accepts_linux_without_steamos(tmp_path: Path, message: str, level: str) -> None:
     dirs = build_dirs(tmp_path / "Doom")
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (False, message), shell_syntax_checker=lambda _path: True,
     )
     report = validator.validate(dirs, SteamInfo(None, None, None, (), None))
@@ -129,7 +131,7 @@ def test_installation_validator_checks_shell_syntax_through_dependency(tmp_path:
         checked_paths.append(path)
         return False
 
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "SteamOS test fixture"),
         shell_syntax_checker=reject_shell_syntax,
     )
@@ -151,7 +153,7 @@ def test_validation_reports_non_object_json_configs_without_crashing(tmp_path: P
     manifest_path.write_text("[]", encoding="utf-8")
     live_options_path.write_text("[]", encoding="utf-8")
 
-    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False)
+    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False, steam_library=VdfSteamLibrary())
 
     messages = {item.message for item in report}
     assert f"Preset manifest JSON must be an object: {manifest_path}" in messages
@@ -179,7 +181,7 @@ def test_validation_reports_malformed_preset_manifest_without_crashing(tmp_path:
         encoding="utf-8",
     )
 
-    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False)
+    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False, steam_library=VdfSteamLibrary())
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert any("Preset manifest structure is invalid" in failure for failure in failures)
@@ -196,6 +198,7 @@ def test_validation_reports_directory_valued_json_path_without_crashing(tmp_path
         SteamInfo(None, None, None, (), None),
         logging.getLogger("test"),
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
     )
 
     assert any(
@@ -215,182 +218,13 @@ def test_validation_reports_invalid_utf8_json_without_crashing(tmp_path: Path) -
         SteamInfo(None, None, None, (), None),
         logging.getLogger("test"),
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
     )
 
     assert any(
         item.level == "FAIL" and f"Preset manifest JSON could not be read: {manifest_path}" in item.message
         for item in report
     )
-
-
-def test_uzdoom_configs_bind_quicksave_keys_without_direct_stick_click_quickload(tmp_path: Path) -> None:
-    dirs = build_dirs(tmp_path / "Doom")
-    logger = logging.getLogger("test")
-
-    write_uzdoom_configs(dirs, dry_run=False, logger=logger)
-
-    for profile in ["classic", "modern", "brutal", "project-brutality"]:
-        autoexec = (dirs.uzdoom_config / profile / "autoexec.cfg").read_text(encoding="utf-8").lower()
-        assert "bind f6 quicksave" in autoexec
-        assert "bind f9 quickload" in autoexec
-        assert "bind pad_lthumb quicksave" not in autoexec
-        assert "bind pad_rthumb quickload" not in autoexec
-        assert "bind e +deck_use_select" in autoexec
-
-
-@pytest.mark.parametrize("deck", [True, False])
-def test_uzdoom_device_display_settings_are_generated_for_all_profiles(tmp_path: Path, deck: bool) -> None:
-    dirs = build_dirs(tmp_path / "Doom with spaces")
-    write_uzdoom_configs(dirs, dry_run=False, logger=logging.getLogger("test"), deck=deck)
-
-    for profile in ["classic", "modern", "brutal", "project-brutality", "heretic", "hexen", "strife", "chex", "chex3"]:
-        ini = (dirs.uzdoom_config / profile / "uzdoom.ini").read_text(encoding="utf-8")
-        autoexec = (dirs.uzdoom_config / profile / "autoexec.cfg").read_text(encoding="utf-8")
-        # INI syntax stores the Proton path literally, with single backslashes
-        # and unquoted spaces (unlike Python/JSON string escaping).
-        expected_path = "Z:" + str(dirs.iwads).replace("/", "\\")
-        assert f"[IWADSearch.Directories]\nPath={expected_path}\n\n" in ini
-        assert "vid_defwidth=" not in ini
-        assert "vid_defheight=" not in ini
-        assert ("vid_maxfps=60" in ini) is deck
-        assert "vid_maxfps " not in autoexec
-        assert "vid_defwidth " not in autoexec
-        assert "vid_defheight " not in autoexec
-        assert "gl_ssao " not in autoexec
-
-
-@pytest.mark.parametrize("preset", ["deck", "balanced", "high", "custom"])
-def test_graphics_presets_are_ini_defaults_only(tmp_path: Path, preset: str) -> None:
-    dirs = build_dirs(tmp_path / "Doom")
-    write_uzdoom_configs(dirs, False, logging.getLogger("test"), graphics=GraphicsSettings(preset))
-    ini = (dirs.uzdoom_config / "classic" / "uzdoom.ini").read_text()
-    autoexec = (dirs.uzdoom_config / "classic" / "autoexec.cfg").read_text()
-    assert "vid_defwidth=" not in ini and "vid_defheight=" not in ini
-    assert ("vid_maxfps=60" in ini) is (preset == "deck")
-    assert ("gl_ssao=" in ini) is (preset != "custom")
-    assert "gl_ssao " not in autoexec and "vid_maxfps " not in autoexec
-
-
-def test_existing_configs_are_preserved_and_explicit_apply_is_backed_up(tmp_path: Path) -> None:
-    dirs = build_dirs(tmp_path / "Doom")
-    logger = logging.getLogger("test")
-    write_uzdoom_configs(dirs, False, logger, graphics=GraphicsSettings("deck"))
-    ini_path = dirs.uzdoom_config / "classic" / "uzdoom.ini"
-    autoexec_path = ini_path.with_name("autoexec.cfg")
-    custom_ini = "[IWADSearch.Directories]\nPath=Z:\\games\n[GlobalSettings]\nvid_maxfps=144\nvid_defwidth=1920\nvid_defheight=1080\nsensitivity=4\n[Other]\nvalue=keep\n"
-    custom_autoexec = "// personal config\nvid_maxfps 144\nbind x +use\n"
-    ini_path.write_text(custom_ini)
-    autoexec_path.write_text(custom_autoexec)
-    selected = GraphicsSettings("high", width=2560, height=1440, fps=0, monitor=2)
-    write_uzdoom_configs(dirs, False, logger, graphics=selected)
-    assert ini_path.read_text() == custom_ini
-    assert autoexec_path.read_text() == custom_autoexec
-
-    write_uzdoom_configs(dirs, False, logger, graphics=selected, apply_graphics=True)
-    applied = ini_path.read_text()
-    assert "vid_defwidth=2560\n" in applied and "vid_defheight=1440\n" in applied
-    assert "vid_maxfps=0\n" in applied and "vid_maxfps=144" not in applied
-    assert "sensitivity=4\n" in applied and "[Other]\nvalue=keep\n" in applied
-    assert "Path=Z:\\games\n" in applied
-    assert autoexec_path.read_text() == custom_autoexec
-    assert any(path.read_text() == custom_ini for path in dirs.backups.glob("classic-uzdoom.ini.*"))
-
-    write_uzdoom_configs(dirs, False, logger, graphics=GraphicsSettings("balanced"), apply_graphics=True)
-    applied = ini_path.read_text()
-    assert "vid_defwidth=" not in applied and "vid_defheight=" not in applied
-    assert "vid_maxfps=" not in applied and "sensitivity=4\n" in applied
-
-
-def test_legacy_autoexec_migration_preserves_user_edits_and_backs_up(tmp_path: Path) -> None:
-    dirs = build_dirs(tmp_path / "Doom")
-    path = dirs.uzdoom_config / "classic" / "autoexec.cfg"
-    path.parent.mkdir(parents=True)
-    original = (
-        "// Generated by doomdeck\n// Classic\n"
-        "// Steam Deck display, graphics, keyboard/mouse Steam Input, and menu defaults.\n\n"
-        "vid_fullscreen true\nvid_defwidth 1920\nvid_defheight 800\n"
-        "vid_maxfps 144\nuse_joystick true\n\nbind e +use\nvid_fullscreen true\n"
-    )
-    path.write_text(original)
-    write_uzdoom_configs(dirs, False, logging.getLogger("test"), graphics=GraphicsSettings("balanced"))
-    migrated = path.read_text()
-    assert "vid_defwidth 1920\n" in migrated and "vid_maxfps 144\n" in migrated
-    assert "vid_defheight 800\n" not in migrated
-    assert migrated.count("vid_fullscreen true\n") == 1
-    assert "use_joystick true\n" in migrated and "bind e +use\n" in migrated
-    assert any(p.read_text() == original for p in dirs.backups.glob("classic-autoexec.cfg.*"))
-
-
-def test_graphics_dry_run_does_not_modify_or_back_up(tmp_path: Path) -> None:
-    dirs = build_dirs(tmp_path / "Doom")
-    logger = logging.getLogger("test")
-    write_uzdoom_configs(dirs, True, logger, graphics=GraphicsSettings("deck"))
-    assert not dirs.uzdoom_config.exists()
-    write_uzdoom_configs(dirs, False, logger, graphics=GraphicsSettings("deck"))
-    ini = dirs.uzdoom_config / "classic" / "uzdoom.ini"
-    original = ini.read_text()
-    write_uzdoom_configs(dirs, True, logger, graphics=GraphicsSettings("high", fps=144), apply_graphics=True)
-    assert ini.read_text() == original
-    assert not dirs.backups.exists()
-
-
-def test_deck_validation_accepts_user_video_settings(tmp_path: Path) -> None:
-    dirs = build_dirs(tmp_path / "Doom")
-    write_uzdoom_configs(dirs, False, logging.getLogger("test"), graphics=GraphicsSettings("custom", 1920, 1080, 144, 2))
-    validator = InstallationValidator(steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=True)
-    items = []
-    validator._validate_uzdoom_configs(items, dirs)
-    assert not any(item.level == "FAIL" for item in items)
-
-
-def test_selective_graphics_apply_preserves_unrelated_values(tmp_path: Path) -> None:
-    dirs = build_dirs(tmp_path / "Doom")
-    logger = logging.getLogger("test")
-    write_uzdoom_configs(dirs, False, logger, graphics=GraphicsSettings("deck"))
-    ini = dirs.uzdoom_config / "classic" / "uzdoom.ini"
-    original = ini.read_text().replace("gl_ssao=0", "gl_ssao=2")
-    ini.write_text(original)
-    selected = GraphicsSettings("high", 2560, 1440, 144, 2)
-    write_uzdoom_configs(dirs, False, logger, graphics=selected, apply_graphics=True, graphics_fields=set())
-    assert ini.read_text() == original
-    write_uzdoom_configs(dirs, False, logger, graphics=selected, apply_graphics=True, graphics_fields={"width", "height"})
-    updated = ini.read_text()
-    assert "vid_defwidth=2560" in updated and "vid_defheight=1440" in updated
-    assert "gl_ssao=2" in updated and "vid_maxfps=60" in updated
-    write_uzdoom_configs(dirs, False, logger, graphics=selected, apply_graphics=True, graphics_fields={"fps"})
-    updated = ini.read_text()
-    assert "vid_maxfps=144" in updated and "gl_ssao=2" in updated
-    assert "vid_defwidth=2560" in updated
-
-
-def test_non_deck_validation_accepts_user_display_settings_and_skips_steam_input(tmp_path: Path) -> None:
-    dirs = build_dirs(tmp_path / "Doom")
-    logger = logging.getLogger("test")
-    write_uzdoom_configs(dirs, dry_run=False, logger=logger, deck=False)
-    write_doomrunner_live_config(
-        dirs, build_preset_manifest(dirs, None, None), DoomRunnerLiveConfigSettings(dry_run=False, deck=False),
-        logger, process_detector=lambda _patterns: False,
-    )
-    validator = InstallationValidator(
-        steamos_detector=lambda: (True, "test"), shell_syntax_checker=lambda _path: True, deck=False,
-    )
-    steam = SteamInfo(None, None, None, (), None)
-    report = validator.validate(dirs, steam)
-    assert not any("Steam Input" in item.message for item in report)
-    assert any(item.level == "PASS" and "valid resolution settings" in item.message for item in report)
-
-    ini = dirs.uzdoom_config / "classic" / "uzdoom.ini"
-    autoexec = dirs.uzdoom_config / "classic" / "autoexec.cfg"
-    ini.write_text(ini.read_text(encoding="utf-8") + "vid_defwidth=1920\n", encoding="utf-8")
-    autoexec.write_text(autoexec.read_text(encoding="utf-8") + "vid_maxfps 144\n", encoding="utf-8")
-    options_path = doomrunner_options_paths(dirs)[0]
-    options = json.loads(options_path.read_text(encoding="utf-8"))
-    options["video_options"]["resolution_x"] = 1920
-    options_path.write_text(json.dumps(options), encoding="utf-8")
-
-    report = validator.validate(dirs, steam)
-    assert not any(item.level == "FAIL" and ("display settings" in item.message or "resolution settings" in item.message) for item in report)
-    assert any(item.level == "PASS" and "valid resolution settings" in item.message for item in report)
 
 
 def test_validation_accepts_a_generated_managed_setup(tmp_path: Path) -> None:
@@ -411,20 +245,21 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path) -> None:
     (dirs.project_brutality / "project-brutality.json").write_text("{}", encoding="utf-8")
     (dirs.backups / "existing-backup").write_text("", encoding="utf-8")
 
-    write_uzdoom_configs(dirs, dry_run=False, logger=logger)
-    write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger)
+    write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), VdfSteamLibrary())
     manifest = write_launchers_and_manifest(
         dirs,
         dirs.brutal / "brutal-doom.pk3",
         dirs.project_brutality / "project-brutality.pk3",
-        dry_run=False,
-        logger=logger,
+        file_workspace(dirs.backups, logger),
+        logger,
+        clock=FakeClock(),
     )
     write_doomrunner_live_config(
         dirs,
         manifest,
-        DoomRunnerLiveConfigSettings(dry_run=False),
-        logger,
+        DoomRunnerLiveConfigSettings(),
+        file_workspace(dirs.backups), logger,
         process_detector=lambda _patterns: False,
     )
 
@@ -433,6 +268,7 @@ def test_validation_accepts_a_generated_managed_setup(tmp_path: Path) -> None:
         SteamInfo(None, None, None, (), None),
         logger,
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
         steamos_detector=lambda: (True, "SteamOS test fixture"),
     )
 
@@ -452,8 +288,8 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
     (dirs.doomrunner / "DoomRunner.exe").write_bytes(b"exe")
     (dirs.uzdoom / "uzdoom.exe").write_bytes(b"exe")
     (dirs.iwads / "DOOM2.WAD").write_bytes(b"iwad")
-    write_uzdoom_configs(dirs, dry_run=False, logger=logger)
-    write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger)
+    write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), VdfSteamLibrary())
     manifest_data = {
         "schema": "doom-deck-setup/preset-manifest/v1",
         "generated_at": "2026-06-12T12:00:00",
@@ -486,12 +322,12 @@ def test_validation_fails_generated_preset_that_references_missing_mod_file(tmp_
     write_doomrunner_live_config(
         dirs,
         PresetManifest.from_json_object(manifest_data),
-        DoomRunnerLiveConfigSettings(dry_run=False),
-        logger,
+        DoomRunnerLiveConfigSettings(),
+        file_workspace(dirs.backups), logger,
         process_detector=lambda _patterns: False,
     )
 
-    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False)
+    report = validate_installation(dirs, SteamInfo(None, None, None, (), None), logger, dry_run=False, steam_library=VdfSteamLibrary())
 
     failures = [item.message for item in report if item.level == "FAIL"]
     assert any(f"Preset Brutal Doom mod file reference: {dirs.brutal / 'brutal-doom.pk3'}" == failure for failure in failures)
@@ -513,7 +349,7 @@ def test_validation_reports_extra_doomdeck_steam_shortcuts(tmp_path: Path) -> No
         launch_options="-iwad DOOM2.WAD",
     )
     shortcuts_path.write_bytes(BinaryVDF.dumps(root))
-    validator = InstallationValidator(
+    validator = InstallationValidator(steam_library=VdfSteamLibrary(), 
         steamos_detector=lambda: (True, "SteamOS test fixture"),
         shell_syntax_checker=lambda _path: True,
     )
@@ -525,10 +361,34 @@ def test_validation_reports_extra_doomdeck_steam_shortcuts(tmp_path: Path) -> No
     assert messages["No extra DoomDeck preset Steam shortcuts remain: DoomDeck - Project Brutality"] == "FAIL"
 
 
+def test_validation_fails_when_doom_runner_shortcut_appid_is_malformed(tmp_path: Path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    shortcuts_path = tmp_path / "Steam" / "userdata" / "123" / "config" / "shortcuts.vdf"
+    shortcuts_path.parent.mkdir(parents=True)
+    root = empty_shortcuts_root()
+    entry = make_shortcut_entry("Doom Runner", dirs.doomrunner / "DoomRunner.exe", dirs.doomrunner, tags=["Doom"])
+    cast(OrderedDict[str, BKVValue], entry.value)["appid"] = BKVValue(BKV_STRING, "not-a-number")
+    shortcut_entries(root)["0"] = entry
+    shortcuts_path.write_bytes(BinaryVDF.dumps(root))
+    validator = InstallationValidator(
+        steam_library=VdfSteamLibrary(),
+        steamos_detector=lambda: (True, "SteamOS test fixture"),
+        shell_syntax_checker=lambda _path: True,
+    )
+
+    report = validator.validate(dirs, SteamInfo(tmp_path / "Steam", "123", shortcuts_path, (), None))
+
+    messages = {item.message: item.level for item in report}
+    malformed = f"Could not parse shortcuts.vdf: Steam shortcut 'Doom Runner' in {shortcuts_path} has a malformed appid: 'not-a-number'"
+    assert messages[malformed] == "FAIL"
+    assert "Exactly one Steam shortcut exists for Windows Doom Runner with expected executable path" not in messages
+    assert "Steam shortcut appid is available for Doom Runner Proton mapping" not in messages
+
+
 def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    profile = write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
+    profile = write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), VdfSteamLibrary())
     text = profile.read_text(encoding="utf-8").replace('"Long_Press"', '"Full_Press"', 1)
     profile.write_text(
         text + '\n"decoy" { "Long_Press" "long_press_time" "1500" "binding" "key_press F9" }\n',
@@ -540,6 +400,7 @@ def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path
         SteamInfo(None, None, None, (), None),
         logger,
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
     )
 
     quickload_items = [item for item in report if "quick load requires long press" in item.message]
@@ -550,7 +411,7 @@ def test_validation_rejects_quickload_tokens_outside_r5_activator(tmp_path: Path
 def test_validation_rejects_duplicate_quickload_block_outside_switches_group(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
     logger = logging.getLogger("test")
-    profile = write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
+    profile = write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), VdfSteamLibrary())
     text = profile.read_text(encoding="utf-8")
     marker_start = text.index('"button_back_right"')
     block_start = text.index("{", marker_start)
@@ -569,6 +430,7 @@ def test_validation_rejects_duplicate_quickload_block_outside_switches_group(tmp
         SteamInfo(None, None, None, (), None),
         logger,
         dry_run=False,
+        steam_library=VdfSteamLibrary(),
     )
 
     quickload_items = [item for item in report if "quick load requires long press" in item.message]

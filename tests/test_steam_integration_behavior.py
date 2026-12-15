@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from fakes import FakeClock, file_workspace
 
 from doomdeck.application.doomrunner import (
     DoomRunnerLiveConfigSettings,
@@ -29,12 +30,10 @@ from doomdeck.application.uzdoom import write_uzdoom_configs
 from doomdeck.domain.models import DoomDeckError, SteamInfo
 from doomdeck.domain.paths import all_managed_dirs, build_dirs
 from doomdeck.domain.proton import proton_linux_path
+from doomdeck.domain.steam import compat_mapping_key
 from doomdeck.infrastructure.binary_vdf import BKV_OBJECT, BinaryVDF
-from doomdeck.infrastructure.steam_compat import (
-    TextVDFObject,
-    compat_mapping_key,
-    load_text_vdf,
-)
+from doomdeck.infrastructure.steam_compat import TextVDFObject, load_text_vdf
+from doomdeck.infrastructure.steam_library import VdfSteamLibrary
 from doomdeck.infrastructure.steam_shortcuts import (
     empty_shortcuts_root,
     get_bkv_str,
@@ -55,8 +54,9 @@ def test_steam_shortcut_update_refuses_to_modify_files_when_steam_is_running(tmp
             "Doom Runner",
             dirs.doomrunner / "DoomRunner.exe",
             dirs.doomrunner,
-            dirs,
             SteamShortcutSettings(dry_run=False),
+            file_workspace(dirs.backups, logger),
+            VdfSteamLibrary(),
             logger,
             process_detector=lambda _patterns: True,
         )
@@ -75,8 +75,9 @@ def test_steam_shortcut_update_writes_shortcut_and_proton_mapping(tmp_path: Path
         "Doom Runner",
         dirs.doomrunner / "DoomRunner.exe",
         dirs.doomrunner,
-        dirs,
         SteamShortcutSettings(dry_run=False, allow_steam_running=True, proton_compat_tool="proton_10"),
+        file_workspace(dirs.backups, logger),
+        VdfSteamLibrary(),
         logger,
         process_detector=lambda _patterns: True,
     )
@@ -122,6 +123,8 @@ def test_doomrunner_shortcut_update_removes_extra_doomdeck_shortcuts(tmp_path: P
         shortcuts_path,
         dirs,
         SteamShortcutSettings(dry_run=False, proton_compat_tool="proton_10"),
+        file_workspace(dirs.backups, logger),
+        VdfSteamLibrary(),
         logger,
         process_detector=lambda _patterns: False,
     )
@@ -156,20 +159,20 @@ def test_simulated_post_run_flow_writes_single_shortcut_and_launchable_doomrunne
     brutal.write_bytes(b"brutal")
     project_brutality.write_bytes(b"project-brutality")
 
-    write_uzdoom_configs(dirs, dry_run=False, logger=logger)
-    write_managed_steam_input_profile(dirs, dry_run=False, logger=logger)
-    manifest = write_launchers_and_manifest(dirs, brutal, project_brutality, dry_run=False, logger=logger)
+    write_uzdoom_configs(dirs, file_workspace(dirs.backups, logger), logger)
+    write_managed_steam_input_profile(dirs, file_workspace(dirs.backups, logger), VdfSteamLibrary())
+    manifest = write_launchers_and_manifest(dirs, brutal, project_brutality, file_workspace(dirs.backups, logger), logger, clock=FakeClock())
     settings = SteamShortcutSettings(dry_run=False, proton_compat_tool="proton_10")
-    first_appid = add_or_update_doomrunner_shortcut(shortcuts_path, dirs, settings, logger, process_detector=lambda _patterns: False)
-    second_appid = add_or_update_doomrunner_shortcut(shortcuts_path, dirs, settings, logger, process_detector=lambda _patterns: False)
+    first_appid = add_or_update_doomrunner_shortcut(shortcuts_path, dirs, settings, file_workspace(dirs.backups, logger), VdfSteamLibrary(), logger, process_detector=lambda _patterns: False)
+    second_appid = add_or_update_doomrunner_shortcut(shortcuts_path, dirs, settings, file_workspace(dirs.backups, logger), VdfSteamLibrary(), logger, process_detector=lambda _patterns: False)
     proton_options = doomrunner_proton_options_path(steam, second_appid)
     assert proton_options is not None
-    deploy_steam_input_profile(dirs, steam, second_appid, dry_run=False, logger=logger)
+    deploy_steam_input_profile(steam, second_appid, file_workspace(dirs.backups, logger), VdfSteamLibrary(), logger)
     write_doomrunner_live_config(
         dirs,
         manifest,
-        DoomRunnerLiveConfigSettings(dry_run=False, extra_options_paths=(proton_options,)),
-        logger,
+        DoomRunnerLiveConfigSettings(extra_options_paths=(proton_options,)),
+        file_workspace(dirs.backups), logger,
         process_detector=lambda _patterns: False,
     )
 

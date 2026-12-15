@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import cast
 
 from doomdeck.application.doomrunner import doomrunner_options_paths
+from doomdeck.application.ports import Workspace
 from doomdeck.domain.graphics import GraphicsSettings
 from doomdeck.domain.models import Dirs
 from doomdeck.domain.mods import PROJECT_BRUTALITY_MOD
 from doomdeck.domain.presets import PresetManifest
 from doomdeck.domain.proton import proton_windows_path
-from doomdeck.infrastructure.files import atomic_write_text
 
 
 def render_content_group_guide(manifest: PresetManifest) -> str:
@@ -54,7 +54,7 @@ def write_docs(
     manifest: PresetManifest,
     brutal_path: Path | None,
     project_brutality_path: Path | None,
-    dry_run: bool,
+    workspace: Workspace,
     logger: logging.Logger,
     *,
     appid: str,
@@ -261,8 +261,8 @@ Source repository:
 
 `https://github.com/{project_brutality_repo}`
 """
-    atomic_write_text(dirs.docs / "DIRECTORY_LAYOUT.md", layout, dry_run, logger)
-    atomic_write_text(dirs.docs / "STEAM_INPUT_PROFILES.md", steam_input, dry_run, logger)
-    atomic_write_text(dirs.docs / "DOOM_RUNNER_SETUP.md", doomrunner_guide, dry_run, logger)
-    atomic_write_text(dirs.brutal / "README.md", brutal, dry_run, logger)
-    atomic_write_text(dirs.project_brutality / "README.md", project_brutality, dry_run, logger)
+    workspace.write_text(dirs.docs / "DIRECTORY_LAYOUT.md", layout)
+    workspace.write_text(dirs.docs / "STEAM_INPUT_PROFILES.md", steam_input)
+    workspace.write_text(dirs.docs / "DOOM_RUNNER_SETUP.md", doomrunner_guide)
+    workspace.write_text(dirs.brutal / "README.md", brutal)
+    workspace.write_text(dirs.project_brutality / "README.md", project_brutality)

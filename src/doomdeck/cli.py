@@ -46,7 +46,7 @@ from doomdeck.application.maintenance import (
     plan_clean,
     plan_restore,
 )
-from doomdeck.application.mod_resolution import ModRequest
+from doomdeck.application.mod_resolution import ModRequest, UpstreamSources
 from doomdeck.application.self_update import (
     DEFAULT_SELF_UPDATE_REF,
     DEFAULT_SELF_UPDATE_REPO_URL,
@@ -66,8 +66,14 @@ from doomdeck.application.validation import (
 )
 from doomdeck.domain.models import Dirs, DoomDeckError, ValidationItem
 from doomdeck.domain.paths import build_dirs, expand_path
+from doomdeck.domain.timestamps import unique_stamp
+from doomdeck.infrastructure.clock import SystemClock
 from doomdeck.infrastructure.device import detect_device
-from doomdeck.infrastructure.files import unique_stamp
+from doomdeck.infrastructure.downloads import HttpDownloader
+from doomdeck.infrastructure.files import DryRunWorkspace, FileWorkspace
+from doomdeck.infrastructure.github_releases import GitHubReleaseSource
+from doomdeck.infrastructure.moddb import ModDBPageSource
+from doomdeck.infrastructure.steam_library import VdfSteamLibrary
 
 DEFAULT_ROOT = Path.home() / "Games" / "Doom"
 SCRIPT_VERSION = "2026.05.31"
@@ -87,7 +93,7 @@ def configure_logging(dirs: Dirs, verbose: bool, dry_run: bool) -> logging.Logge
 
     if not dry_run:
         dirs.logs.mkdir(parents=True, exist_ok=True)
-        logfile = dirs.logs / f"doom-deck-setup-{unique_stamp()}.log"
+        logfile = dirs.logs / f"doom-deck-setup-{unique_stamp(SystemClock().now())}.log"
         file_handler = logging.FileHandler(logfile, encoding="utf-8")
         file_handler.setLevel(logging.DEBUG)
         file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
@@ -108,6 +114,19 @@ def configure_console_logging(verbose: bool) -> logging.Logger:
     console.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
     logger.addHandler(console)
     return logger
+
+
+def build_workspace(dirs: Dirs, logger: logging.Logger, dry_run: bool, clock: SystemClock) -> FileWorkspace:
+    workspace_type = DryRunWorkspace if dry_run else FileWorkspace
+    return workspace_type(dirs.backups, logger, clock.now)
+
+
+def build_upstream_sources(logger: logging.Logger, dry_run: bool) -> UpstreamSources:
+    return UpstreamSources(
+        downloader=HttpDownloader(logger, GITHUB_USER_AGENT, dry_run=dry_run),
+        releases=GitHubReleaseSource(logger, GITHUB_USER_AGENT),
+        moddb=ModDBPageSource(logger, GITHUB_USER_AGENT),
+    )
 
 
 def print_plan(title: str, actions: Iterable[str]) -> None:
@@ -208,7 +227,17 @@ def install(args: argparse.Namespace) -> int:
     environment = InstallEnvironment(dirs, steam, device, graphics, apply_graphics, steamos_ok, steamos_msg)
     print_plan("Planned install actions", planned_install_actions(request, environment))
 
-    report = run_install(request, environment, logger, user_agent=GITHUB_USER_AGENT, steamos_detector=detect_steamos)
+    clock = SystemClock()
+    report = run_install(
+        request,
+        environment,
+        logger,
+        sources=build_upstream_sources(logger, args.dry_run),
+        steamos_detector=detect_steamos,
+        workspace=build_workspace(dirs, logger, args.dry_run, clock),
+        clock=clock,
+        steam_library=VdfSteamLibrary(),
+    )
     print_validation_report(report)
     return 1 if validation_has_failures(report) else 0
 
@@ -226,10 +255,11 @@ def install_wads(args: argparse.Namespace) -> int:
     run_install_wads(
         dirs,
         args.moddb_wad_urls,
+        build_workspace(dirs, logger, args.dry_run, SystemClock()),
         logger,
+        sources=build_upstream_sources(logger, args.dry_run),
         dry_run=args.dry_run,
         force_download=args.force_download,
-        user_agent=GITHUB_USER_AGENT,
     )
     return 0
 
@@ -238,7 +268,14 @@ def validate(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
     logger = configure_logging(dirs, args.verbose, args.dry_run)
     steam = discover_steam(SteamDiscoverySettings(args.steam_root, args.steam_user_id), logger)
-    report = validate_installation(dirs, steam, logger, dry_run=args.dry_run, steamos_detector=detect_steamos)
+    report = validate_installation(
+        dirs,
+        steam,
+        logger,
+        dry_run=args.dry_run,
+        steam_library=VdfSteamLibrary(),
+        steamos_detector=detect_steamos,
+    )
     print_validation_report(report)
     return 1 if validation_has_failures(report) else 0
 
@@ -246,7 +283,7 @@ def validate(args: argparse.Namespace) -> int:
 def create_backup_archive(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
     logger = configure_logging(dirs, args.verbose, args.dry_run)
-    plan = plan_backup(dirs)
+    plan = plan_backup(dirs, SystemClock())
     print_plan("Planned backup actions", plan.render_actions())
     if args.dry_run:
         return 0
@@ -257,7 +294,7 @@ def create_backup_archive(args: argparse.Namespace) -> int:
 def clean(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
     logger = configure_logging(dirs, args.verbose, args.dry_run)
-    plan = plan_clean(dirs, args.yes_delete, logger)
+    plan = plan_clean(dirs, args.yes_delete, logger, SystemClock())
     if plan is None:
         return 0
     print_plan("Planned clean actions", plan.render_actions())
@@ -270,7 +307,7 @@ def clean(args: argparse.Namespace) -> int:
 def restore(args: argparse.Namespace) -> int:
     dirs = build_dirs(expand_path(args.root))
     logger = configure_logging(dirs, args.verbose, args.dry_run)
-    plan = plan_restore(dirs, expand_path(args.backup_archive))
+    plan = plan_restore(dirs, expand_path(args.backup_archive), SystemClock())
     print_plan("Planned restore actions", plan.render_actions())
     if args.dry_run:
         return 0
@@ -286,7 +323,7 @@ def self_update(args: argparse.Namespace) -> int:
         archive_url=args.archive_url,
         install_dir=args.install_dir,
     )
-    plan = resolve_self_update_plan(request, module_file=Path(__file__), user_agent=GITHUB_USER_AGENT)
+    plan = resolve_self_update_plan(request, module_file=Path(__file__), releases=GitHubReleaseSource(logger, GITHUB_USER_AGENT))
 
     if args.check:
         print_plan(
@@ -304,7 +341,12 @@ def self_update(args: argparse.Namespace) -> int:
     if args.dry_run:
         return 0
 
-    apply_self_update(plan, logger, explicit_archive_url=args.archive_url, user_agent=GITHUB_USER_AGENT)
+    apply_self_update(
+        plan,
+        logger,
+        explicit_archive_url=args.archive_url,
+        downloader=HttpDownloader(logger, GITHUB_USER_AGENT),
+    )
     logger.info("Updated DoomDeck source install at %s", plan.install_dir)
     return 0
 

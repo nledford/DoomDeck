@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import datetime
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from fakes import FakeClock
 
 from doomdeck.application.presets import build_preset_manifest
-from doomdeck.domain.downloads import DownloadPolicy, DownloadVerification
+from doomdeck.domain.downloads import (
+    DownloadPolicy,
+    DownloadVerification,
+    safe_download_name,
+)
 from doomdeck.domain.models import DoomDeckError
 from doomdeck.domain.mods import (
     BRUTAL_DOOM_MOD,
@@ -15,6 +21,28 @@ from doomdeck.domain.mods import (
     ModSource,
 )
 from doomdeck.domain.paths import build_dirs
+from doomdeck.domain.timestamps import second_stamp, unique_stamp
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://example.invalid/files/BOX/", "BOX"),
+        ("https://example.invalid/get/Mod.PK3?token=abc", "Mod.PK3"),
+        ("my mod (v2).zip", "my-mod-v2-.zip"),
+        ("-Xmod.wadX.", "Xmod.wadX"),
+        ("https://example.invalid/???", "fallback.zip"),
+    ],
+)
+def test_safe_download_name_keeps_the_last_path_segment_as_a_plain_file_name(url: str, expected: str) -> None:
+    assert safe_download_name(url, "fallback.zip") == expected
+
+
+def test_backup_stamps_sort_by_time_and_keep_microseconds() -> None:
+    moment = datetime.datetime(2026, 1, 2, 3, 4, 5, 678)
+
+    assert second_stamp(moment) == "20260102-030405"
+    assert unique_stamp(moment) == "20260102-030405-000678"
 
 
 def test_managed_mods_define_canonical_aliases_and_metadata_paths(tmp_path) -> None:
@@ -36,6 +64,7 @@ def test_installed_mod_metadata_keeps_source_provenance_explicit(tmp_path) -> No
         installed_sha256="installed-sha",
         payload_member="BrutalDoom.pk3",
         source={"source_type": "moddb", "source_page_url": "https://www.moddb.com/mods/brutal-doom"},
+        generated_at="2026-06-12T12:00:00",
     ).as_json_object()
 
     assert metadata["name"] == "Brutal Doom"
@@ -44,7 +73,7 @@ def test_installed_mod_metadata_keeps_source_provenance_explicit(tmp_path) -> No
     assert metadata["installed_sha256"] == "installed-sha"
     assert metadata["payload_member"] == "BrutalDoom.pk3"
     assert metadata["source_type"] == "moddb"
-    assert "generated_at" in metadata
+    assert metadata["generated_at"] == "2026-06-12T12:00:00"
 
 
 def test_download_policy_uses_https_and_host_allowlists() -> None:
@@ -76,7 +105,7 @@ def test_preset_manifest_uses_managed_mod_identities(tmp_path) -> None:
     (dirs.brutal / "brutal-doom.pk3").write_bytes(b"brutal")
     (dirs.project_brutality / "project-brutality.pk3").write_bytes(b"project-brutality")
 
-    manifest = build_preset_manifest(dirs, None, None)
+    manifest = build_preset_manifest(dirs, None, None, FakeClock())
 
     presets = {preset.name: preset for preset in manifest.presets}
     assert presets["Brutal Doom"].files == (dirs.brutal / "brutal-doom.pk3",)
