@@ -94,6 +94,15 @@ just analysis
 
 `just coverage` measures branch coverage as well as line coverage. Before opening a pull request, run `just diff-coverage` to see coverage of the lines your branch changes against `origin/master` (use `just diff-coverage <ref>` for another base). On pull requests, the `Diff coverage` job writes the same report to the job summary; it is not part of the required `CI passed` check. Neither command enforces a threshold. Use uncovered changed lines and branches to find test cases you missed.
 
+Golden files in `tests/golden/` hold the exact bytes of generated files that another program reads: the Steam Input layout and `shortcuts.vdf` (Steam), Doom Runner's `options.json`, `preset-manifest.json`, `content-groups.json`, and one UZDoom config, autoexec, and preset launcher. `tests/test_golden_files.py` generates them from a fixed synthetic managed folder with a fixed clock and writes `/DOOMDECK_ROOT` in place of the temporary managed folder path. On a mismatch the test prints a unified diff; for `shortcuts.vdf` the diff is of the parsed entries. When a change to the output is intended, rewrite the files and review the diff:
+
+```bash
+uv run pytest tests/test_golden_files.py --update-goldens
+git diff tests/golden/
+```
+
+A pull request that changes a golden file must say why the output changed (see "Checks and evidence" in [AGENTS.md](AGENTS.md)). Do not put machine-specific paths, real timestamps (use `FakeClock` from `tests/fakes.py`), or real user data in golden files. Saved ModDB pages and GitHub release JSON for the parser tests live in `tests/fixtures/`; when an upstream page changes shape, update the fixture so the parser change shows up as a diff.
+
 Property-based tests use [Hypothesis](https://hypothesis.readthedocs.io/) and live in `tests/test_*_properties.py`. Use them for invariants over broad input spaces, such as parser round-trips, path mappings, and archive path safety; use parametrized examples for finite cases. `tests/conftest.py` loads a derandomized `ci` profile, so every run checks the same examples. Set `HYPOTHESIS_PROFILE=explore` for a longer randomized search, and turn any failure it finds into an explicit regression example.
 
 Mutation testing with [mutmut](https://github.com/boxed/mutmut) covers the domain rules in `src/doomdeck/domain/`. A full run takes a few minutes, so it is not part of `just check` or the required CI check. Run it and compare the survivors with the known equivalents with:
