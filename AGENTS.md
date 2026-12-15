@@ -33,22 +33,23 @@ Keyed by what you see.
 
 ## Where code goes
 
+[docs/architecture.md](docs/architecture.md) owns the layer rules, the ports with their adapters and test doubles, and the import-linter contracts. Read it before adding a module, a port, or a test double.
+
+Before changing an area that an architecture decision record in [docs/adr/](docs/adr/README.md) covers, read that ADR, and do not reverse its decision without a new ADR. When a change makes a new design decision, add an ADR in the same pull request; the README there says when one is needed and gives the template.
+
+At a glance:
+
 | Location | Responsibility |
 | --- | --- |
-| `src/doomdeck/domain/` | Rules only, no I/O: models, paths, WAD names, presets, download trust policy, Steam identifiers, timestamp formats, and the value types that ports return. |
-| `src/doomdeck/application/` | Use cases and the `typing.Protocol` ports they call. All ports live in `application/ports.py`: `Clock`, `Workspace`, `SteamLibrary`, `Downloader`, `ReleaseSource`, and `ModDBSource`. |
-| `src/doomdeck/infrastructure/` | The only place for VDF formats, GitHub, ModDB, downloads, archives, processes, hardware probes, and filesystem writes. Adapters satisfy ports structurally and never import `application`. |
-| `src/doomdeck/cli.py` | The only place for `argparse` and for wiring adapters together: parse arguments into typed requests, build adapters, pass them to use cases, and print results. Application code never receives `argparse.Namespace`. |
+| `src/doomdeck/domain/` | Rules with no I/O. |
+| `src/doomdeck/application/` | Use cases and the ports in `application/ports.py`. |
+| `src/doomdeck/infrastructure/` | File formats, websites, protocols, and operating system details; adapters for the ports. |
+| `src/doomdeck/cli.py` | Argument parsing and adapter wiring (the composition root). |
 | `features/`, `tests/bdd/` | Given/When/Then user workflows and their step definitions. |
-| `tests/` | Behavior-focused pytest tests and focused boundary tests. |
+| `tests/` | Behavior-focused pytest tests; port test doubles in `tests/fakes.py`. |
 | `install.sh` | Standalone source installer; preserve its shell portability and isolated runtime setup. |
 
-Decide the layer by what the code knows about. A rule that needs no I/O goes in `domain/`. Code that decides what to do, in what order, and with which messages goes in `application/`; it writes files, reads the time, and reaches Steam files, GitHub, ModDB, and downloads through ports. Code that knows a file format, a website, a protocol, or an operating system detail goes in `infrastructure/`. `just architecture-check` enforces these boundaries with import-linter; move code instead of adding an ignore.
-
-- Write files through the `Workspace` port. `FileWorkspace` writes and `DryRunWorkspace` logs the same messages without writing, so use cases do not branch on `--dry-run` to write or skip a file. Keep a `dry_run` flag in application code only for a decision that is not a write, and say why next to it.
-- Take the current time from the `Clock` port instead of calling `datetime.now()`.
-- Test doubles replace ports only. Put them in `tests/fakes.py`, pass them to the use case, and do not patch application module attributes.
-- A new port gets a contract test in `tests/test_port_contracts.py` that runs the same assertions against its fake and its real adapter. Network adapters use offline doubles in that test; they never reach the network.
+Decide the layer by what the code knows about. `just architecture-check` enforces the boundaries; move code instead of adding an ignore.
 
 ## Checks and evidence
 
