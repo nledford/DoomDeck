@@ -205,6 +205,8 @@ If detection fails, pass `--steam-root` or `--steam-user-id`.
 
 If Steam is running, DoomDeck normally refuses to edit Steam shortcut and compatibility files because Steam may overwrite changes. Close Steam first, use `--shutdown-steam`, or use `--skip-steam-shortcut`.
 
+If Doom Runner is running, `install` stops before changing anything whenever it would download Doom Runner or rewrite Doom Runner's `options.json` copies, because Doom Runner rewrites `options.json` on exit. Close Doom Runner first. An install with both `--skip-downloads` and `--skip-doomrunner-live-config` (and no `--doomrunner-asset-url`) can run while Doom Runner is open.
+
 After adding or updating the Steam shortcut, restart Steam before expecting `Doom Runner` to appear in Gaming Mode.
 
 Windows Doom Runner stores its data beside `DoomRunner.exe` when that directory is writable. DoomDeck installs Doom Runner into your user-managed Doom folder, so it writes the primary generated Doom Runner configuration to:

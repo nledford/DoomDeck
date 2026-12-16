@@ -57,6 +57,7 @@ def new_doomrunner_release_is_available(bdd_context: dict[str, Any]) -> None:
 @when("the user runs DoomDeck install again while Doom Runner is open")
 def user_runs_install_while_doomrunner_is_open(bdd_context: dict[str, Any]) -> None:
     bdd_context["doomrunner_files_before"] = file_snapshot(_dirs(bdd_context).doomrunner)
+    bdd_context["monkeypatch"].setattr(cli, "detect_steamos", lambda: (True, "SteamOS test fixture"))
     bdd_context["monkeypatch"].setattr(cli, "is_process_running", lambda programs: "DoomRunner.exe" in programs)
     run_cli(bdd_context, *install_argv(bdd_context))
 
