@@ -199,3 +199,67 @@ doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_21
 doomdeck.application.steam_input.x__write_doomdeck_profile_if_safe__mutmut_24
 doomdeck.application.steam_input.x__register_autosave_profile__mutmut_7
 doomdeck.application.steam_input.x__register_autosave_profile__mutmut_10
+
+# A missing section or item list and an empty one both skip the loop: the section check
+# continues on any value that is not a non-empty list, and the header is already written.
+doomdeck.application.docs.x_render_content_group_guide__mutmut_28
+doomdeck.application.docs.x_render_content_group_guide__mutmut_30
+doomdeck.application.docs.x_render_content_group_guide__mutmut_65
+doomdeck.application.docs.x_render_content_group_guide__mutmut_67
+
+# wrote_any starts falsy either way; it is only read as a condition.
+doomdeck.application.docs.x_render_content_group_guide__mutmut_24
+
+# typing.cast returns its value unchanged at run time, whatever type it names.
+doomdeck.application.docs.x_render_content_group_guide__mutmut_42
+doomdeck.application.docs.x_render_content_group_guide__mutmut_75
+
+# The pattern is compiled with re.IGNORECASE, so upper-casing its letters matches the same names.
+doomdeck.application.graphics.x_recommend_graphics__mutmut_29
+
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
+doomdeck.application.graphics.x_load_graphics_state__mutmut_7
+
+# The default for a missing metadata key or path name only reaches _match_rules, which drops falsy values;
+# None and "" are both dropped, and "XXXX" (normalized "xxxx") contains no group term.
+doomdeck.application.content_groups.x_infer_group_id__mutmut_8
+doomdeck.application.content_groups.x_infer_group_id__mutmut_10
+doomdeck.application.content_groups.x_infer_group_id__mutmut_13
+doomdeck.application.content_groups.x_infer_group_id__mutmut_15
+doomdeck.application.content_groups.x_infer_group_id__mutmut_17
+doomdeck.application.content_groups.x_infer_group_id__mutmut_20
+doomdeck.application.content_groups.x_infer_group_id__mutmut_22
+doomdeck.application.content_groups.x_infer_group_id__mutmut_24
+doomdeck.application.content_groups.x_infer_group_id__mutmut_27
+doomdeck.application.content_groups.x_infer_group_id__mutmut_29
+doomdeck.application.content_groups.x_infer_group_id__mutmut_31
+doomdeck.application.content_groups.x_infer_group_id__mutmut_34
+doomdeck.application.content_groups.x_infer_group_id__mutmut_51
+
+# The inner substitution already turns every run of non-alphanumerics, whitespace included,
+# into one space, so the outer whitespace collapse never changes the text, whatever its pattern.
+doomdeck.application.content_groups.x__normalize_text__mutmut_7
+
+# The slug is lower-case, so stripping the characters "X" and "-" strips only "-".
+doomdeck.application.content_groups.x__slug_id__mutmut_12
+
+# _stable_path_id only gets paths found under dirs.pwads or dirs.mods, which build_dirs puts
+# under the managed root, so relative_to(root) never raises and the fallback never runs.
+doomdeck.application.content_groups.x__stable_path_id__mutmut_3
+
+# The last sort key is compared only when the casefolded paths tie, so both items have a path
+# (left unchanged) or neither has one (both get the same fallback text).
+doomdeck.application.content_groups.x__item_sort_key__mutmut_6
+
+# build_content_groups re-sorts each group with _item_sort_key, and the final sort's
+# case-sensitive path tie-break orders every pair the pre-sort could, so the order _file_items
+# yields its items in never reaches the output.
+doomdeck.application.content_groups.x__file_items__mutmut_4
+doomdeck.application.content_groups.x__file_items__mutmut_6
+
+# _file_items builds every item with the default selectable=True, so copying it and
+# omitting it agree.
+doomdeck.application.content_groups.x__mod_items__mutmut_30
+
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
+doomdeck.application.content_groups.x__read_overrides_file__mutmut_5

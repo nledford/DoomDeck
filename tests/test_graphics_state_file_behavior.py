@@ -139,3 +139,14 @@ def test_malformed_graphics_settings_are_described_plainly(tmp_path: Path, setti
         load_graphics_state(path)
 
     assert str(error.value) == f"Invalid graphics settings: {path}: settings: {problem}"
+
+
+@pytest.mark.usefixtures("ascii_locale")
+def test_saved_graphics_state_is_read_as_utf8_under_any_locale(tmp_path: Path) -> None:
+    path = tmp_path / "graphics.json"
+    path.write_text(json.dumps({**_graphics_document(), "reason": "Écran détecté"}, ensure_ascii=False), encoding="utf-8")
+
+    state = load_graphics_state(path)
+
+    assert state is not None
+    assert state.reason == "Écran détecté"
