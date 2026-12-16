@@ -6,6 +6,21 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.5.4 (2026-12-16)
+
+### Bug Fixes
+
+- Restore a dangling-symlink install after a failed self-update swap
+  ([#99](https://github.com/nledford/DoomDeck/pull/99),
+  [`f5cbc57`](https://github.com/nledford/DoomDeck/commit/f5cbc57f816e2469f484222ded2a3a141af1adea))
+
+### Testing
+
+- Restore a dangling-symlink install when the self-update swap fails
+  ([#99](https://github.com/nledford/DoomDeck/pull/99),
+  [`f5cbc57`](https://github.com/nledford/DoomDeck/commit/f5cbc57f816e2469f484222ded2a3a141af1adea))
+
+
 ## v1.5.3 (2026-12-16)
 
 ### Bug Fixes
