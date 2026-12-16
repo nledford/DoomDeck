@@ -227,6 +227,16 @@ def test_every_local_action_is_a_composite_whose_commands_name_a_shell(name: str
     assert [step["name"] for step in runs["steps"] if "run" in step and "shell" not in step] == []
 
 
+def test_pull_request_mutation_runs_whenever_the_mutation_source_tree_changes() -> None:
+    # `just mutation-diff` selects the in-scope modules itself, so the filter names whole trees,
+    # and a module added to [tool.mutmut] only_mutate needs no workflow change.
+    paths = workflow("mutation-pr.yml")["on"]["pull_request"]["paths"]
+    sources = pyproject()["tool"]["mutmut"]["source_paths"]
+
+    assert [source for source in sources if f"{source.rstrip('/')}/**" not in paths] == []
+    assert {"tests/**", "pyproject.toml"} <= set(paths)
+
+
 def test_dependabot_updates_the_actions_every_local_action_pins() -> None:
     with (PROJECT_ROOT / ".github" / "dependabot.yml").open(encoding="utf-8") as file:
         updates = yaml.safe_load(file)["updates"]
