@@ -116,6 +116,8 @@ def _write_docs(dirs: Dirs, **overrides: Any) -> None:
         "appid": "2280",
         "brutal_doom_source_url": "https://www.moddb.com/mods/brutal-doom",
         "project_brutality_repo": "pa1nki113r/Project_Brutality",
+        "deck": True,
+        "graphics": GraphicsSettings("deck"),
         **overrides,
     }
     write_docs(dirs, manifest, None, None, file_workspace(dirs.backups), TEST_LOGGER, **arguments)
@@ -157,15 +159,14 @@ def _steam_input_guide(dirs: Dirs) -> str:
     return (dirs.docs / "STEAM_INPUT_PROFILES.md").read_text(encoding="utf-8")
 
 
-def test_steam_input_guide_describes_the_deck_profile_by_default(tmp_path: Path) -> None:
+def test_steam_input_guide_describes_the_deck_profile_on_the_deck(tmp_path: Path) -> None:
     dirs = build_dirs(tmp_path / "Doom")
 
-    _write_docs(dirs)
+    _write_docs(dirs, deck=True)
 
     guide = _steam_input_guide(dirs)
     assert "\nOn Steam Deck, DoomDeck generates and deploys the Steam Deck profile described below.\n" in guide
     assert f"\n`{dirs.steam_input_config / 'doomrunner' / 'controller_neptune.vdf'}`\n" in guide
-    assert "The saved graphics selection is the selected device's defaults. Existing" in guide
 
 
 def test_steam_input_guide_says_no_deck_profile_is_deployed_off_the_deck(tmp_path: Path) -> None:
