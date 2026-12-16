@@ -290,8 +290,10 @@ def test_install_with_doom_runner_open_stops_before_changing_anything(tmp_path: 
     environment = install_environment(tmp_path)
     downloader = FakeDownloader(DOWNLOADS)
 
-    with pytest.raises(DoomDeckError, match="Doom Runner appears to be running"):
+    with pytest.raises(DoomDeckError) as raised:
         install(install_request(), environment, downloader=downloader, running=("DoomRunner.exe",))
+
+    assert str(raised.value) == "Doom Runner appears to be running. Close it before installing."
 
     assert downloader.calls == []
     assert not environment.dirs.root.exists()
@@ -316,7 +318,25 @@ def test_install_may_run_with_doom_runner_open_when_it_changes_neither_doom_runn
         running=("DoomRunner.exe",),
     )
 
-    assert (environment.dirs.doomrunner / "DoomRunner.exe").read_bytes() == b"installed"
+    assert (environment.dirs.configs / "device.json").exists()
+
+
+def test_dry_run_that_skips_doom_runner_options_may_run_with_doom_runner_open(tmp_path: Path) -> None:
+    environment = install_environment(tmp_path)
+
+    items = install(
+        install_request(
+            dry_run=True,
+            skip_doomrunner_live_config=True,
+            brutal_doom=ModRequest(url=BRUTAL_URL, dry_run=True),
+            project_brutality=ModRequest(url=PROJECT_BRUTALITY_URL, dry_run=True),
+        ),
+        environment,
+        running=("DoomRunner.exe",),
+    )
+
+    assert "Device profile: deck (test evidence)" in [item.message for item in items]
+    assert not environment.dirs.root.exists()
 
 
 @pytest.mark.parametrize(

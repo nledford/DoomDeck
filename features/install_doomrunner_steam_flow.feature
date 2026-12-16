@@ -41,7 +41,7 @@ Feature: Install a playable DoomRunner Steam shortcut
     When the user runs DoomDeck install
     And a new Doom Runner release is available
     And the user runs DoomDeck install again while Doom Runner is open
-    Then DoomDeck stops with the error "Doom Runner appears to be running. Close it before rewriting options.json."
+    Then DoomDeck stops with the error "Doom Runner appears to be running. Close it before installing."
     And the Doom Runner folder is unchanged
 
   Scenario: Desktop installation leaves display and controller defaults to the user
