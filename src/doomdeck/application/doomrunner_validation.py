@@ -76,7 +76,7 @@ def _section_list(options: Mapping[str, Any], section_name: str, list_name: str)
 
 
 def _path_exists(value: object) -> bool:
-    """Whether a Doom Runner path entry names an existing file; a missing or empty entry names none."""
+    """Whether a Doom Runner path entry names an existing path; a missing or empty entry names none."""
     return bool(value) and proton_linux_path(str(value)).exists()
 
 
