@@ -36,6 +36,9 @@ MUTATION_SCOPE = {
     "src/doomdeck/application/steam_discovery.py",
     "src/doomdeck/application/steam_input.py",
     "src/doomdeck/application/uzdoom.py",
+    "src/doomdeck/application/validation_files.py",
+    "src/doomdeck/application/validation_items.py",
+    "src/doomdeck/application/validation_uzdoom.py",
     "src/doomdeck/application/wads.py",
     "src/doomdeck/application/windows_apps.py",
 }

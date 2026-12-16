@@ -318,3 +318,11 @@ doomdeck.application.mod_resolution.x__alias_existing_candidate__mutmut_32
 
 # The title is not one of the keys compared against the installed metadata.
 doomdeck.application.mod_resolution.x__brutal_doom_from_moddb__mutmut_23
+
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
+doomdeck.application.validation_items.x_read_json_object_for_validation__mutmut_14
+doomdeck.application.validation_uzdoom.x_validate_uzdoom_configs__mutmut_35
+
+# The sorted glob yields each script once, so the seen-script check never skips one.
+doomdeck.application.validation_files.x_validate_shell_scripts__mutmut_8
+doomdeck.application.validation_files.x_validate_shell_scripts__mutmut_9
