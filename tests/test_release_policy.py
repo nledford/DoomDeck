@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from project_files import (
+    ACTIONS_DIR,
     PROJECT_ROOT,
     WORKFLOWS_DIR,
     pyproject,
@@ -116,8 +117,11 @@ def test_pull_request_title_types_match_the_commit_types_semantic_release_accept
 
 
 def test_nothing_publishes_to_pypi() -> None:
-    for name in workflow_names():
-        text = (WORKFLOWS_DIR / name).read_text(encoding="utf-8").lower()
+    # Workflows and the local composite actions they run.
+    files = [WORKFLOWS_DIR / name for name in workflow_names()] + sorted(ACTIONS_DIR.glob("*/action.yml"))
+    for path in files:
+        text = path.read_text(encoding="utf-8").lower()
+        name = path.relative_to(PROJECT_ROOT)
         for marker in ("pypi", "uv publish", "twine"):
             assert marker not in text, f"{name} mentions {marker!r}; DoomDeck is not published to PyPI"
     assert semantic_release()["publish"]["upload_to_vcs_release"] is True

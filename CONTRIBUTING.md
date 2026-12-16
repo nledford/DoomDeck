@@ -128,6 +128,8 @@ just zizmor
 
 `just dependabot-check` validates `.github/dependabot.yml` against the Dependabot schema bundled with [check-jsonschema](https://check-jsonschema.readthedocs.io/).
 
+Jobs install uv and just and sync the dependencies through the local composite action in `.github/actions/setup/action.yml`, so change the uv or just setup there. Each job checks out the repository before it runs the action, because GitHub reads a local action from the checkout. actionlint checks only the workflows; zizmor audits the action too. Dependabot reads `.github/actions/*` as well as the workflows, because its `/` directory covers only `.github/workflows`.
+
 `just zizmor` runs the [zizmor](https://docs.zizmor.sh/) security audits offline. Fix a finding in the workflow; when a finding is acceptable, put `# zizmor: ignore[<audit>]` on the flagged line with a comment above it that says why.
 
 ## Commit Messages

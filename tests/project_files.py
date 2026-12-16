@@ -18,6 +18,7 @@ else:  # pragma: no cover - Python 3.10 compatibility
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS_DIR = PROJECT_ROOT / ".github" / "workflows"
+ACTIONS_DIR = PROJECT_ROOT / ".github" / "actions"
 
 
 def pyproject() -> dict[str, Any]:
@@ -33,6 +34,16 @@ def workflow(name: str) -> dict[str, Any]:
 
 def workflow_names() -> list[str]:
     return sorted(path.name for path in WORKFLOWS_DIR.glob("*.yml"))
+
+
+def local_action(name: str) -> dict[str, Any]:
+    """Parse the local composite action `.github/actions/<name>/action.yml` like a workflow."""
+    text = (ACTIONS_DIR / name / "action.yml").read_text(encoding="utf-8")
+    return cast(dict[str, Any], yaml.load(text, Loader=yaml.BaseLoader))
+
+
+def local_action_names() -> list[str]:
+    return sorted(path.parent.name for path in ACTIONS_DIR.glob("*/action.yml"))
 
 
 def justfile_recipes() -> dict[str, Any]:

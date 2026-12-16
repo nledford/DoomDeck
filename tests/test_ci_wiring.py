@@ -1,12 +1,22 @@
 """CI runs the same `just` recipes contributors run, and the required aggregate covers every check."""
 from __future__ import annotations
 
+import fnmatch
 import re
 import shlex
 from typing import Any
 
 import pytest
-from project_files import justfile_recipes, pyproject, workflow, workflow_names
+import yaml
+from project_files import (
+    PROJECT_ROOT,
+    justfile_recipes,
+    local_action,
+    local_action_names,
+    pyproject,
+    workflow,
+    workflow_names,
+)
 
 # release.yml is the release itself and runs semantic-release directly; every other workflow is a check.
 CHECK_WORKFLOWS = [name for name in workflow_names() if name != "release.yml"]
@@ -22,6 +32,21 @@ SETUP_AND_REPORT_COMMANDS = (
 )
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SHELL_OPERATOR_CHARS = set("();<>|&")
+LOCAL_ACTION_PREFIX = "./.github/actions/"
+
+
+def local_action_name(step: dict[str, Any]) -> str | None:
+    uses = step.get("uses", "")
+    return uses.removeprefix(LOCAL_ACTION_PREFIX) if uses.startswith(LOCAL_ACTION_PREFIX) else None
+
+
+def job_steps(job: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return a job's steps with each local composite action replaced by the steps it runs."""
+    steps: list[dict[str, Any]] = []
+    for step in job.get("steps", []):
+        action = local_action_name(step)
+        steps.extend(job_steps(local_action(action)["runs"]) if action else [step])
+    return steps
 
 
 def run_steps() -> list[tuple[str, str, str]]:
@@ -29,7 +54,7 @@ def run_steps() -> list[tuple[str, str, str]]:
         (name, job_id, step["run"])
         for name in CHECK_WORKFLOWS
         for job_id, job in workflow(name)["jobs"].items()
-        for step in job.get("steps", [])
+        for step in job_steps(job)
         if "run" in step
     ]
 
@@ -135,7 +160,7 @@ def test_ci_runs_every_recipe_in_just_check() -> None:
     run_in_ci = {
         recipe
         for job in checks["jobs"].values()
-        for step in job.get("steps", [])
+        for step in job_steps(job)
         if "run" in step
         for operands in just_invocations(step["run"])
         for recipe in invoked_recipes(operands, recipes)
@@ -177,3 +202,40 @@ def test_ci_tests_every_python_version_the_package_declares() -> None:
 
     assert sorted(test_job["strategy"]["matrix"]["python-version"]) == sorted(declared)
     assert test_job["env"]["UV_PYTHON"] == "${{ matrix.python-version }}", "each matrix entry must select its Python"
+
+
+def test_every_job_checks_out_the_repository_before_it_uses_a_local_action() -> None:
+    # GitHub reads a local action from the checked-out workspace, so a job without a checkout cannot find it.
+    missing_checkout = []
+    for name in workflow_names():
+        for job_id, job in workflow(name)["jobs"].items():
+            steps = job.get("steps", [])
+            first_local = next((index for index, step in enumerate(steps) if local_action_name(step)), None)
+            checked_out = any(step.get("uses", "").startswith("actions/checkout@") for step in steps[:first_local])
+            if first_local is not None and not checked_out:
+                missing_checkout.append(f"{name}:{job_id}")
+
+    assert missing_checkout == []
+
+
+@pytest.mark.parametrize("name", local_action_names())
+def test_every_local_action_is_a_composite_whose_commands_name_a_shell(name: str) -> None:
+    runs = local_action(name)["runs"]
+
+    assert runs["using"] == "composite"
+    # A composite action's `run` step has no default shell; GitHub rejects the action without one.
+    assert [step["name"] for step in runs["steps"] if "run" in step and "shell" not in step] == []
+
+
+def test_dependabot_updates_the_actions_every_local_action_pins() -> None:
+    with (PROJECT_ROOT / ".github" / "dependabot.yml").open(encoding="utf-8") as file:
+        updates = yaml.safe_load(file)["updates"]
+    actions_update = next(update for update in updates if update["package-ecosystem"] == "github-actions")
+    directories = actions_update.get("directories", [actions_update.get("directory")])
+
+    # Dependabot's "/" reads only .github/workflows and a root action.yml.
+    assert [
+        name
+        for name in local_action_names()
+        if not any(fnmatch.fnmatchcase(f"/.github/actions/{name}", directory) for directory in directories)
+    ] == []
