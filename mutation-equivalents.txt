@@ -247,6 +247,10 @@ doomdeck.application.content_groups.x__slug_id__mutmut_12
 # under the managed root, so relative_to(root) never raises and the fallback never runs.
 doomdeck.application.content_groups.x__stable_path_id__mutmut_3
 
+# The last sort key is compared only when the casefolded paths tie, so both items have a path
+# (left unchanged) or neither has one (both get the same fallback text).
+doomdeck.application.content_groups.x__item_sort_key__mutmut_6
+
 # build_content_groups re-sorts each group with _item_sort_key, and the final sort's
 # case-sensitive path tie-break orders every pair the pre-sort could, so the order _file_items
 # yields its items in never reaches the output.
