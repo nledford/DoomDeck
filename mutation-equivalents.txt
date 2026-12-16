@@ -326,3 +326,6 @@ doomdeck.application.validation_uzdoom.x_validate_uzdoom_configs__mutmut_35
 # The sorted glob yields each script once, so the seen-script check never skips one.
 doomdeck.application.validation_files.x_validate_shell_scripts__mutmut_8
 doomdeck.application.validation_files.x_validate_shell_scripts__mutmut_9
+
+# Every game requires at most one base game file, so the separator is never printed.
+doomdeck.application.validation_content.x_validate_wads__mutmut_41
