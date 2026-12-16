@@ -6,6 +6,33 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.5.1 (2026-12-16)
+
+### Bug Fixes
+
+- Keep the user's Doom Runner options.json when Doom Runner updates
+  ([#92](https://github.com/nledford/DoomDeck/pull/92),
+  [`23fa33f`](https://github.com/nledford/DoomDeck/commit/23fa33fa1402564520a4e94ade98e362a678b224))
+
+### Testing
+
+- Count timed-out mutants as detected in the survivor check
+  ([#90](https://github.com/nledford/DoomDeck/pull/90),
+  [`649e5b1`](https://github.com/nledford/DoomDeck/commit/649e5b1214547cd1aaf31deea00c390585a668c8))
+
+- Cover the kept-file log and a symlink replacing a release copy
+  ([#92](https://github.com/nledford/DoomDeck/pull/92),
+  [`23fa33f`](https://github.com/nledford/DoomDeck/commit/23fa33fa1402564520a4e94ade98e362a678b224))
+
+- Expect a Doom Runner update to keep the user's options.json
+  ([#92](https://github.com/nledford/DoomDeck/pull/92),
+  [`23fa33f`](https://github.com/nledford/DoomDeck/commit/23fa33fa1402564520a4e94ade98e362a678b224))
+
+- Extend mutation testing to 12 application modules
+  ([#90](https://github.com/nledford/DoomDeck/pull/90),
+  [`649e5b1`](https://github.com/nledford/DoomDeck/commit/649e5b1214547cd1aaf31deea00c390585a668c8))
+
+
 ## v1.5.0 (2026-12-15)
 
 ### Build System
