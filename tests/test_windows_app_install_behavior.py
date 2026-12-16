@@ -178,14 +178,16 @@ def backed_up_files(tmp_path: Path) -> dict[str, bytes]:
     return {path.name: path.read_bytes() for path in backups.rglob("*") if path.is_file()}
 
 
-def test_updating_an_app_keeps_its_user_files(tmp_path: Path) -> None:
+def test_updating_an_app_keeps_its_user_files(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     target = installed_app(
         tmp_path, {"DoomRunner.exe": b"old", "old.dll": b"old library", "options.json": b'{"user": "settings"}'}
     )
     payload = app_zip(b"new")
 
-    install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}), user_files=("options.json",))
+    with caplog.at_level(logging.INFO):
+        install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}), user_files=("options.json",))
 
+    assert f"Keep user file across the update: {target / 'options.json'}" in use_case_messages(caplog)
     assert {path.name: path.read_bytes() for path in target.iterdir()} == {
         "DoomRunner.exe": b"new",
         "options.json": b'{"user": "settings"}',
@@ -230,6 +232,19 @@ def test_a_symlinked_user_file_stays_a_link_to_the_same_file(tmp_path: Path) -> 
     target = installed_app(tmp_path, {"DoomRunner.exe": b"old"})
     (target / "options.json").symlink_to(outside)
     payload = app_zip(b"new")
+
+    install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}), user_files=("options.json",))
+
+    assert (target / "options.json").readlink() == outside
+    assert outside.read_bytes() == b"outside"
+
+
+def test_a_symlinked_user_file_replaces_the_copy_in_the_new_release(tmp_path: Path) -> None:
+    outside = tmp_path / "outside.json"
+    outside.write_bytes(b"outside")
+    target = installed_app(tmp_path, {"DoomRunner.exe": b"old"})
+    (target / "options.json").symlink_to(outside)
+    payload = app_zip(b"new", extra={"options.json": b"release default"})
 
     install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}), user_files=("options.json",))
 
