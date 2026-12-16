@@ -28,6 +28,7 @@ MUTATION_SCOPE = {
     "src/doomdeck/application/launchers.py",
     "src/doomdeck/application/maintenance.py",
     "src/doomdeck/application/managed_mods.py",
+    "src/doomdeck/application/mod_resolution.py",
     "src/doomdeck/application/moddb_wads.py",
     "src/doomdeck/application/restore.py",
     "src/doomdeck/application/self_update.py",

@@ -310,3 +310,11 @@ doomdeck.application.self_update.x_apply_self_update__mutmut_20
 doomdeck.application.self_update.x_apply_self_update__mutmut_21
 doomdeck.application.self_update.x_apply_self_update__mutmut_22
 doomdeck.application.self_update.x_apply_self_update__mutmut_23
+
+# Aliasing runs only when the alias does not exist, and the installers read force only to
+# reuse an existing alias, so False, None, and True install the same way.
+doomdeck.application.mod_resolution.x__alias_existing_candidate__mutmut_25
+doomdeck.application.mod_resolution.x__alias_existing_candidate__mutmut_32
+
+# The title is not one of the keys compared against the installed metadata.
+doomdeck.application.mod_resolution.x__brutal_doom_from_moddb__mutmut_23
