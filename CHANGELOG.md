@@ -6,6 +6,37 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.5.2 (2026-12-16)
+
+### Bug Fixes
+
+- Check Doom Runner is closed before install changes anything
+  ([#96](https://github.com/nledford/DoomDeck/pull/96),
+  [`8ca44a2`](https://github.com/nledford/DoomDeck/commit/8ca44a2b854380e47d29bb1f00e81f5e3a7d46c0))
+
+- Say why install refuses while Doom Runner is open, and allow option-free dry runs
+  ([#96](https://github.com/nledford/DoomDeck/pull/96),
+  [`8ca44a2`](https://github.com/nledford/DoomDeck/commit/8ca44a2b854380e47d29bb1f00e81f5e3a7d46c0))
+
+### Testing
+
+- Expect a clear install refusal and a dry run that skips options to proceed
+  ([#96](https://github.com/nledford/DoomDeck/pull/96),
+  [`8ca44a2`](https://github.com/nledford/DoomDeck/commit/8ca44a2b854380e47d29bb1f00e81f5e3a7d46c0))
+
+- Expect install to stop before touching Doom Runner while it is open
+  ([#96](https://github.com/nledford/DoomDeck/pull/96),
+  [`8ca44a2`](https://github.com/nledford/DoomDeck/commit/8ca44a2b854380e47d29bb1f00e81f5e3a7d46c0))
+
+- Renumber run_install equivalents shifted by the Doom Runner check
+  ([#96](https://github.com/nledford/DoomDeck/pull/96),
+  [`8ca44a2`](https://github.com/nledford/DoomDeck/commit/8ca44a2b854380e47d29bb1f00e81f5e3a7d46c0))
+
+- Renumber run_install equivalents shifted by the refusal message
+  ([#96](https://github.com/nledford/DoomDeck/pull/96),
+  [`8ca44a2`](https://github.com/nledford/DoomDeck/commit/8ca44a2b854380e47d29bb1f00e81f5e3a7d46c0))
+
+
 ## v1.5.1 (2026-12-16)
 
 ### Bug Fixes
