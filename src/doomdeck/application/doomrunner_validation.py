@@ -31,12 +31,12 @@ def inspect_doomrunner_options(live_options: Mapping[str, Any], deck: bool = Tru
     engines = {
         str(engine.get("id")): engine
         for engine in engine_list
-        if isinstance(engine, dict) and bool(engine.get("id")) and proton_linux_path(engine.get("path", "")).exists()
+        if isinstance(engine, dict) and bool(engine.get("id")) and _path_exists(engine.get("path"))
     }
     engine_ok = DOOMRUNNER_ENGINE_ID in engines
 
     iwad_list = _section_list(live_options, "IWADs", "IWAD_list")
-    iwad_ok = any(isinstance(iwad, dict) and bool(iwad.get("path")) and proton_linux_path(iwad.get("path", "")).exists() for iwad in iwad_list)
+    iwad_ok = any(isinstance(iwad, dict) and _path_exists(iwad.get("path")) for iwad in iwad_list)
 
     live_presets = live_options.get("presets", [])
     if not isinstance(live_presets, list):
@@ -75,6 +75,11 @@ def _section_list(options: Mapping[str, Any], section_name: str, list_name: str)
     return value if isinstance(value, list) else []
 
 
+def _path_exists(value: object) -> bool:
+    """Whether a Doom Runner path entry names an existing path; a missing or empty entry names none."""
+    return bool(value) and proton_linux_path(str(value)).exists()
+
+
 def _resolved_generated_preset_names(live_presets: list[Any], engines: Mapping[str, Mapping[str, Any]]) -> list[str]:
     names: list[str] = []
     for preset in live_presets:
@@ -83,11 +88,11 @@ def _resolved_generated_preset_names(live_presets: list[Any], engines: Mapping[s
         selected_engine = str(preset.get("selected_engine", ""))
         if selected_engine not in engines:
             continue
-        if not proton_linux_path(preset.get("selected_IWAD", "")).exists():
+        if not _path_exists(preset.get("selected_IWAD")):
             continue
         mods = preset.get("mods", [])
         if isinstance(mods, list) and any(
-            isinstance(mod, dict) and mod.get("checked", True) and not proton_linux_path(mod.get("path", "")).exists()
+            isinstance(mod, dict) and mod.get("checked", True) and not _path_exists(mod.get("path"))
             for mod in mods
         ):
             continue

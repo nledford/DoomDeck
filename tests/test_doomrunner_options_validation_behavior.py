@@ -290,27 +290,18 @@ def test_missing_video_options_fail_the_resolution_check(files: Files) -> None:
     assert not inspect_doomrunner_options(options).steam_deck_resolution_ok
 
 
-EMPTY_PATH_BUG = (
-    "An entry without a path resolves to Path(''), the current directory, which always exists, "
-    "so the missing path counts as an existing file"
-)
-
-
-@pytest.mark.xfail(strict=True, reason=EMPTY_PATH_BUG)
 def test_an_engine_without_a_path_is_not_usable(files: Files) -> None:
     inspection = inspect_doomrunner_options(files.options(engines={"engine_list": [{"id": DOOMRUNNER_ENGINE_ID}]}))
 
     assert not inspection.engine_ok
 
 
-@pytest.mark.xfail(strict=True, reason=EMPTY_PATH_BUG)
 def test_a_preset_without_a_selected_iwad_does_not_resolve(files: Files) -> None:
     preset = {key: value for key, value in files.preset().items() if key != "selected_IWAD"}
 
     assert inspect_doomrunner_options(files.options(preset)).resolved_preset_names == ()
 
 
-@pytest.mark.xfail(strict=True, reason=EMPTY_PATH_BUG)
 def test_a_checked_mod_without_a_path_does_not_resolve(files: Files) -> None:
     preset = files.preset(mods=[{"checked": True}])
 
