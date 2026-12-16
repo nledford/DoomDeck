@@ -28,6 +28,8 @@ jobs:
     environment: release
     permissions:
       contents: write
+    env:
+      UV_PYTHON: "3.14"
 
     steps:
       # semantic-release pushes the release commit and tag over SSH with the deploy key, so the
@@ -38,16 +40,12 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # The `$/` self-repository form zizmor suggests is rejected by actionlint 1.7.12.
+      # The job runs no recipe; skipping just keeps the write token away from setup-just.
+      - name: Set up uv and dependencies
+        uses: ./.github/actions/setup # zizmor: ignore[self-repository]
         with:
-          enable-cache: true
-
-      - name: Install Python
-        run: uv python install 3.14
-
-      - name: Sync dependencies
-        run: uv sync --locked --dev
+          just: "false"
 
       - name: Configure git author
         run: |

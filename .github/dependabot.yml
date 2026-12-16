@@ -1,7 +1,9 @@
 version: 2
 updates:
+  # "/" covers only .github/workflows and a root action.yml; the local composite actions pin
+  # their own actions, so their directories are listed too.
   - package-ecosystem: github-actions
-    directory: /
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
     cooldown:

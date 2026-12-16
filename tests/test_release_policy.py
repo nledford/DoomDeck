@@ -10,8 +10,10 @@ from typing import Any
 
 import pytest
 from project_files import (
+    ACTIONS_DIR,
     PROJECT_ROOT,
     WORKFLOWS_DIR,
+    job_steps,
     pyproject,
     workflow,
     workflow_names,
@@ -73,6 +75,14 @@ def test_release_checkout_pushes_with_the_deploy_key_in_the_release_environment(
     assert checkout["fetch-depth"] == "0", "semantic-release needs every commit and tag since the last release"
 
 
+def test_release_job_does_not_install_just() -> None:
+    # The job holds a write token and the deploy key; setup-just would get the token and the job runs no recipe.
+    uses = [step["uses"].split("@")[0] for step in job_steps(release_job()) if "uses" in step]
+
+    assert "extractions/setup-just" not in uses
+    assert "astral-sh/setup-uv" in uses, "the step expansion must still reach the shared setup action"
+
+
 def test_only_the_release_job_can_write_to_the_repository() -> None:
     release = workflow("release.yml")
     writers = [
@@ -116,8 +126,11 @@ def test_pull_request_title_types_match_the_commit_types_semantic_release_accept
 
 
 def test_nothing_publishes_to_pypi() -> None:
-    for name in workflow_names():
-        text = (WORKFLOWS_DIR / name).read_text(encoding="utf-8").lower()
+    # Workflows and the local composite actions they run.
+    files = [WORKFLOWS_DIR / name for name in workflow_names()] + sorted(ACTIONS_DIR.glob("*/action.yml"))
+    for path in files:
+        text = path.read_text(encoding="utf-8").lower()
+        name = path.relative_to(PROJECT_ROOT)
         for marker in ("pypi", "uv publish", "twine"):
             assert marker not in text, f"{name} mentions {marker!r}; DoomDeck is not published to PyPI"
     assert semantic_release()["publish"]["upload_to_vcs_release"] is True

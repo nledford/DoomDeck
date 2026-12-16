@@ -3,20 +3,10 @@ name: Mutation testing (pull request)
 on:
   pull_request:
     branches: ["master"]
+    # The whole source tree rather than a copy of [tool.mutmut] only_mutate: `just mutation-diff`
+    # picks the changed modules in scope and exits successfully when there are none.
     paths:
-      - "src/doomdeck/domain/**"
-      - "src/doomdeck/application/doomrunner.py"
-      - "src/doomdeck/application/install.py"
-      - "src/doomdeck/application/launchers.py"
-      - "src/doomdeck/application/maintenance.py"
-      - "src/doomdeck/application/managed_mods.py"
-      - "src/doomdeck/application/moddb_wads.py"
-      - "src/doomdeck/application/restore.py"
-      - "src/doomdeck/application/steam.py"
-      - "src/doomdeck/application/steam_input.py"
-      - "src/doomdeck/application/uzdoom.py"
-      - "src/doomdeck/application/wads.py"
-      - "src/doomdeck/application/windows_apps.py"
+      - "src/**"
       - "tests/**"
       - "pyproject.toml"
 
@@ -42,18 +32,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-
-      - name: Install just
-        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-        with:
-          just-version: "1.59.0"
-
-      - name: Sync dependencies
-        run: uv sync --locked --dev
+      # The `$/` self-repository form zizmor suggests is rejected by actionlint 1.7.12.
+      - name: Set up uv, just and dependencies
+        uses: ./.github/actions/setup # zizmor: ignore[self-repository]
 
       - name: Mutate changed domain and application modules
         env:
