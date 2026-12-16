@@ -263,3 +263,19 @@ doomdeck.application.content_groups.x__mod_items__mutmut_30
 
 # Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
 doomdeck.application.content_groups.x__read_overrides_file__mutmut_5
+
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
+doomdeck.application.steam_discovery.x_detect_steamos__mutmut_18
+doomdeck.application.steam_discovery.x_parse_library_folders__mutmut_27
+doomdeck.application.steam_discovery.x_parse_installdir_from_manifest__mutmut_7
+
+# Without /etc/os-release the text is only searched for SteamOS markers, and "xxxx" holds none.
+doomdeck.application.steam_discovery.x_detect_steamos__mutmut_21
+
+# Any text containing "steamos" also contains the "steam" marker, so the "steamos" marker
+# never decides the result, whatever it is changed to.
+doomdeck.application.steam_discovery.x_detect_steamos__mutmut_25
+doomdeck.application.steam_discovery.x_detect_steamos__mutmut_26
+
+# Path.resolve() without strict=True does not raise FileNotFoundError, so the handler never runs.
+doomdeck.application.steam_discovery.x_find_steam_root__mutmut_6
