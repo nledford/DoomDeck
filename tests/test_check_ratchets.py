@@ -20,6 +20,7 @@ RUFF_IGNORE_KEYS = ("ignore", "extend-ignore", "per-file-ignores", "extend-per-f
 APPROVED_RUFF_IGNORES: set[str] = set()
 MUTATION_SCOPE = {
     "src/doomdeck/domain/*",
+    "src/doomdeck/application/docs.py",
     "src/doomdeck/application/doomrunner.py",
     "src/doomdeck/application/install.py",
     "src/doomdeck/application/launchers.py",
