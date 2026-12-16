@@ -23,6 +23,7 @@ MUTATION_SCOPE = {
     "src/doomdeck/application/content_groups.py",
     "src/doomdeck/application/docs.py",
     "src/doomdeck/application/doomrunner.py",
+    "src/doomdeck/application/doomrunner_validation.py",
     "src/doomdeck/application/graphics.py",
     "src/doomdeck/application/install.py",
     "src/doomdeck/application/launchers.py",

@@ -329,3 +329,35 @@ doomdeck.application.validation_files.x_validate_shell_scripts__mutmut_9
 
 # Every game requires at most one base game file, so the separator is never printed.
 doomdeck.application.validation_content.x_validate_wads__mutmut_41
+
+# A missing or non-list/non-dict section, preset list, video options or mod list falls back to
+# an empty one, so a None default reaches the same fallback.
+doomdeck.application.doomrunner_validation.x__section_list__mutmut_3
+doomdeck.application.doomrunner_validation.x__section_list__mutmut_5
+doomdeck.application.doomrunner_validation.x__section_list__mutmut_9
+doomdeck.application.doomrunner_validation.x__section_list__mutmut_11
+doomdeck.application.doomrunner_validation.x_inspect_doomrunner_options__mutmut_65
+doomdeck.application.doomrunner_validation.x_inspect_doomrunner_options__mutmut_67
+doomdeck.application.doomrunner_validation.x_inspect_doomrunner_options__mutmut_92
+doomdeck.application.doomrunner_validation.x_inspect_doomrunner_options__mutmut_94
+doomdeck.application.doomrunner_validation.x__resolved_generated_preset_names__mutmut_28
+doomdeck.application.doomrunner_validation.x__resolved_generated_preset_names__mutmut_30
+
+# Missing additional args become "", "None" or "XXXX"; none of them holds "-config", so the
+# preset fails the launch-path check either way.
+doomdeck.application.doomrunner_validation.x__resolved_generated_preset_names__mutmut_58
+doomdeck.application.doomrunner_validation.x__resolved_generated_preset_names__mutmut_60
+doomdeck.application.doomrunner_validation.x__resolved_generated_preset_names__mutmut_63
+
+# The IWAD path default is only read after bool(iwad.get("path")) proved the path is present.
+doomdeck.application.doomrunner_validation.x_inspect_doomrunner_options__mutmut_57
+doomdeck.application.doomrunner_validation.x_inspect_doomrunner_options__mutmut_59
+doomdeck.application.doomrunner_validation.x_inspect_doomrunner_options__mutmut_62
+
+# inspect_doomrunner_options never reads its deck parameter.
+doomdeck.application.doomrunner_validation.x_inspect_doomrunner_options__mutmut_1
+doomdeck.application.doomrunner_validation.x_validate_doomrunner_options_path__mutmut_11
+doomdeck.application.doomrunner_validation.x_validate_doomrunner_options_path__mutmut_13
+
+# validate_doomrunner_options_path never reads its dirs parameter.
+doomdeck.application.doomrunner_validation.x_validate_doomrunner_live_options__mutmut_5
