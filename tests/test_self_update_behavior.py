@@ -20,6 +20,7 @@ from doomdeck.application.self_update import (
     build_self_update_archive_url,
     infer_source_install_dir,
     prepare_self_update_runtime,
+    replace_self_update_install_dir,
     resolve_self_update_plan,
     runtime_venv_python,
     validate_self_update_source_dir,
@@ -228,3 +229,15 @@ def test_self_update_check_resolves_branch_to_commit(tmp_path: Path) -> None:
     )
 
     assert f"archive/{commit}.tar.gz" in plan.archive_url
+
+
+def test_failed_swap_restores_a_dangling_symlink_install(tmp_path: Path) -> None:
+    install_dir = tmp_path / "source"
+    install_dir.symlink_to(tmp_path / "gone", target_is_directory=True)
+
+    with pytest.raises(DoomDeckError, match="Failed to replace"):
+        replace_self_update_install_dir(tmp_path / "missing-staged", install_dir)
+
+    assert install_dir.is_symlink()
+    assert install_dir.readlink() == tmp_path / "gone"
+    assert not Path(f"{install_dir}.previous").is_symlink()
