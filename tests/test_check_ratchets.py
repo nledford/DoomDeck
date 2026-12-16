@@ -40,6 +40,7 @@ MUTATION_SCOPE = {
     "src/doomdeck/application/validation_content.py",
     "src/doomdeck/application/validation_files.py",
     "src/doomdeck/application/validation_items.py",
+    "src/doomdeck/application/validation_steam.py",
     "src/doomdeck/application/validation_uzdoom.py",
     "src/doomdeck/application/wads.py",
     "src/doomdeck/application/windows_apps.py",

@@ -361,3 +361,35 @@ doomdeck.application.doomrunner_validation.x_validate_doomrunner_options_path__m
 
 # validate_doomrunner_options_path never reads its dirs parameter.
 doomdeck.application.doomrunner_validation.x_validate_doomrunner_live_options__mutmut_5
+
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
+doomdeck.application.validation_steam.x_validate_steam_input_profile__mutmut_18
+
+# validate_doomrunner_options_path never reads its dirs parameter, so the callers that only pass
+# dirs on to it can pass None.
+doomdeck.application.validation_steam.x__validate_doomrunner_proton_options__mutmut_9
+doomdeck.application.validation_steam.x_validate_steam__mutmut_149
+
+# The Proton-prefix options are only validated after exists() returned True, so the missing
+# level is never used.
+doomdeck.application.validation_steam.x__validate_doomrunner_proton_options__mutmut_12
+doomdeck.application.validation_steam.x__validate_doomrunner_proton_options__mutmut_23
+doomdeck.application.validation_steam.x__validate_doomrunner_proton_options__mutmut_24
+
+# validate_steam only checks the compatibility mapping when shortcuts_vdf is set, so the
+# fallback's condition is always true.
+doomdeck.application.validation_steam.x__validate_steam_compat_mapping__mutmut_5
+
+# str.find treats a None start as 0.
+doomdeck.application.validation_steam.x__vdf_named_blocks__mutmut_3
+
+# The opening brace is searched for after the marker, so it is never at index 0.
+doomdeck.application.validation_steam.x__vdf_named_blocks__mutmut_20
+doomdeck.application.validation_steam.x__vdf_named_blocks__mutmut_21
+
+# The next search starts one character before the block's closing brace; a "name" marker
+# cannot start at that character or at the brace, so it finds the same next marker.
+doomdeck.application.validation_steam.x__vdf_named_blocks__mutmut_45
+
+# The default control scheme always has a quick load binding, so next() never needs its default.
+doomdeck.application.validation_steam.x_validate_steam_input_profile__mutmut_44
