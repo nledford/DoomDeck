@@ -65,7 +65,11 @@ GENERATED_FILES: dict[str, Callable[[Dirs], Path]] = {
     "preset-manifest.json": lambda dirs: dirs.doomrunner_config / "preset-manifest.json",
     "content-groups.json": lambda dirs: dirs.doomrunner_config / "content-groups.json",
     "uzdoom-brutal.ini": lambda dirs: dirs.uzdoom_config / "brutal" / "uzdoom.ini",
-    "uzdoom-brutal-autoexec.cfg": lambda dirs: dirs.uzdoom_config / "brutal" / "autoexec.cfg",
+    # UZDoom reads one autoexec per control profile; each profile binds its own keys.
+    **{
+        f"uzdoom-{name}-autoexec.cfg": lambda dirs, name=name: dirs.uzdoom_config / name / "autoexec.cfg"
+        for name in ("classic", "modern", "brutal", "project-brutality", "heretic", "hexen", "strife", "chex", "chex3")
+    },
     "launcher-brutal-doom.sh": lambda dirs: dirs.launchers / "Brutal_Doom.sh",
 }
 
