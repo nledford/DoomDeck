@@ -94,6 +94,7 @@ def run_install(context: dict[str, Any], extra_args: Sequence[str] = ()) -> None
             "--allow-steam-running",
             *context.get("graphics_args", []),
             *(arg for path in context.get("game_dirs", []) for arg in ("--game-dir", str(path))),
+            *context.get("install_args", []),
             *extra_args,
         ]
     )

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 import shlex
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -14,9 +16,11 @@ from bdd_support import (
 )
 from bdd_support import managed_dirs as _dirs
 from bdd_support import steam_shortcuts_path as _shortcuts_path
-from pytest_bdd import given, scenarios, then
+from fakes import FakeDownloader, FakeModDBSource, FakeReleaseSource
+from pytest_bdd import given, scenarios, then, when
 
 from doomdeck import cli
+from doomdeck.application.mod_resolution import UpstreamSources
 from doomdeck.application.steam_input import steam_input_profile_path
 from doomdeck.domain.proton import proton_linux_path
 from doomdeck.infrastructure.binary_vdf import BinaryVDF
@@ -28,6 +32,28 @@ from doomdeck.infrastructure.steam_shortcuts import (
 )
 
 scenarios(str(FEATURES_DIR / "install_doomrunner_steam_flow.feature"))
+
+NEW_DOOMRUNNER_URL = "https://github.com/Youda008/DoomRunner/releases/download/v2/DoomRunner.zip"
+NEW_DOOMRUNNER_EXE = b"doomrunner v2"
+
+
+@when("a new Doom Runner release is available")
+def new_doomrunner_release_is_available(bdd_context: dict[str, Any]) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("DoomRunner.exe", NEW_DOOMRUNNER_EXE)
+    sources = UpstreamSources(
+        downloader=FakeDownloader({NEW_DOOMRUNNER_URL: buffer.getvalue()}),
+        releases=FakeReleaseSource(),
+        moddb=FakeModDBSource(),
+    )
+    bdd_context["monkeypatch"].setattr(cli, "build_upstream_sources", lambda *_args, **_kwargs: sources)
+    bdd_context["install_args"] = ["--doomrunner-asset-url", NEW_DOOMRUNNER_URL]
+
+
+@then("the new Doom Runner release is installed")
+def new_doomrunner_release_is_installed(bdd_context: dict[str, Any]) -> None:
+    assert (_dirs(bdd_context).doomrunner / "DoomRunner.exe").read_bytes() == NEW_DOOMRUNNER_EXE
 
 
 @given("a Steam user has Strife game files outside Steam")

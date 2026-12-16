@@ -7,6 +7,8 @@ from collections.abc import Mapping
 from doomdeck.domain.models import DoomDeckError
 
 DOOMRUNNER_ENGINE_ID = "doomdeck-uzdoom"
+# Doom Runner saves its settings in this file beside DoomRunner.exe.
+DOOMRUNNER_OPTIONS_FILE = "options.json"
 
 
 def _required_text(value: object, label: str) -> str:
