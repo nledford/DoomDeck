@@ -6,6 +6,131 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.5.5 (2026-12-16)
+
+### Bug Fixes
+
+- Treat a missing Doom Runner path as absent in validation
+  ([#105](https://github.com/nledford/DoomDeck/pull/105),
+  [`7355d59`](https://github.com/nledford/DoomDeck/commit/7355d59965f7f28902f2fd73537102a2c7f50bb6))
+
+### Continuous Integration
+
+- Keep setup-just out of the release job ([#100](https://github.com/nledford/DoomDeck/pull/100),
+  [`3bc3b2d`](https://github.com/nledford/DoomDeck/commit/3bc3b2db6c922969169e1b928868868cd1fecbf5))
+
+- Reuse the 3.14 test run's coverage for the diff-coverage report
+  ([#100](https://github.com/nledford/DoomDeck/pull/100),
+  [`3bc3b2d`](https://github.com/nledford/DoomDeck/commit/3bc3b2db6c922969169e1b928868868cd1fecbf5))
+
+- Share job setup through a local composite action
+  ([#100](https://github.com/nledford/DoomDeck/pull/100),
+  [`3bc3b2d`](https://github.com/nledford/DoomDeck/commit/3bc3b2db6c922969169e1b928868868cd1fecbf5))
+
+- Share job setup, derive the mutation trigger, and reuse coverage
+  ([#100](https://github.com/nledford/DoomDeck/pull/100),
+  [`3bc3b2d`](https://github.com/nledford/DoomDeck/commit/3bc3b2db6c922969169e1b928868868cd1fecbf5))
+
+- Trigger PR mutation testing from the source tree, not a module list
+  ([#100](https://github.com/nledford/DoomDeck/pull/100),
+  [`3bc3b2d`](https://github.com/nledford/DoomDeck/commit/3bc3b2db6c922969169e1b928868868cd1fecbf5))
+
+### Documentation
+
+- Say path, not file, in the validation path check
+  ([#105](https://github.com/nledford/DoomDeck/pull/105),
+  [`7355d59`](https://github.com/nledford/DoomDeck/commit/7355d59965f7f28902f2fd73537102a2c7f50bb6))
+
+### Refactoring
+
+- Require deck and graphics when writing the setup docs
+  ([#102](https://github.com/nledford/DoomDeck/pull/102),
+  [`3db1b32`](https://github.com/nledford/DoomDeck/commit/3db1b32cb338a4195ee37110208f39c9f751372a))
+
+### Testing
+
+- Compare every UZDoom control profile autoexec with a golden file
+  ([#102](https://github.com/nledford/DoomDeck/pull/102),
+  [`3db1b32`](https://github.com/nledford/DoomDeck/commit/3db1b32cb338a4195ee37110208f39c9f751372a))
+
+- Correct the reason for the content_groups pre-sort equivalents
+  ([#102](https://github.com/nledford/DoomDeck/pull/102),
+  [`3db1b32`](https://github.com/nledford/DoomDeck/commit/3db1b32cb338a4195ee37110208f39c9f751372a))
+
+- Derive the golden autoexec list from ControlProfile
+  ([#102](https://github.com/nledford/DoomDeck/pull/102),
+  [`3db1b32`](https://github.com/nledford/DoomDeck/commit/3db1b32cb338a4195ee37110208f39c9f751372a))
+
+- Drop an unused parameter from the prefix options helper
+  ([#104](https://github.com/nledford/DoomDeck/pull/104),
+  [`5cd7035`](https://github.com/nledford/DoomDeck/commit/5cd70352cc982de3c4b964e939ab08b2f72fc6a1))
+
+- Expect validation to reject Doom Runner entries with no path
+  ([#105](https://github.com/nledford/DoomDeck/pull/105),
+  [`7355d59`](https://github.com/nledford/DoomDeck/commit/7355d59965f7f28902f2fd73537102a2c7f50bb6))
+
+- Extend mutation testing to docs, graphics and content_groups
+  ([#102](https://github.com/nledford/DoomDeck/pull/102),
+  [`3db1b32`](https://github.com/nledford/DoomDeck/commit/3db1b32cb338a4195ee37110208f39c9f751372a))
+
+- Extend mutation testing to installation validation
+  ([#104](https://github.com/nledford/DoomDeck/pull/104),
+  [`5cd7035`](https://github.com/nledford/DoomDeck/commit/5cd70352cc982de3c4b964e939ab08b2f72fc6a1))
+
+- Extend mutation testing to mod_resolution ([#103](https://github.com/nledford/DoomDeck/pull/103),
+  [`1d6414b`](https://github.com/nledford/DoomDeck/commit/1d6414ba3c555d864cea4c4e4c4421cbac9d8097))
+
+- Extend mutation testing to self_update ([#103](https://github.com/nledford/DoomDeck/pull/103),
+  [`1d6414b`](https://github.com/nledford/DoomDeck/commit/1d6414ba3c555d864cea4c4e4c4421cbac9d8097))
+
+- Extend mutation testing to steam_discovery ([#103](https://github.com/nledford/DoomDeck/pull/103),
+  [`1d6414b`](https://github.com/nledford/DoomDeck/commit/1d6414ba3c555d864cea4c4e4c4421cbac9d8097))
+
+- Extend mutation testing to steam_discovery, self_update and mod_resolution
+  ([#103](https://github.com/nledford/DoomDeck/pull/103),
+  [`1d6414b`](https://github.com/nledford/DoomDeck/commit/1d6414ba3c555d864cea4c4e4c4421cbac9d8097))
+
+- Extend mutation testing to the content_groups application module
+  ([#102](https://github.com/nledford/DoomDeck/pull/102),
+  [`3db1b32`](https://github.com/nledford/DoomDeck/commit/3db1b32cb338a4195ee37110208f39c9f751372a))
+
+- Extend mutation testing to the docs application module
+  ([#102](https://github.com/nledford/DoomDeck/pull/102),
+  [`3db1b32`](https://github.com/nledford/DoomDeck/commit/3db1b32cb338a4195ee37110208f39c9f751372a))
+
+- Extend mutation testing to the Doom Runner options checks
+  ([#104](https://github.com/nledford/DoomDeck/pull/104),
+  [`5cd7035`](https://github.com/nledford/DoomDeck/commit/5cd70352cc982de3c4b964e939ab08b2f72fc6a1))
+
+- Extend mutation testing to the graphics application module
+  ([#102](https://github.com/nledford/DoomDeck/pull/102),
+  [`3db1b32`](https://github.com/nledford/DoomDeck/commit/3db1b32cb338a4195ee37110208f39c9f751372a))
+
+- Extend mutation testing to the Steam shortcut and Steam Input checks
+  ([#104](https://github.com/nledford/DoomDeck/pull/104),
+  [`5cd7035`](https://github.com/nledford/DoomDeck/commit/5cd70352cc982de3c4b964e939ab08b2f72fc6a1))
+
+- Extend mutation testing to the validation item, UZDoom and file checks
+  ([#104](https://github.com/nledford/DoomDeck/pull/104),
+  [`5cd7035`](https://github.com/nledford/DoomDeck/commit/5cd70352cc982de3c4b964e939ab08b2f72fc6a1))
+
+- Extend mutation testing to the validation modules
+  ([#104](https://github.com/nledford/DoomDeck/pull/104),
+  [`5cd7035`](https://github.com/nledford/DoomDeck/commit/5cd70352cc982de3c4b964e939ab08b2f72fc6a1))
+
+- Extend mutation testing to the WAD, mod and preset manifest checks
+  ([#104](https://github.com/nledford/DoomDeck/pull/104),
+  [`5cd7035`](https://github.com/nledford/DoomDeck/commit/5cd70352cc982de3c4b964e939ab08b2f72fc6a1))
+
+- List the content_groups sort-key tie-break mutant as equivalent
+  ([#102](https://github.com/nledford/DoomDeck/pull/102),
+  [`3db1b32`](https://github.com/nledford/DoomDeck/commit/3db1b32cb338a4195ee37110208f39c9f751372a))
+
+- Renumber the doomrunner_validation equivalents the fix shifted
+  ([#105](https://github.com/nledford/DoomDeck/pull/105),
+  [`7355d59`](https://github.com/nledford/DoomDeck/commit/7355d59965f7f28902f2fd73537102a2c7f50bb6))
+
+
 ## v1.5.4 (2026-12-16)
 
 ### Bug Fixes
