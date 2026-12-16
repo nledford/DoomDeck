@@ -415,3 +415,27 @@ def test_unreadable_existing_manifest_is_treated_as_missing(tmp_path) -> None:
     for content in ("{invalid", "[]", '{"schema": "doom-deck-setup/preset-manifest/v1"}'):
         manifest_path.write_text(content, encoding="utf-8")
         assert read_existing_preset_manifest(dirs) is None
+
+
+@pytest.mark.parametrize("listed", [("Doom.wad", "doom.wad"), ("doom.wad", "Doom.wad")])
+def test_wads_whose_names_differ_only_in_case_keep_a_fixed_order(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, listed: tuple[str, str]
+) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    dirs.pwads.mkdir(parents=True)
+    for name in listed:
+        (dirs.pwads / name).write_bytes(b"wad")
+    # The filesystem decides listing order; serve both orders so the result cannot depend on it.
+    real_rglob = Path.rglob
+
+    def listing_in_order(self: Path, pattern: str):
+        if self == dirs.pwads:
+            return iter([dirs.pwads / name for name in listed])
+        return real_rglob(self, pattern)
+
+    monkeypatch.setattr(Path, "rglob", listing_in_order)
+
+    groups = build_installed_content_groups(dirs, None)
+
+    items = [item for group in serialize_content_groups(groups["map_packs"]) for item in cast(list[dict[str, object]], group["items"])]
+    assert [item["path"] for item in items] == [str(dirs.pwads / "Doom.wad"), str(dirs.pwads / "doom.wad")]
