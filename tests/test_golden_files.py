@@ -32,6 +32,7 @@ from doomdeck.application.steam_input import (
     write_managed_steam_input_profile,
 )
 from doomdeck.application.uzdoom import write_uzdoom_configs
+from doomdeck.domain.control_mapping import ControlProfile
 from doomdeck.domain.models import Dirs, DoomDeckError
 from doomdeck.domain.mods import PROJECT_BRUTALITY_MOD, InstalledModMetadata, ModSource
 from doomdeck.domain.paths import build_dirs
@@ -67,8 +68,8 @@ GENERATED_FILES: dict[str, Callable[[Dirs], Path]] = {
     "uzdoom-brutal.ini": lambda dirs: dirs.uzdoom_config / "brutal" / "uzdoom.ini",
     # UZDoom reads one autoexec per control profile; each profile binds its own keys.
     **{
-        f"uzdoom-{name}-autoexec.cfg": lambda dirs, name=name: dirs.uzdoom_config / name / "autoexec.cfg"
-        for name in ("classic", "modern", "brutal", "project-brutality", "heretic", "hexen", "strife", "chex", "chex3")
+        f"uzdoom-{profile.value}-autoexec.cfg": lambda dirs, name=profile.value: dirs.uzdoom_config / name / "autoexec.cfg"
+        for profile in ControlProfile
     },
     "launcher-brutal-doom.sh": lambda dirs: dirs.launchers / "Brutal_Doom.sh",
 }
