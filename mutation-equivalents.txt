@@ -279,3 +279,34 @@ doomdeck.application.steam_discovery.x_detect_steamos__mutmut_26
 
 # Path.resolve() without strict=True does not raise FileNotFoundError, so the handler never runs.
 doomdeck.application.steam_discovery.x_find_steam_root__mutmut_6
+
+# check=None and an omitted check both mean check=False for subprocess.run.
+doomdeck.application.self_update.x__run_runtime_command__mutmut_3
+doomdeck.application.self_update.x__run_runtime_command__mutmut_8
+doomdeck.application.self_update.x_smoke_test_self_update_source__mutmut_37
+doomdeck.application.self_update.x_smoke_test_self_update_source__mutmut_43
+
+# A missing hostname is rejected either way: neither "" nor "xxxx" is "github.com".
+doomdeck.application.self_update.x__normalized_github_repo__mutmut_22
+
+# urllib.parse.quote already keeps "/" by default, and it never quotes the letter X.
+doomdeck.application.self_update.x_build_self_update_archive_url__mutmut_20
+doomdeck.application.self_update.x_build_self_update_archive_url__mutmut_21
+
+# moved_existing is only read as a condition, where None and False agree; and it can only be
+# wrongly True when nothing was moved, after the rollback path was removed, so the rollback
+# path does not exist and nothing is moved back.
+doomdeck.application.self_update.x_replace_self_update_install_dir__mutmut_10
+doomdeck.application.self_update.x_replace_self_update_install_dir__mutmut_11
+# The rollback path, whether a folder, a file, or a symlink, is removed first and only recreated
+# by moving the old install there, so it exists or is a symlink only when moved_existing is True.
+doomdeck.application.self_update.x_replace_self_update_install_dir__mutmut_29
+
+# The extract folder sits inside a fresh temporary directory, so its parent always exists and
+# it never exists before mkdir.
+doomdeck.application.self_update.x_apply_self_update__mutmut_18
+doomdeck.application.self_update.x_apply_self_update__mutmut_19
+doomdeck.application.self_update.x_apply_self_update__mutmut_20
+doomdeck.application.self_update.x_apply_self_update__mutmut_21
+doomdeck.application.self_update.x_apply_self_update__mutmut_22
+doomdeck.application.self_update.x_apply_self_update__mutmut_23

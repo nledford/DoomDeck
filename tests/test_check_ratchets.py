@@ -30,6 +30,7 @@ MUTATION_SCOPE = {
     "src/doomdeck/application/managed_mods.py",
     "src/doomdeck/application/moddb_wads.py",
     "src/doomdeck/application/restore.py",
+    "src/doomdeck/application/self_update.py",
     "src/doomdeck/application/steam.py",
     "src/doomdeck/application/steam_discovery.py",
     "src/doomdeck/application/steam_input.py",
