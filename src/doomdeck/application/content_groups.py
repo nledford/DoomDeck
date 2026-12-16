@@ -311,8 +311,9 @@ def _display_name(
     return path.stem.strip() or path.name
 
 
-def _item_sort_key(item: ContentItem) -> tuple[str, str, str]:
-    return (item.display_name.casefold(), str(item.path or "").casefold(), item.id)
+def _item_sort_key(item: ContentItem) -> tuple[str, str, str, str]:
+    # The case-sensitive path breaks ties between paths that differ only in case.
+    return (item.display_name.casefold(), str(item.path or "").casefold(), item.id, str(item.path or ""))
 
 
 def _path_sort_key(path: Path) -> str:
