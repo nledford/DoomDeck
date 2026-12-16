@@ -247,9 +247,9 @@ doomdeck.application.content_groups.x__slug_id__mutmut_12
 # under the managed root, so relative_to(root) never raises and the fallback never runs.
 doomdeck.application.content_groups.x__stable_path_id__mutmut_3
 
-# build_content_groups re-sorts each group by display name, path, and id, all casefolded.
-# Items tie on all three only when their paths differ just in case; for those the original
-# keeps the directory listing order, which no test can predict, so no test can tell them apart.
+# build_content_groups re-sorts each group with _item_sort_key, and the final sort's
+# case-sensitive path tie-break orders every pair the pre-sort could, so the order _file_items
+# yields its items in never reaches the output.
 doomdeck.application.content_groups.x__file_items__mutmut_4
 doomdeck.application.content_groups.x__file_items__mutmut_6
 
