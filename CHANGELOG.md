@@ -6,6 +6,20 @@ DoomDeck uses Semantic Versioning and Conventional Commits. Release entries are 
 
 <!-- version list -->
 
+## v1.5.3 (2026-12-16)
+
+### Bug Fixes
+
+- Order content group items whose paths differ only in case
+  ([#97](https://github.com/nledford/DoomDeck/pull/97),
+  [`025e451`](https://github.com/nledford/DoomDeck/commit/025e451225909122ffaa2388cb1da618020bb0ab))
+
+### Testing
+
+- Order WADs whose names differ only in case ([#97](https://github.com/nledford/DoomDeck/pull/97),
+  [`025e451`](https://github.com/nledford/DoomDeck/commit/025e451225909122ffaa2388cb1da618020bb0ab))
+
+
 ## v1.5.2 (2026-12-16)
 
 ### Bug Fixes
