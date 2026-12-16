@@ -6,11 +6,17 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from fakes import FakeClock, file_workspace
+from fakes import (
+    FakeClock,
+    file_workspace,
+    make_doomrunner_manifest,
+    make_doomrunner_preset,
+)
 
 from doomdeck.application.content_groups import (
     build_content_groups,
     build_installed_content_groups,
+    infer_group_id,
     serialize_content_groups,
 )
 from doomdeck.application.launchers import (
@@ -439,3 +445,80 @@ def test_wads_whose_names_differ_only_in_case_keep_a_fixed_order(
 
     items = [item for group in serialize_content_groups(groups["map_packs"]) for item in cast(list[dict[str, object]], group["items"])]
     assert [item["path"] for item in items] == [str(dirs.pwads / "Doom.wad"), str(dirs.pwads / "doom.wad")]
+
+
+def test_explicit_group_id_wins_over_the_name(tmp_path) -> None:
+    item = ContentItem("mod:brutal", "Brutal Doom", "mod", tmp_path / "brutal-doom.pk3", metadata={"group_id": "music"})
+
+    assert infer_group_id(item, tmp_path) == "music"
+
+
+@pytest.mark.parametrize("key", ["group", "category", "name", "source_title"])
+def test_group_metadata_wins_over_folders_and_the_name(tmp_path, key: str) -> None:
+    item = ContentItem("mod:pack", "Brightmaps", "mod", tmp_path / "textures" / "brightmaps.pk3", metadata={key: "Weapons"})
+
+    assert infer_group_id(item, tmp_path) == "weapon-mods"
+
+
+def test_item_without_a_path_is_grouped_by_its_name(tmp_path) -> None:
+    assert infer_group_id(ContentItem("mod:hud", "Mini HUD", "mod"), tmp_path) == "visors"
+    assert infer_group_id(ContentItem("mod:unknown", "mystery-addon", "mod"), tmp_path) == "other"
+
+
+def test_items_with_the_same_name_are_ordered_by_path_before_id(tmp_path) -> None:
+    items = [
+        ContentItem("mod:a", "weapon", "mod", tmp_path / "b.pk3"),
+        ContentItem("mod:b", "weapon", "mod", tmp_path / "a.pk3"),
+        ContentItem("mod:c", "weapon", "mod"),
+    ]
+
+    [group] = build_content_groups(items, tmp_path)
+
+    assert [item.id for item in group.items] == ["mod:c", "mod:b", "mod:a"]
+
+
+@pytest.mark.parametrize(("name", "item_id"), [("(Brutal Doom)", "preset:brutal-doom"), ("!!!", "preset:item")])
+def test_preset_item_ids_are_slugs_of_the_preset_name(tmp_path, name: str, item_id: str) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    manifest = make_doomrunner_manifest(dirs, make_doomrunner_preset(dirs, name, "classic"))
+
+    groups = build_installed_content_groups(dirs, manifest)
+
+    assert [item.id for group in groups["presets"] for item in group.items] == [item_id]
+
+
+@pytest.mark.parametrize("key", ["pwads/set-a/ambiguous.wad", "set-a/ambiguous.wad"])
+def test_wad_display_name_override_matches_a_path_inside_the_managed_folder(tmp_path, key: str) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    wad_path = dirs.pwads / "set-a" / "ambiguous.wad"
+    wad_path.parent.mkdir(parents=True)
+    wad_path.write_bytes(b"wad")
+    other = dirs.pwads / "set-b" / "ambiguous.wad"
+    other.parent.mkdir(parents=True)
+    other.write_bytes(b"wad")
+    dirs.doomrunner_config.mkdir(parents=True)
+    (dirs.doomrunner_config / "wad-display-names.json").write_text(
+        json.dumps({"schema": "doom-deck-setup/wad-display-names/v1", "display_names": {key: "Community MegaWAD"}}),
+        encoding="utf-8",
+    )
+
+    groups = build_installed_content_groups(dirs, None)
+
+    assert group_names(groups["map_packs"]) == {"map-packs": ["Community MegaWAD"], "other": ["ambiguous"]}
+
+
+@pytest.mark.usefixtures("ascii_locale")
+def test_wad_display_name_overrides_file_is_read_as_utf8_under_any_locale(tmp_path) -> None:
+    dirs = build_dirs(tmp_path / "Doom")
+    wad_path = dirs.pwads / "ambiguous.wad"
+    wad_path.parent.mkdir(parents=True)
+    wad_path.write_bytes(b"wad")
+    dirs.doomrunner_config.mkdir(parents=True)
+    (dirs.doomrunner_config / "wad-display-names.json").write_text(
+        json.dumps({"schema": "doom-deck-setup/wad-display-names/v1", "display_names": {"ambiguous.wad": "Énigme"}}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    groups = build_installed_content_groups(dirs, None)
+
+    assert group_names(groups["map_packs"]) == {"other": ["Énigme"]}

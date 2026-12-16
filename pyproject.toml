@@ -137,6 +137,7 @@ source_paths = ["src/"]
 only_mutate = [
     "src/doomdeck/domain/*",
     # Application modules join once their survivors are killed or listed as equivalents.
+    "src/doomdeck/application/content_groups.py",
     "src/doomdeck/application/docs.py",
     "src/doomdeck/application/doomrunner.py",
     "src/doomdeck/application/graphics.py",
