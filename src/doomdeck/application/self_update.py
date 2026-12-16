@@ -182,7 +182,7 @@ def replace_self_update_install_dir(staged_install_dir: Path, install_dir: Path)
     except Exception as exc:
         if install_dir.exists() or install_dir.is_symlink():
             remove_existing_path(install_dir)
-        if moved_existing and previous_install_dir.exists():
+        if moved_existing and (previous_install_dir.exists() or previous_install_dir.is_symlink()):
             shutil.move(str(previous_install_dir), str(install_dir))
         raise DoomDeckError(f"Failed to replace DoomDeck source install at {install_dir}") from exc
 
