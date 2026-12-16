@@ -35,6 +35,15 @@ Feature: Install a playable DoomRunner Steam shortcut
     Then the new Doom Runner release is installed
     And the user's graphics settings remain unchanged
 
+  Scenario: Install stops before updating Doom Runner while it is open
+    Given a Steam user has DOOM + DOOM II installed
+    And DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom
+    When the user runs DoomDeck install
+    And a new Doom Runner release is available
+    And the user runs DoomDeck install again while Doom Runner is open
+    Then DoomDeck stops with the error "Doom Runner appears to be running. Close it before rewriting options.json."
+    And the Doom Runner folder is unchanged
+
   Scenario: Desktop installation leaves display and controller defaults to the user
     Given a Steam user has DOOM + DOOM II installed
     And DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom

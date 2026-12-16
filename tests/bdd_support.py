@@ -75,11 +75,10 @@ def run_cli(context: dict[str, Any], *argv: str) -> None:
     context["stderr"] = stderr.getvalue()
 
 
-def run_install(context: dict[str, Any], extra_args: Sequence[str] = ()) -> None:
-    """Run `doomdeck install` against the scenario's managed folder and Steam library."""
+def install_argv(context: dict[str, Any], extra_args: Sequence[str] = ()) -> list[str]:
+    """Return the `doomdeck install` arguments for the scenario's managed folder and Steam library."""
     context["monkeypatch"].setattr(cli, "detect_steamos", lambda: (True, "SteamOS test fixture"))
-    result = cli.main(
-        [
+    return [
             "install",
             "--device",
             context.get("device", "deck"),
@@ -97,7 +96,11 @@ def run_install(context: dict[str, Any], extra_args: Sequence[str] = ()) -> None
             *context.get("install_args", []),
             *extra_args,
         ]
-    )
+
+
+def run_install(context: dict[str, Any], extra_args: Sequence[str] = ()) -> None:
+    """Run `doomdeck install` against the scenario's managed folder and Steam library."""
+    result = cli.main(install_argv(context, extra_args))
     context["install_result"] = result
     assert result == 0
 

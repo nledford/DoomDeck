@@ -286,6 +286,61 @@ def test_install_with_steam_running_needs_permission(tmp_path: Path) -> None:
         install(install_request(), install_environment(tmp_path), running=("steam",))
 
 
+def test_install_with_doom_runner_open_stops_before_changing_anything(tmp_path: Path) -> None:
+    environment = install_environment(tmp_path)
+    downloader = FakeDownloader(DOWNLOADS)
+
+    with pytest.raises(DoomDeckError, match="Doom Runner appears to be running"):
+        install(install_request(), environment, downloader=downloader, running=("DoomRunner.exe",))
+
+    assert downloader.calls == []
+    assert not environment.dirs.root.exists()
+
+
+def test_install_may_run_with_doom_runner_open_when_it_changes_neither_doom_runner_nor_its_options(
+    tmp_path: Path,
+) -> None:
+    environment = install_environment(tmp_path)
+    for directory, exe in ((environment.dirs.doomrunner, "DoomRunner.exe"), (environment.dirs.uzdoom, "uzdoom.exe")):
+        directory.mkdir(parents=True)
+        (directory / exe).write_bytes(b"installed")
+
+    install(
+        install_request(
+            skip_downloads=True,
+            skip_doomrunner_live_config=True,
+            brutal_doom=ModRequest(skip=True),
+            project_brutality=ModRequest(skip=True),
+        ),
+        environment,
+        running=("DoomRunner.exe",),
+    )
+
+    assert (environment.dirs.doomrunner / "DoomRunner.exe").read_bytes() == b"installed"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"skip_downloads": True},
+        {"skip_doomrunner_live_config": True},
+        {"skip_downloads": True, "skip_doomrunner_live_config": True, "doomrunner_asset_url": DOOMRUNNER_URL},
+    ],
+    ids=["writes options", "may update Doom Runner", "explicit Doom Runner download"],
+)
+def test_install_that_changes_doom_runner_or_its_options_needs_it_closed(tmp_path: Path, changes: dict) -> None:
+    environment = install_environment(tmp_path)
+    for directory, exe in ((environment.dirs.doomrunner, "DoomRunner.exe"), (environment.dirs.uzdoom, "uzdoom.exe")):
+        directory.mkdir(parents=True)
+        (directory / exe).write_bytes(b"installed")
+
+    with pytest.raises(DoomDeckError, match="Doom Runner appears to be running"):
+        install(install_request(**changes), environment, running=("DoomRunner.exe",))
+
+    assert (environment.dirs.doomrunner / "DoomRunner.exe").read_bytes() == b"installed"
+    assert not (environment.dirs.configs / "device.json").exists()
+
+
 def test_install_may_modify_steam_files_while_steam_runs_when_allowed(tmp_path: Path) -> None:
     environment = install_environment(tmp_path)
     assert environment.steam.shortcuts_vdf is not None

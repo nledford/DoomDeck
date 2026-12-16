@@ -9,8 +9,11 @@ from typing import Any
 from bdd_support import (
     FEATURES_DIR,
     doomrunner_options,
+    file_snapshot,
+    install_argv,
     prepare_installable_tools,
     prepare_steam_library_with_doom,
+    run_cli,
     scenario_steam,
     shortcut_names,
 )
@@ -49,6 +52,18 @@ def new_doomrunner_release_is_available(bdd_context: dict[str, Any]) -> None:
     )
     bdd_context["monkeypatch"].setattr(cli, "build_upstream_sources", lambda *_args, **_kwargs: sources)
     bdd_context["install_args"] = ["--doomrunner-asset-url", NEW_DOOMRUNNER_URL]
+
+
+@when("the user runs DoomDeck install again while Doom Runner is open")
+def user_runs_install_while_doomrunner_is_open(bdd_context: dict[str, Any]) -> None:
+    bdd_context["doomrunner_files_before"] = file_snapshot(_dirs(bdd_context).doomrunner)
+    bdd_context["monkeypatch"].setattr(cli, "is_process_running", lambda programs: "DoomRunner.exe" in programs)
+    run_cli(bdd_context, *install_argv(bdd_context))
+
+
+@then("the Doom Runner folder is unchanged")
+def doomrunner_folder_is_unchanged(bdd_context: dict[str, Any]) -> None:
+    assert file_snapshot(_dirs(bdd_context).doomrunner) == bdd_context["doomrunner_files_before"]
 
 
 @then("the new Doom Runner release is installed")
