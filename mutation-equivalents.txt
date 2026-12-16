@@ -155,20 +155,20 @@ doomdeck.application.uzdoom.x__apply_graphics__mutmut_61
 doomdeck.application.uzdoom.x__apply_graphics__mutmut_64
 
 # write_uzdoom_configs never uses its logger, and with graphics settings passed it never reads deck.
-doomdeck.application.install.x_run_install__mutmut_92
-doomdeck.application.install.x_run_install__mutmut_93
+doomdeck.application.install.x_run_install__mutmut_99
 doomdeck.application.install.x_run_install__mutmut_100
+doomdeck.application.install.x_run_install__mutmut_107
 
 # resolve_managed_mod returns either None or the mod's canonical alias path, which is the path
 # build_preset_manifest and write_docs fall back to, so passing None gives the same presets.
-doomdeck.application.install.x_run_install__mutmut_175
-doomdeck.application.install.x_run_install__mutmut_176
-doomdeck.application.install.x_run_install__mutmut_189
+doomdeck.application.install.x_run_install__mutmut_182
+doomdeck.application.install.x_run_install__mutmut_183
+doomdeck.application.install.x_run_install__mutmut_196
 
 # write_docs, _write_doomrunner_options_policy_note, and write_content_group_metadata take a
 # logger they never use.
-doomdeck.application.install.x_run_install__mutmut_191
-doomdeck.application.install.x_run_install__mutmut_211
+doomdeck.application.install.x_run_install__mutmut_198
+doomdeck.application.install.x_run_install__mutmut_218
 doomdeck.application.install.x_run_install_wads__mutmut_51
 
 # DownloadPolicy.for_hosts treats "" and None alike: both allow any host.

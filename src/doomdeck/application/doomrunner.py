@@ -182,10 +182,10 @@ def _selected_video_options(
     return video
 
 
-def ensure_doomrunner_not_running(process_detector: ProcessDetector) -> None:
-    """Refuse to rewrite options.json that a running Doom Runner would overwrite on exit."""
+def ensure_doomrunner_not_running(process_detector: ProcessDetector, before: str = "rewriting options.json") -> None:
+    """Refuse to change files that a running Doom Runner uses or would overwrite on exit."""
     if process_detector(["DoomRunner.exe", "DoomRunner"]):
-        raise DoomDeckError("Doom Runner appears to be running. Close it before rewriting options.json.")
+        raise DoomDeckError(f"Doom Runner appears to be running. Close it before {before}.")
 
 
 def write_doomrunner_live_config(
