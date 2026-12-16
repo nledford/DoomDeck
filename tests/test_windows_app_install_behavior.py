@@ -66,7 +66,7 @@ def install(
         workspace=file_workspace(tmp_path / "Doom" / "backups", WORKSPACE_LOGGER),
         logger=LOGGER,
         clock=FakeClock(),
-        **({"user_files": user_files} if user_files else {}),
+        user_files=user_files,
     )
 
 

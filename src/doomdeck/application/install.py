@@ -51,6 +51,7 @@ from doomdeck.application.validation import SteamOSDetector, validate_installati
 from doomdeck.application.wads import import_game_sources
 from doomdeck.application.windows_apps import install_windows_app_from_github
 from doomdeck.domain.device import DeviceProfile
+from doomdeck.domain.doomrunner import DOOMRUNNER_OPTIONS_FILE
 from doomdeck.domain.graphics import GraphicsState
 from doomdeck.domain.models import Dirs, DoomDeckError, SteamInfo, ValidationItem
 from doomdeck.domain.mods import (
@@ -206,9 +207,9 @@ def run_install(
     for directory in all_managed_dirs(dirs):
         workspace.ensure_dir(directory)
 
-    for repo, target_dir, expected_exe, explicit_url in (
-        ("Youda008/DoomRunner", dirs.doomrunner, "DoomRunner.exe", request.doomrunner_asset_url),
-        ("UZDoom/UZDoom", dirs.uzdoom, "uzdoom.exe", request.uzdoom_asset_url),
+    for repo, target_dir, expected_exe, explicit_url, user_files in (
+        ("Youda008/DoomRunner", dirs.doomrunner, "DoomRunner.exe", request.doomrunner_asset_url, (DOOMRUNNER_OPTIONS_FILE,)),
+        ("UZDoom/UZDoom", dirs.uzdoom, "uzdoom.exe", request.uzdoom_asset_url, ()),
     ):
         install_windows_app_from_github(
             repo,
@@ -223,6 +224,7 @@ def run_install(
             workspace=workspace,
             logger=logger,
             clock=clock,
+            user_files=user_files,
         )
     workspace.write_text(dirs.configs / "device.json", json.dumps({"mode": device.mode, "evidence": device.evidence}, indent=2) + "\n")
     workspace.write_text(dirs.configs / "graphics.json", graphics_state_json(graphics))

@@ -14,6 +14,7 @@ from doomdeck.application.wads import find_managed_iwad
 from doomdeck.domain.deck import STEAM_DECK_HEIGHT, STEAM_DECK_WIDTH
 from doomdeck.domain.doomrunner import (
     DOOMRUNNER_ENGINE_ID,
+    DOOMRUNNER_OPTIONS_FILE,
     DoomRunnerEngine,
     DoomRunnerIWAD,
     DoomRunnerMod,
@@ -51,9 +52,9 @@ def doomrunner_options_paths(dirs: Dirs) -> list[Path]:
     # directory is writable, which is true for DoomDeck's user-managed install.
     # The XDG mirrors cover Linux Doom Runner builds and older/future storage.
     return [
-        dirs.doomrunner / "options.json",
-        dirs.xdg_data / "DoomRunner" / "options.json",
-        dirs.xdg_config / "DoomRunner" / "options.json",
+        dirs.doomrunner / DOOMRUNNER_OPTIONS_FILE,
+        dirs.xdg_data / "DoomRunner" / DOOMRUNNER_OPTIONS_FILE,
+        dirs.xdg_config / "DoomRunner" / DOOMRUNNER_OPTIONS_FILE,
     ]
 
 
