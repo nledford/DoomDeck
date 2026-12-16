@@ -202,6 +202,8 @@ def run_install(
     graphics = environment.graphics
     dry_run = request.dry_run
 
+    if _changes_doomrunner(request):
+        ensure_doomrunner_not_running(process_detector)
     if not environment.steamos_ok and not environment.steamos_msg.startswith("Linux detected,"):
         logger.warning("Environment warning: %s", environment.steamos_msg)
     for directory in all_managed_dirs(dirs):
@@ -371,6 +373,12 @@ def run_install_wads(
         logger,
         extra_options_paths=proton_options,
     )
+
+
+def _changes_doomrunner(request: InstallRequest) -> bool:
+    """Whether this install may replace Doom Runner's folder or rewrite its options.json copies."""
+    downloads_doomrunner = not request.skip_downloads or bool(request.doomrunner_asset_url)
+    return downloads_doomrunner or not request.skip_doomrunner_live_config
 
 
 def _write_doomrunner_options_policy_note(
