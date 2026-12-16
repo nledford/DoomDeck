@@ -9,7 +9,7 @@ from fakes import FakeSteamLibrary
 
 from doomdeck.application.steam import doomrunner_proton_options_path
 from doomdeck.application.validation_steam import validate_steam
-from doomdeck.domain.models import Dirs, SteamInfo, ValidationItem, ValidationLevel
+from doomdeck.domain.models import SteamInfo, ValidationItem, ValidationLevel
 from doomdeck.domain.paths import build_dirs
 from doomdeck.domain.steam import compat_mapping_key
 
@@ -245,7 +245,7 @@ def test_unreadable_shortcuts_fail(setup: SteamSetup) -> None:
     ]
 
 
-def write_prefix_options(path: Path, dirs: Dirs) -> None:
+def write_prefix_options(path: Path) -> None:
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps({"video_options": {"resolution_x": 0, "resolution_y": 0}}), encoding="utf-8")
 
@@ -257,7 +257,7 @@ def test_proton_prefix_options_are_validated(setup: SteamSetup, deck: bool, reso
     steam = setup.info(steam_root=setup.root)
     options = doomrunner_proton_options_path(steam, APPID)
     assert options is not None
-    write_prefix_options(options, setup.dirs)
+    write_prefix_options(options)
 
     items = setup.validate(steam, deck=deck)
 
