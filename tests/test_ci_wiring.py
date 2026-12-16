@@ -10,8 +10,10 @@ import pytest
 import yaml
 from project_files import (
     PROJECT_ROOT,
+    job_steps,
     justfile_recipes,
     local_action,
+    local_action_name,
     local_action_names,
     pyproject,
     workflow,
@@ -32,21 +34,6 @@ SETUP_AND_REPORT_COMMANDS = (
 )
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SHELL_OPERATOR_CHARS = set("();<>|&")
-LOCAL_ACTION_PREFIX = "./.github/actions/"
-
-
-def local_action_name(step: dict[str, Any]) -> str | None:
-    uses = step.get("uses", "")
-    return uses.removeprefix(LOCAL_ACTION_PREFIX) if uses.startswith(LOCAL_ACTION_PREFIX) else None
-
-
-def job_steps(job: dict[str, Any]) -> list[dict[str, Any]]:
-    """Return a job's steps with each local composite action replaced by the steps it runs."""
-    steps: list[dict[str, Any]] = []
-    for step in job.get("steps", []):
-        action = local_action_name(step)
-        steps.extend(job_steps(local_action(action)["runs"]) if action else [step])
-    return steps
 
 
 def run_steps() -> list[tuple[str, str, str]]:

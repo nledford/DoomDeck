@@ -41,8 +41,11 @@ jobs:
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       # The `$/` self-repository form zizmor suggests is rejected by actionlint 1.7.12.
-      - name: Set up uv, just and dependencies
+      # The job runs no recipe; skipping just keeps the write token away from setup-just.
+      - name: Set up uv and dependencies
         uses: ./.github/actions/setup # zizmor: ignore[self-repository]
+        with:
+          just: "false"
 
       - name: Configure git author
         run: |

@@ -3,6 +3,12 @@ description: >-
   Install uv and just, then sync the locked development environment. Check out the repository
   first; the job's UV_PYTHON environment variable selects the Python version.
 
+inputs:
+  just:
+    description: Install just; "false" skips it in a job that runs no recipe, so setup-just gets no token.
+    required: false
+    default: "true"
+
 runs:
   using: composite
   steps:
@@ -12,6 +18,7 @@ runs:
         enable-cache: true
 
     - name: Install just
+      if: ${{ inputs.just == 'true' }}
       uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
       with:
         just-version: "1.59.0"

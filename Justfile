@@ -34,7 +34,7 @@ coverage:
 # Run the test suite with package coverage and write the XML report `just diff-coverage-report` reads.
 [group("test")]
 coverage-xml report="coverage.xml":
-    {{ uv }} run pytest --cov=doomdeck --cov-report="xml:{{ report }}"
+    @{{ uv }} run pytest --cov=doomdeck --cov-report="xml:{{ report }}"
 
 # Check that this Justfile is formatted.
 [group("check")]
@@ -143,7 +143,7 @@ diff-coverage base="origin/master":
 # Report coverage of lines changed since `base` from an existing `just coverage-xml` report, without rerunning the tests.
 [group("analysis")]
 diff-coverage-report base="origin/master" report="coverage.xml":
-    {{ uv }} run diff-cover "{{ report }}" --compare-branch="{{ base }}"
+    @{{ uv }} run diff-cover "{{ report }}" --compare-branch="{{ base }}"
 
 # Run mutmut mutation testing on the modules selected by `[tool.mutmut]` in pyproject.toml; results are cached in mutants/.
 [group("analysis")]
