@@ -393,3 +393,9 @@ doomdeck.application.validation_steam.x__vdf_named_blocks__mutmut_45
 
 # The default control scheme always has a quick load binding, so next() never needs its default.
 doomdeck.application.validation_steam.x_validate_steam_input_profile__mutmut_44
+
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
+doomdeck.application.validation.x__load_device_profile__mutmut_15
+
+# graphics_plan only tests apply for truth, and None is false like False.
+doomdeck.application.validation.x_validate_installation__mutmut_52
