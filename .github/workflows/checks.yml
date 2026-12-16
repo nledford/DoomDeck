@@ -7,6 +7,10 @@ on:
         description: Number of commits to fetch; 0 fetches full history.
         type: number
         default: 1
+      coverage:
+        description: Run the Python 3.14 tests under coverage and upload coverage.xml for the diff coverage report.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -75,6 +79,9 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - python-version: "3.14"
+            coverage: true
     env:
       UV_PYTHON: ${{ matrix.python-version }}
 
@@ -90,7 +97,23 @@ jobs:
         uses: ./.github/actions/setup # zizmor: ignore[self-repository]
 
       - name: Run tests
+        if: ${{ !(inputs.coverage && matrix.coverage) }}
         run: just test
+
+      # One leg runs the suite under coverage, so the diff coverage report does not run it again.
+      - name: Run tests with coverage
+        if: ${{ inputs.coverage && matrix.coverage }}
+        run: just coverage-xml
+
+      # Also after failing tests: the report is not a check, and pytest-cov writes it either way.
+      - name: Upload coverage report
+        if: ${{ !cancelled() && inputs.coverage && matrix.coverage }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Check CLI entry points
         run: just cli-help module-help legacy-help

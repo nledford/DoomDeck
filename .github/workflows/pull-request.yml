@@ -16,10 +16,15 @@ jobs:
     name: Checks
     # The `$/` self-repository form zizmor suggests is rejected by actionlint 1.7.12.
     uses: ./.github/workflows/checks.yml # zizmor: ignore[self-repository]
+    with:
+      coverage: true
 
   # Report only: outside the required `CI passed` aggregate, and diff-cover has no threshold here.
+  # It reads the coverage the checks' Python 3.14 test leg uploads, and reports even when a check fails.
   diff-coverage:
     name: Diff coverage
+    needs: checks
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
       UV_PYTHON: "3.14"
@@ -35,12 +40,17 @@ jobs:
       - name: Set up uv, just and dependencies
         uses: ./.github/actions/setup # zizmor: ignore[self-repository]
 
+      - name: Download coverage report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-xml
+
       - name: Report coverage of changed lines
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           status=0
-          just diff-coverage "origin/$BASE_REF" > diff-coverage.txt 2>&1 || status=$?
+          just diff-coverage-report "origin/$BASE_REF" coverage.xml > diff-coverage.txt 2>&1 || status=$?
           cat diff-coverage.txt
           { echo "## Diff coverage"; echo '```'; cat diff-coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"

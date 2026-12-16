@@ -12,5 +12,6 @@ __pycache__/
 .serena/
 .weave/
 .coverage
+coverage.xml
 .hypothesis/
 mutants/

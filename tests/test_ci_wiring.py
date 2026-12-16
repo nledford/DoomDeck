@@ -237,6 +237,25 @@ def test_pull_request_mutation_runs_whenever_the_mutation_source_tree_changes() 
     assert {"tests/**", "pyproject.toml"} <= set(paths)
 
 
+def test_diff_coverage_reports_on_the_coverage_one_pull_request_test_leg_uploads() -> None:
+    test_job = workflow("checks.yml")["jobs"]["test"]
+    upload = next(step for step in test_job["steps"] if step.get("uses", "").startswith("actions/upload-artifact@"))
+    pull_request = workflow("pull-request.yml")["jobs"]
+    report_job = pull_request["diff-coverage"]
+    download = next(step for step in report_job["steps"] if step.get("uses", "").startswith("actions/download-artifact@"))
+    report_script = next(step["run"] for step in report_job["steps"] if "run" in step and "diff-coverage" in step["run"])
+    release_checks = next(job for job in workflow("release.yml")["jobs"].values() if "uses" in job)
+
+    # One matrix leg measures coverage, and only when the pull request asks for it: release runs pay nothing.
+    assert [entry.get("coverage") for entry in test_job["strategy"]["matrix"]["include"]] == ["true"]
+    assert pull_request["checks"]["with"]["coverage"] == "true"
+    assert "coverage" not in release_checks.get("with", {})
+    # The report job waits for the upload, downloads the same artifact, and reads the uploaded file.
+    assert report_job["needs"] in ("checks", ["checks"])
+    assert download["with"]["name"] == upload["with"]["name"]
+    assert ["diff-coverage-report", "origin/$BASE_REF", upload["with"]["path"]] in just_invocations(report_script)
+
+
 def test_dependabot_updates_the_actions_every_local_action_pins() -> None:
     with (PROJECT_ROOT / ".github" / "dependabot.yml").open(encoding="utf-8") as file:
         updates = yaml.safe_load(file)["updates"]

@@ -31,6 +31,11 @@ test-path path:
 coverage:
     {{ uv }} run pytest --cov=doomdeck --cov-report=term-missing
 
+# Run the test suite with package coverage and write the XML report `just diff-coverage-report` reads.
+[group("test")]
+coverage-xml report="coverage.xml":
+    {{ uv }} run pytest --cov=doomdeck --cov-report="xml:{{ report }}"
+
 # Check that this Justfile is formatted.
 [group("check")]
 just-check:
@@ -133,7 +138,12 @@ maintainability-gate:
 # Report coverage of lines changed since `base`, e.g. `just diff-coverage origin/master`.
 [group("analysis")]
 diff-coverage base="origin/master":
-    @tmp="$(mktemp --suffix=.xml)"; trap 'rm -f "$tmp"' EXIT; {{ uv }} run pytest -q --cov=doomdeck --cov-report="xml:$tmp" >/dev/null; {{ uv }} run diff-cover "$tmp" --compare-branch="{{ base }}"
+    @tmp="$(mktemp --suffix=.xml)"; trap 'rm -f "$tmp"' EXIT; {{ just_executable() }} uv="{{ uv }}" coverage-xml "$tmp" >/dev/null; {{ just_executable() }} uv="{{ uv }}" diff-coverage-report "{{ base }}" "$tmp"
+
+# Report coverage of lines changed since `base` from an existing `just coverage-xml` report, without rerunning the tests.
+[group("analysis")]
+diff-coverage-report base="origin/master" report="coverage.xml":
+    {{ uv }} run diff-cover "{{ report }}" --compare-branch="{{ base }}"
 
 # Run mutmut mutation testing on the modules selected by `[tool.mutmut]` in pyproject.toml; results are cached in mutants/.
 [group("analysis")]
