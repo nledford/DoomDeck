@@ -213,3 +213,9 @@ doomdeck.application.docs.x_render_content_group_guide__mutmut_24
 # typing.cast returns its value unchanged at run time, whatever type it names.
 doomdeck.application.docs.x_render_content_group_guide__mutmut_42
 doomdeck.application.docs.x_render_content_group_guide__mutmut_75
+
+# The pattern is compiled with re.IGNORECASE, so upper-casing its letters matches the same names.
+doomdeck.application.graphics.x_recommend_graphics__mutmut_29
+
+# Python looks codec names up case-insensitively, so "UTF-8" and "utf-8" are the same codec.
+doomdeck.application.graphics.x_load_graphics_state__mutmut_7
