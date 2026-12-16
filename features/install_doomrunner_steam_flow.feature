@@ -25,6 +25,16 @@ Feature: Install a playable DoomRunner Steam shortcut
     And the user runs DoomDeck install again
     Then the user's graphics settings remain unchanged
 
+  Scenario: Updating Doom Runner keeps the user's Doom Runner settings
+    Given a Steam user has DOOM + DOOM II installed
+    And DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom
+    When the user runs DoomDeck install
+    And the user changes their UZDoom and Doom Runner graphics settings
+    And a new Doom Runner release is available
+    And the user runs DoomDeck install again
+    Then the new Doom Runner release is installed
+    And the user's graphics settings remain unchanged
+
   Scenario: Desktop installation leaves display and controller defaults to the user
     Given a Steam user has DOOM + DOOM II installed
     And DoomDeck can install DoomRunner, UZDoom, an IWAD, and Brutal Doom

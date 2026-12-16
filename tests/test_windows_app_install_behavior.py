@@ -28,10 +28,12 @@ REPO = "Youda008/DoomRunner"
 RELEASE_URL = "https://github.com/Youda008/DoomRunner/releases/download/v1/DoomRunner.zip"
 
 
-def app_zip(content: bytes = b"doomrunner", exe: str = "DoomRunner.exe") -> bytes:
+def app_zip(content: bytes = b"doomrunner", exe: str = "DoomRunner.exe", extra: dict[str, bytes] | None = None) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr(exe, content)
+        for name, data in (extra or {}).items():
+            archive.writestr(name, data)
     return buffer.getvalue()
 
 
@@ -49,6 +51,7 @@ def install(
     downloader: FakeDownloader | None = None,
     explicit_url: str | None = None,
     skip_downloads: bool = False,
+    user_files: tuple[str, ...] = (),
 ) -> Path | None:
     return install_windows_app_from_github(
         REPO,
@@ -63,6 +66,7 @@ def install(
         workspace=file_workspace(tmp_path / "Doom" / "backups", WORKSPACE_LOGGER),
         logger=LOGGER,
         clock=FakeClock(),
+        **({"user_files": user_files} if user_files else {}),
     )
 
 
@@ -159,3 +163,75 @@ def test_leftover_extraction_folder_is_replaced(tmp_path: Path) -> None:
     install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}))
 
     assert sorted(path.name for path in (tmp_path / "Doom" / "tools" / "doomrunner").iterdir()) == ["DoomRunner.exe"]
+
+
+def installed_app(tmp_path: Path, files: dict[str, bytes]) -> Path:
+    target = tmp_path / "Doom" / "tools" / "doomrunner"
+    target.mkdir(parents=True)
+    for name, data in files.items():
+        (target / name).write_bytes(data)
+    return target
+
+
+def backed_up_files(tmp_path: Path) -> dict[str, bytes]:
+    backups = tmp_path / "Doom" / "backups"
+    return {path.name: path.read_bytes() for path in backups.rglob("*") if path.is_file()}
+
+
+def test_updating_an_app_keeps_its_user_files(tmp_path: Path) -> None:
+    target = installed_app(
+        tmp_path, {"DoomRunner.exe": b"old", "old.dll": b"old library", "options.json": b'{"user": "settings"}'}
+    )
+    payload = app_zip(b"new")
+
+    install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}), user_files=("options.json",))
+
+    assert {path.name: path.read_bytes() for path in target.iterdir()} == {
+        "DoomRunner.exe": b"new",
+        "options.json": b'{"user": "settings"}',
+    }
+    assert backed_up_files(tmp_path) == {
+        "DoomRunner.exe": b"old",
+        "old.dll": b"old library",
+        "options.json": b'{"user": "settings"}',
+    }
+
+
+def test_a_user_file_wins_over_the_copy_in_the_new_release(tmp_path: Path) -> None:
+    target = installed_app(tmp_path, {"DoomRunner.exe": b"old", "options.json": b"user"})
+    payload = app_zip(b"new", extra={"options.json": b"release default"})
+
+    install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}), user_files=("options.json",))
+
+    assert (target / "options.json").read_bytes() == b"user"
+
+
+def test_a_release_default_is_installed_when_the_user_has_no_copy(tmp_path: Path) -> None:
+    target = installed_app(tmp_path, {"DoomRunner.exe": b"old"})
+    payload = app_zip(b"new", extra={"options.json": b"release default"})
+
+    install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}), user_files=("options.json",))
+
+    assert (target / "options.json").read_bytes() == b"release default"
+
+
+def test_files_not_named_as_user_files_are_replaced_with_the_release(tmp_path: Path) -> None:
+    target = installed_app(tmp_path, {"DoomRunner.exe": b"old", "notes.txt": b"old notes"})
+    payload = app_zip(b"new")
+
+    install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}), user_files=("options.json",))
+
+    assert sorted(path.name for path in target.iterdir()) == ["DoomRunner.exe"]
+
+
+def test_a_symlinked_user_file_stays_a_link_to_the_same_file(tmp_path: Path) -> None:
+    outside = tmp_path / "outside.json"
+    outside.write_bytes(b"outside")
+    target = installed_app(tmp_path, {"DoomRunner.exe": b"old"})
+    (target / "options.json").symlink_to(outside)
+    payload = app_zip(b"new")
+
+    install(tmp_path, releases=release(payload), downloader=FakeDownloader({RELEASE_URL: payload}), user_files=("options.json",))
+
+    assert (target / "options.json").readlink() == outside
+    assert outside.read_bytes() == b"outside"
